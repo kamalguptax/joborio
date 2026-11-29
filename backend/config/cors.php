@@ -3,6 +3,8 @@
 $fromList = array_filter(array_map('trim', explode(',', (string) env('CORS_ALLOWED_ORIGINS', ''))));
 $frontend = trim((string) env('FRONTEND_URL', ''));
 $defaults = [
+    'https://upclift.com',
+    'https://www.upclift.com',
     'https://joborio.com',
     'https://www.joborio.com',
     'https://joborio.sevenapps.in',
@@ -28,6 +30,7 @@ return [
             '#^https?://192\.168\.\d{1,3}\.\d{1,3}(:\d+)?$#',
             '#^https?://10\.\d{1,3}\.\d{1,3}\.\d{1,3}(:\d+)?$#',
             '#^https?://172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}(:\d+)?$#',
+            '#^https://([a-z0-9-]+\.)?upclift\.com$#',
             '#^https://([a-z0-9-]+\.)?joborio\.com$#',
             '#^https://([a-z0-9-]+\.)?joborio\.sevenapps\.in$#',
         ],
