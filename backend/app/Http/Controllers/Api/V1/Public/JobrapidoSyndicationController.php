@@ -14,6 +14,7 @@ use App\Support\JobSubid;
 use App\Support\PromoteJobTypes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class JobrapidoSyndicationController extends Controller
 {
@@ -26,7 +27,111 @@ class JobrapidoSyndicationController extends Controller
         private readonly CommunityXmlFeedSyncService $communityFeeds,
     ) {}
 
+    /**
+     * Public dump of every job currently in the merged XML feed (no pagination).
+     * GET /api/v1/public/jobs
+     * GET /api/v1/syndication/vigyapanam/jobs?all=1
+     */
+    public function all(Request $request): JsonResponse
+    {
+        $request->merge(['all' => '1']);
+
+        return $this->index($request);
+    }
+
+    /**
+     * Browser page listing the full XML feed so you can inspect every job.
+     * GET /syndication/jobs  (under the Laravel /backend mount)
+     */
+    public function inspect(Request $request): View
+    {
+        $built = $this->buildFilteredJobs($request);
+        $jobs = $this->stampRates($this->stampSubid($built['filtered']));
+
+        return view('syndication.jobs', [
+            'jobs' => $jobs,
+            'source' => $built['payload']['source'],
+            'total' => count($jobs),
+            'totalInFeed' => count($built['payload']['jobs']),
+            'jsonUrl' => url('/api/v1/public/jobs'),
+            'refreshUrl' => url('/api/v1/syndication/vigyapanam/refresh'),
+            'search' => $request->string('search')->toString(),
+            'feed' => $request->string('feed')->toString(),
+        ]);
+    }
+
     public function index(Request $request): JsonResponse
+    {
+        $built = $this->buildFilteredJobs($request);
+        $allJobs = $built['payload']['jobs'];
+        $filtered = $built['filtered'];
+        $payload = $built['payload'];
+        $masterFilters = $this->masters->publicFilters();
+
+        if ($request->boolean('group_by_category')) {
+            return $this->success([
+                'jobs' => $filtered,
+                'grouped_by_category' => $this->feed->groupByCategory($filtered),
+                'filters' => $masterFilters,
+                'source' => $payload['source'],
+            ], 200, [
+                'total' => count($filtered),
+                'total_in_feed' => count($allJobs),
+                'storage' => 'live_feed_cache_only',
+            ]);
+        }
+
+        // all=1 (or /public/jobs) returns every matching job in one response.
+        if ($request->boolean('all')) {
+            $items = $this->stampRates($this->stampSubid($filtered));
+
+            return $this->success([
+                'jobs' => $items,
+                'grouped_by_category' => null,
+                'filters' => $masterFilters,
+                'source' => $payload['source'],
+            ], 200, [
+                'current_page' => 1,
+                'last_page' => 1,
+                'per_page' => count($items),
+                'total' => count($items),
+                'total_in_feed' => count($allJobs),
+                'all' => true,
+                'storage' => 'live_feed_cache_only',
+            ]);
+        }
+
+        $perPage = min(max((int) $request->input('per_page', 24), 1), 100);
+        $page = max((int) $request->input('page', 1), 1);
+        $total = count($filtered);
+        $lastPage = max((int) ceil($total / $perPage), 1);
+        $page = min($page, $lastPage);
+        $offset = ($page - 1) * $perPage;
+        $pageItems = array_slice($filtered, $offset, $perPage);
+        $pageItems = $this->stampRates($this->stampSubid($pageItems));
+
+        return $this->success([
+            'jobs' => $pageItems,
+            'grouped_by_category' => null,
+            'filters' => $masterFilters,
+            'source' => $payload['source'],
+        ], 200, [
+            'current_page' => $page,
+            'last_page' => $lastPage,
+            'per_page' => $perPage,
+            'total' => $total,
+            'total_in_feed' => count($allJobs),
+            'storage' => 'live_feed_cache_only',
+        ]);
+    }
+
+    /**
+     * @return array{
+     *   payload: array{jobs: list<array<string, mixed>>, source: array<string, mixed>},
+     *   filtered: list<array<string, mixed>>
+     * }
+     */
+    private function buildFilteredJobs(Request $request): array
     {
         $payload = $this->feed->loadFeed();
         $allJobs = $payload['jobs'];
@@ -67,8 +172,6 @@ class JobrapidoSyndicationController extends Controller
             }
         }
 
-        $masterFilters = $this->masters->publicFilters();
-
         $filtered = $this->feed->applyFilters($allJobs, $filters);
         $promoteTypes = PromoteJobTypes::clean(array_map(
             'trim',
@@ -106,41 +209,10 @@ class JobrapidoSyndicationController extends Controller
             ));
         }
 
-        if ($request->boolean('group_by_category')) {
-            return $this->success([
-                'jobs' => $filtered,
-                'grouped_by_category' => $this->feed->groupByCategory($filtered),
-                'filters' => $masterFilters,
-                'source' => $payload['source'],
-            ], 200, [
-                'total' => count($filtered),
-                'total_in_feed' => count($allJobs),
-                'storage' => 'live_feed_cache_only',
-            ]);
-        }
-
-        $perPage = min(max((int) $request->input('per_page', 24), 1), 100);
-        $page = max((int) $request->input('page', 1), 1);
-        $total = count($filtered);
-        $lastPage = max((int) ceil($total / $perPage), 1);
-        $page = min($page, $lastPage);
-        $offset = ($page - 1) * $perPage;
-        $pageItems = array_slice($filtered, $offset, $perPage);
-        $pageItems = $this->stampRates($this->stampSubid($pageItems));
-
-        return $this->success([
-            'jobs' => $pageItems,
-            'grouped_by_category' => null,
-            'filters' => $masterFilters,
-            'source' => $payload['source'],
-        ], 200, [
-            'current_page' => $page,
-            'last_page' => $lastPage,
-            'per_page' => $perPage,
-            'total' => $total,
-            'total_in_feed' => count($allJobs),
-            'storage' => 'live_feed_cache_only',
-        ]);
+        return [
+            'payload' => $payload,
+            'filtered' => $filtered,
+        ];
     }
 
     public function show(string $referenceId): JsonResponse

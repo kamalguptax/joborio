@@ -45,13 +45,34 @@ class CreatorRelevanceTest extends TestCase
         ));
     }
 
-    public function test_without_skills_or_job_types_nothing_matches(): void
+    public function test_without_skills_or_job_types_country_still_matches(): void
     {
         $job = [
             'title' => 'Senior Software Engineer',
             'country' => 'India',
         ];
 
-        $this->assertFalse(CreatorRelevance::jobMatches($job, [], [], ['IN'], false));
+        // Empty topic filters must not hide the feed; country still applies.
+        $this->assertTrue(CreatorRelevance::jobMatches($job, [], [], ['IN'], false));
+    }
+
+    public function test_industry_keyword_terms_match_like_preferences_counts(): void
+    {
+        $job = [
+            'title' => 'Staff Accountant',
+            'category' => 'Finance',
+            'description_text' => 'Full-time accounting role in Bengaluru, India',
+            'country' => 'IN',
+            'location' => 'Bengaluru',
+            'jobtype' => 'Full time',
+        ];
+
+        $this->assertTrue(CreatorRelevance::jobMatches(
+            $job,
+            ['Technology', 'Finance', 'Accounting'],
+            [],
+            ['IN'],
+            false,
+        ));
     }
 }

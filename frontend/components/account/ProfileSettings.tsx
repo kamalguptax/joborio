@@ -24,11 +24,7 @@ import {
 import PasswordInput from "@/components/auth/PasswordInput";
 import { authField, authLabel } from "@/components/auth/authStyles";
 import { Card, Field } from "@/components/account/AccountCard";
-import {
-  CreatorIndustryCard,
-  CreatorJobPreferencesCard,
-  CreatorSocialsCard,
-} from "@/components/account/CreatorProfileCards";
+import { CreatorSocialsCard } from "@/components/account/CreatorProfileCards";
 import CreatorPayoutAccount from "@/components/account/CreatorPayoutAccount";
 import CreatorProfilePreview from "@/components/account/CreatorProfilePreview";
 import { toast } from "@/components/ui/Toast";
@@ -179,16 +175,25 @@ function ProfileSettingsInner({ variant }: { variant: Variant }) {
 
   // The tab follows the URL (?tab=payout), so links from other pages — even while this
   // page is already open — switch to the right tab. Without ?tab it shows Personal.
+  // Creator Preferences live on /creator/job-preferences (industry & keywords + filters).
   const wantedTab = searchParams.get("tab");
   useEffect(() => {
+    if (isCreator && wantedTab === "preferences") {
+      router.replace("/creator/job-preferences");
+      return;
+    }
     const allowed: TabId[] = isCreator
-      ? TAB_IDS
+      ? TAB_IDS.filter((id) => id !== "preferences")
       : ["personal", "security"];
     const next = allowed.find((id) => id === wantedTab) ?? "personal";
     setTab(next);
-  }, [wantedTab, isCreator]);
+  }, [wantedTab, isCreator, router]);
 
   function selectTab(id: TabId) {
+    if (isCreator && id === "preferences") {
+      router.push("/creator/job-preferences");
+      return;
+    }
     setTab(id);
     router.replace(id === "personal" ? (pathname ?? "") : `${pathname ?? ""}?tab=${id}`, {
       scroll: false,
@@ -842,21 +847,12 @@ function ProfileSettingsInner({ variant }: { variant: Variant }) {
               onChange={(key, value) => setSocialLinks((prev) => ({ ...prev, [key]: value }))}
               onSaved={() => void refreshUser()}
             />
-          </>
-        ) : null}
-
-        {tab === "preferences" && isCreator ? (
-          <>
-            <div className="lg:col-span-2">
-              <CreatorIndustryCard />
-            </div>
             <CreatorSocialsCard
               variant="audience"
               socialLinks={socialLinks}
               onChange={(key, value) => setSocialLinks((prev) => ({ ...prev, [key]: value }))}
               onSaved={() => void refreshUser()}
             />
-            <CreatorJobPreferencesCard />
           </>
         ) : null}
 

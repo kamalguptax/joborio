@@ -46,7 +46,21 @@ class CreatorRelevance
     public static function filterJobs(array $jobs, Creator $creator, array $typeOverride = []): array
     {
         $creator->loadMissing('niches');
-        $names = $creator->niches->pluck('name')->map(fn ($name) => (string) $name)->all();
+
+        // Preferences UI saves industry/keywords on opportunity_targeting.
+        // Niches alone used to drive Campaigns matching, so prefs counts looked
+        // huge while Campaigns stayed empty.
+        $targeting = Schema::hasColumn('creators', 'opportunity_targeting')
+            ? (array) ($creator->opportunity_targeting ?? [])
+            : [];
+        $industry = self::stringList($targeting['industry'] ?? []);
+        $keywords = self::stringList($targeting['keywords'] ?? []);
+        $names = array_values(array_unique(array_merge(
+            $creator->niches->pluck('name')->map(fn ($name) => (string) $name)->all(),
+            $industry,
+            $keywords,
+        )));
+
         $savedTypes = Schema::hasColumn('creators', 'promote_job_types')
             ? PromoteJobTypes::clean($creator->promote_job_types ?? [])
             : [];
@@ -56,6 +70,13 @@ class CreatorRelevance
             $creator->audience_countries ?? [],
         )));
 
+        // prefer_remote alone was wiping almost the whole WhatJobs IN feed.
+        // Only enforce remote when work_mode explicitly asks for it.
+        $workModes = array_map('strtolower', self::stringList($targeting['work_mode'] ?? []));
+        $preferRemote = in_array('remote', $workModes, true)
+            || in_array('work_from_home', $workModes, true)
+            || in_array('wfh', $workModes, true);
+
         return array_values(array_filter(
             $jobs,
             fn (array $job): bool => self::jobMatches(
@@ -63,9 +84,30 @@ class CreatorRelevance
                 $names,
                 $types,
                 $countries,
-                (bool) $creator->prefer_remote,
+                $preferRemote,
             ),
         ));
+    }
+
+    /**
+     * @param  mixed  $value
+     * @return list<string>
+     */
+    private static function stringList(mixed $value): array
+    {
+        if (! is_array($value)) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($value as $item) {
+            $s = trim((string) $item);
+            if ($s !== '') {
+                $out[] = $s;
+            }
+        }
+
+        return $out;
     }
 
     /**

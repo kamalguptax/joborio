@@ -95,8 +95,9 @@ export function mapOpportunityCategory(
     return "course";
   }
 
+  // Avoid "app" / "software" — those appear in normal job titles (App Dev, Software Engineer).
   if (
-    /\b(tool|tools|software|saas|app|apps|plugin|resource|resources|platform|utility|extension)\b/.test(
+    /\b(tool|tools|saas|plugin|resource|resources|utility|extension)\b/.test(
       hay,
     )
   ) {

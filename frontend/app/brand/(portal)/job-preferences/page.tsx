@@ -4,25 +4,39 @@ import { useEffect, useState } from "react";
 import JobPreferencesForm, {
   type JobPreferencesValues,
 } from "@/components/job-preferences/JobPreferencesForm";
-import PreferredJobsList from "@/components/job-preferences/PreferredJobsList";
+import PreferredJobsList, {
+  type PreferredJobPreview,
+} from "@/components/job-preferences/PreferredJobsList";
 import PromoteJobsList from "@/components/job-preferences/PromoteJobsList";
 import {
   fetchEmployerJobPreferences,
   fetchEmployerPreferredJobs,
   updateEmployerJobPreferences,
 } from "@/lib/api/employer";
-import type { Listing } from "@/lib/api/types";
+import { listingJobPath } from "@/lib/staticExport";
 import { SectionSkeleton } from "@/components/ui/Skeleton";
 import PageHeader from "@/components/layout/PageHeader";
 
 export default function EmployerJobPreferencesPage() {
   const [initial, setInitial] = useState<JobPreferencesValues | null>(null);
-  const [jobs, setJobs] = useState<Listing[]>([]);
+  const [jobs, setJobs] = useState<PreferredJobPreview[]>([]);
   const [jobTypes, setJobTypes] = useState<string[]>([]);
 
   const loadJobs = () => {
     fetchEmployerPreferredJobs()
-      .then((rows) => setJobs(rows as Listing[]))
+      .then((rows) =>
+        setJobs(
+          rows.map((job) => ({
+            id: String(job.id),
+            title: job.title,
+            company: job.company_name ?? "Company",
+            location:
+              job.location_label ??
+              (job.is_remote ? "Remote" : job.country_code ?? "—"),
+            href: listingJobPath(job.id),
+          })),
+        ),
+      )
       .catch(() => setJobs([]));
   };
 

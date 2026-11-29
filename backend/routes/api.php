@@ -106,6 +106,8 @@ Route::prefix('v1')->group(function () {
     Route::get('/maps/config', [MapsController::class, 'config']);
     Route::get('/maps/reverse', [MapsController::class, 'reverse']);
     Route::get('/syndication/vigyapanam/jobs', [JobrapidoSyndicationController::class, 'index']);
+    Route::get('/syndication/vigyapanam/jobs/all', [JobrapidoSyndicationController::class, 'all']);
+    Route::get('/public/jobs', [JobrapidoSyndicationController::class, 'all']);
     Route::get('/syndication/vigyapanam/jobs/{referenceId}', [JobrapidoSyndicationController::class, 'show'])
         ->where('referenceId', '[A-Za-z0-9._:\-]+');
     Route::post('/syndication/vigyapanam/refresh', [JobrapidoSyndicationController::class, 'refresh']);

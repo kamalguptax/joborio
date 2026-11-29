@@ -12,7 +12,8 @@ use Throwable;
 
 class JobrapidoFeedService
 {
-    private const MERGED_CACHE_KEY = 'syndication:merged:v2';
+    /** Bumped when payload shape / parser changes so stale empty caches are ignored. */
+    private const MERGED_CACHE_KEY = 'syndication:merged:v3';
 
     /**
      * @return array{jobs: list<array<string, mixed>>, source: array<string, mixed>}
@@ -22,10 +23,18 @@ class JobrapidoFeedService
         $this->ensureDefaultFeedFromConfig();
 
         $ttl = (int) config('joborio.jobrapido_feed_cache_seconds', 900);
+        $cached = $this->cache()->get(self::MERGED_CACHE_KEY);
+        if ($this->isUsableCachePayload($cached)) {
+            return $cached;
+        }
 
-        return $this->cache()->remember(self::MERGED_CACHE_KEY, $ttl, function () {
-            return $this->buildMergedFeed();
-        });
+        $payload = $this->buildMergedFeed();
+        // Never cache a hard-empty error response for an hour — that hides a live XML.
+        if (count($payload['jobs']) > 0 || ! $this->payloadHasFetchError($payload)) {
+            $this->cache()->put(self::MERGED_CACHE_KEY, $payload, $ttl);
+        }
+
+        return $payload;
     }
 
     public function clearCache(): void
@@ -49,7 +58,6 @@ class JobrapidoFeedService
     {
         $this->clearFeedCache($feed);
         $payload = $this->loadSingleFeed($feed, true);
-        $this->cache()->put($this->feedCacheKey($feed->id), $payload, (int) config('joborio.jobrapido_feed_cache_seconds', 900));
         $this->cache()->forget(self::MERGED_CACHE_KEY);
 
         return $payload;
@@ -78,7 +86,40 @@ class JobrapidoFeedService
 
     private function feedCacheKey(int $feedId): string
     {
-        return 'syndication:feed:'.$feedId.':v1';
+        return 'syndication:feed:'.$feedId.':v2';
+    }
+
+    private function lastGoodCacheKey(int $feedId): string
+    {
+        return 'syndication:feed:'.$feedId.':last_good:v2';
+    }
+
+    /**
+     * @param  mixed  $cached
+     * @phpstan-assert-if-true array{jobs: list<array<string, mixed>>, source: array<string, mixed>} $cached
+     */
+    private function isUsableCachePayload(mixed $cached): bool
+    {
+        return is_array($cached)
+            && isset($cached['jobs'], $cached['source'])
+            && is_array($cached['jobs']);
+    }
+
+    /**
+     * @param  array{jobs: list<array<string, mixed>>, source: array<string, mixed>}  $payload
+     */
+    private function payloadHasFetchError(array $payload): bool
+    {
+        if (! empty($payload['source']['error'])) {
+            return true;
+        }
+        foreach ($payload['source']['feeds'] ?? [] as $feedMeta) {
+            if (is_array($feedMeta) && ! empty($feedMeta['error'])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function ensureDefaultFeedFromConfig(): void
@@ -227,13 +268,36 @@ class JobrapidoFeedService
         $ttl = (int) config('joborio.jobrapido_feed_cache_seconds', 900);
         $key = $this->feedCacheKey($feed->id);
 
-        if ($forceFresh) {
-            return $this->fetchAndParseForFeed($feed);
+        if (! $forceFresh) {
+            $cached = $this->cache()->get($key);
+            if ($this->isUsableCachePayload($cached) && count($cached['jobs']) > 0) {
+                return $cached;
+            }
         }
 
-        return $this->cache()->remember($key, $ttl, function () use ($feed) {
-            return $this->fetchAndParseForFeed($feed);
-        });
+        $payload = $this->fetchAndParseForFeed($feed);
+
+        if (count($payload['jobs']) > 0) {
+            $this->cache()->put($key, $payload, $ttl);
+            // Keep a longer-lived snapshot so HTTP 429 does not wipe the API for an hour.
+            $this->cache()->put($this->lastGoodCacheKey($feed->id), $payload, 86400 * 7);
+
+            return $payload;
+        }
+
+        $lastGood = $this->cache()->get($this->lastGoodCacheKey($feed->id));
+        if ($this->isUsableCachePayload($lastGood) && count($lastGood['jobs']) > 0) {
+            $stale = $lastGood;
+            $stale['source']['stale'] = true;
+            $stale['source']['error'] = $payload['source']['error'] ?? ($stale['source']['error'] ?? null);
+            $stale['source']['feed_note'] = 'Serving last good cache after live fetch failed ('
+                .($payload['source']['error'] ?? 'empty').').';
+
+            return $stale;
+        }
+
+        // Do not put empty error payloads into the hot cache.
+        return $payload;
     }
 
     /**
@@ -242,25 +306,35 @@ class JobrapidoFeedService
     private function fetchAndParseForFeed(SyndicationFeed $feed): array
     {
         $url = $feed->feed_url;
-        $error = null;
         $source = [
             'url' => $url,
             'publisher' => null,
             'lastbuilddate' => null,
         ];
 
+        $tmp = tempnam(sys_get_temp_dir(), 'joborio_feed_');
+        if ($tmp === false) {
+            $payload = $this->mergeSampleIfNeeded($feed, [
+                'jobs' => [],
+                'source' => array_merge($source, ['error' => 'TEMP_FILE_FAILED']),
+            ]);
+            $this->persistFeedStats($feed, $payload, 'TEMP_FILE_FAILED');
+
+            return $payload;
+        }
+
         try {
-            // WhatJobs sits behind Cloudflare; a browser-like UA + slower 429
-            // retries avoids empty sample fallbacks from rate limits.
-            $response = Http::timeout(90)
+            // Stream the ~40MB WhatJobs XML to disk — do not hold the body in PHP memory.
+            $response = Http::timeout(180)
                 ->withHeaders([
                     'User-Agent' => 'Mozilla/5.0 (compatible; JobOrioFeedBot/1.0; +https://joborio.sevenapps.in)',
                     'Accept' => 'application/xml,text/xml,*/*;q=0.8',
                     'Accept-Language' => 'en-IN,en;q=0.9',
                 ])
+                ->withOptions(['sink' => $tmp])
                 ->retry(
                     4,
-                    fn (int $attempt) => min(8000, 1500 * $attempt),
+                    fn (int $attempt) => min(10000, 2000 * $attempt),
                     function ($exception) {
                         if ($exception instanceof \Illuminate\Http\Client\ConnectionException) {
                             return true;
@@ -275,6 +349,7 @@ class JobrapidoFeedService
                 )
                 ->get($url);
         } catch (Throwable $e) {
+            @unlink($tmp);
             $error = 'FETCH_FAILED';
             $payload = $this->mergeSampleIfNeeded($feed, [
                 'jobs' => [],
@@ -289,6 +364,7 @@ class JobrapidoFeedService
         }
 
         if (! $response->successful()) {
+            @unlink($tmp);
             $error = 'HTTP_'.$response->status();
             $payload = $this->mergeSampleIfNeeded($feed, [
                 'jobs' => [],
@@ -299,8 +375,9 @@ class JobrapidoFeedService
             return $payload;
         }
 
-        $body = trim($response->body());
-        if ($body === '') {
+        $size = is_file($tmp) ? (int) filesize($tmp) : 0;
+        if ($size < 32) {
+            @unlink($tmp);
             $error = 'EMPTY_BODY';
             $payload = $this->mergeSampleIfNeeded($feed, [
                 'jobs' => [],
@@ -311,8 +388,9 @@ class JobrapidoFeedService
             return $payload;
         }
 
-        // Cloudflare often returns an HTML 429/challenge page with HTTP 200.
-        if ($this->looksLikeHtmlErrorPage($body)) {
+        $head = (string) file_get_contents($tmp, false, null, 0, 240);
+        if ($this->looksLikeHtmlErrorPage($head)) {
+            @unlink($tmp);
             $error = 'CLOUDFLARE_BLOCKED';
             $payload = $this->mergeSampleIfNeeded($feed, [
                 'jobs' => [],
@@ -323,21 +401,33 @@ class JobrapidoFeedService
             return $payload;
         }
 
-        libxml_use_internal_errors(true);
-        $xml = simplexml_load_string($body, SimpleXMLElement::class, LIBXML_NOCDATA);
-        if ($xml === false) {
-            $error = 'INVALID_XML';
-            $payload = ['jobs' => [], 'source' => array_merge($source, ['error' => $error])];
+        try {
+            $parsed = $this->parseJobsFromXmlFile($tmp, $feed);
+        } catch (Throwable $e) {
+            @unlink($tmp);
+            $error = 'PARSE_FAILED';
+            $payload = $this->mergeSampleIfNeeded($feed, [
+                'jobs' => [],
+                'source' => array_merge($source, [
+                    'error' => $error,
+                    'error_message' => $e->getMessage(),
+                ]),
+            ]);
             $this->persistFeedStats($feed, $payload, $error);
 
             return $payload;
         }
 
-        $source['publisher'] = $this->text($xml->publisher ?? null);
-        $source['lastbuilddate'] = $this->text($xml->lastbuilddate ?? null);
+        @unlink($tmp);
 
-        $jobs = $this->parseJobsFromXml($xml, $feed);
-        $payload = $this->mergeSampleIfNeeded($feed, ['jobs' => $jobs, 'source' => $source]);
+        $source['publisher'] = $parsed['publisher'];
+        $source['lastbuilddate'] = $parsed['lastbuilddate'];
+        $source['bytes'] = $size;
+
+        $payload = $this->mergeSampleIfNeeded($feed, [
+            'jobs' => $parsed['jobs'],
+            'source' => $source,
+        ]);
         $this->persistFeedStats($feed, $payload, $payload['source']['error'] ?? null);
 
         return $payload;
@@ -368,7 +458,14 @@ class JobrapidoFeedService
         }
 
         if (! $feed->use_sample_when_empty) {
-            $payload['source']['feed_note'] = 'Live feed has no job entries yet.';
+            $err = (string) ($payload['source']['error'] ?? '');
+            $payload['source']['feed_note'] = match (true) {
+                $err === 'HTTP_429', $err === 'CLOUDFLARE_BLOCKED' => 'WhatJobs rate-limited JobOrio ('.$err.'). The XML still has jobs — retry refresh in a few minutes.',
+                str_starts_with($err, 'HTTP_') => 'JobOrio could not download the WhatJobs XML ('.$err.'). The remote feed may still have jobs.',
+                $err === 'PARSE_FAILED', $err === 'INVALID_XML' => 'JobOrio downloaded the XML but failed to parse it ('.$err.').',
+                $err === 'FETCH_FAILED' => 'JobOrio could not reach feeds.whatjobs.com. The remote XML may still have jobs.',
+                default => 'JobOrio cache has 0 jobs right now. This does not mean the WhatJobs XML is empty — refresh the feed cache.',
+            };
 
             return $payload;
         }
@@ -413,6 +510,84 @@ class JobrapidoFeedService
     }
 
     /**
+     * Stream-parse a feed file so a 40MB+ XML never becomes one SimpleXML DOM.
+     *
+     * @return array{
+     *   jobs: list<array<string, mixed>>,
+     *   publisher: ?string,
+     *   lastbuilddate: ?string
+     * }
+     */
+    private function parseJobsFromXmlFile(string $path, SyndicationFeed $feed): array
+    {
+        $previousLimit = ini_get('memory_limit');
+        @ini_set('memory_limit', '512M');
+
+        $reader = new \XMLReader();
+        if (! $reader->open($path, null, LIBXML_NONET | LIBXML_COMPACT | LIBXML_NOCDATA)) {
+            if (is_string($previousLimit)) {
+                @ini_set('memory_limit', $previousLimit);
+            }
+
+            return ['jobs' => [], 'publisher' => null, 'lastbuilddate' => null];
+        }
+
+        $jobs = [];
+        $publisher = null;
+        $lastbuilddate = null;
+
+        while ($reader->read()) {
+            if ($reader->nodeType !== \XMLReader::ELEMENT) {
+                continue;
+            }
+
+            $name = $reader->localName;
+            if ($publisher === null && strcasecmp($name, 'publisher') === 0) {
+                $publisher = $this->text($reader->readString());
+                continue;
+            }
+            if ($lastbuilddate === null && strcasecmp($name, 'lastbuilddate') === 0) {
+                $lastbuilddate = $this->text($reader->readString());
+                continue;
+            }
+            if (strcasecmp($name, 'job') !== 0) {
+                continue;
+            }
+
+            $outer = $reader->readOuterXml();
+            if ($outer === '' || $outer === false) {
+                continue;
+            }
+
+            libxml_use_internal_errors(true);
+            $node = simplexml_load_string($outer, SimpleXMLElement::class, LIBXML_NOCDATA | LIBXML_NONET);
+            unset($outer);
+            if ($node === false) {
+                continue;
+            }
+
+            $mapped = $this->mapJob($node, $feed);
+            unset($node);
+            if ($mapped !== null) {
+                $jobs[] = $mapped;
+            }
+        }
+
+        $reader->close();
+        if (is_string($previousLimit)) {
+            @ini_set('memory_limit', $previousLimit);
+        }
+
+        return [
+            'jobs' => $jobs,
+            'publisher' => $publisher,
+            'lastbuilddate' => $lastbuilddate,
+        ];
+    }
+
+    /**
+     * Sample XML files are small — keep SimpleXML path for fallback only.
+     *
      * @return list<array<string, mixed>>
      */
     private function parseJobsFromXml(SimpleXMLElement $xml, SyndicationFeed $feed): array
@@ -454,7 +629,12 @@ class JobrapidoFeedService
 
         $referenceId = $feed->slug.':'.$referenceId;
 
-        $descriptionHtml = $this->text($node->description ?? null);
+        // Keep short snippets only — full CDATA descriptions are the OOM trigger.
+        $rawDescription = (string) ($node->description ?? '');
+        $descriptionText = Str::limit($this->plainText($rawDescription), 600, '');
+        $descriptionHtml = Str::limit(trim($rawDescription), 1200, '');
+        unset($rawDescription);
+
         $category = $this->text($node->category ?? null);
         if ($category === '') {
             $category = 'Uncategorized';
@@ -480,6 +660,11 @@ class JobrapidoFeedService
             $country = 'IN';
         }
 
+        $jobtype = $this->text($node->jobtype ?? null);
+        if ($jobtype === '') {
+            $jobtype = $this->text($node->jobType ?? null);
+        }
+
         return [
             'reference_id' => $referenceId,
             'syndication_feed_id' => $feed->id,
@@ -495,10 +680,10 @@ class JobrapidoFeedService
             'email' => $this->text($node->email ?? null),
             'website' => $this->text($node->website ?? null),
             'description_html' => $descriptionHtml,
-            'description_text' => $this->plainText($descriptionHtml),
-            'salary' => $this->text($node->salary ?? null),
+            'description_text' => $descriptionText,
+            'salary' => $this->text($node->salary ?? null) ?: $this->text($node->salaryDetails ?? null),
             'education' => $this->text($node->education ?? null),
-            'jobtype' => $this->text($node->jobtype ?? null),
+            'jobtype' => $jobtype,
             'category' => $category,
             'experience' => $this->text($node->experience ?? null),
             'publishdate' => $this->text($node->publishdate ?? null) ?: $this->text($node->timePosted ?? null),

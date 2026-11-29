@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Check, Pin, EyeOff } from "lucide-react";
 import { toast } from "@/components/ui/Toast";
 import {
   fetchCreatorCampaigns,
+  fetchCreatorJobPreferences,
   fetchCreatorListings,
   fetchTrackLink,
   optInCampaign,
@@ -16,7 +17,7 @@ import {
 } from "@/lib/api/creator";
 import { fetchMe } from "@/lib/api/auth";
 import type { SyndicatedJob } from "@/lib/api/syndication";
-import { fetchAllPublicXmlJobs } from "@/lib/syndication/publicXmlFeed";
+import { fetchPublicXmlJobs } from "@/lib/syndication/publicXmlFeed";
 import { shareJobUrl } from "@/lib/tracking/subid";
 import { rememberPublicCode } from "@/lib/auth/session";
 import {
@@ -52,6 +53,10 @@ const TABS: Array<{ id: TabId; label: string }> = [
 ];
 
 const DEFAULT_PPC_RATE = 0.01;
+const XML_PAGE_SIZE = 24;
+const MAX_PREF_TERMS = 4;
+/** How many API pages to scan while hunting title matches for one UI batch. */
+const MAX_TITLE_SCAN_PAGES = 10;
 
 function sectionTitle(tab: TabId): string {
   if (tab === "course") return "Courses for you";
@@ -85,7 +90,8 @@ function campaignMatchesTab(row: CreatorCampaignRow, tab: TabId): boolean {
   }
   if (tab === "course") return promo === "course";
   if (tab === "tools") return promo === "tool";
-  if (tab === "hiring") return promo === "job" || (!promo && pricing === "ppc");
+  // Jobs tab is XML feed only — paid PPC/PPR/PPA campaigns stay on their own tabs.
+  if (tab === "hiring") return false;
   return true;
 }
 
@@ -104,26 +110,12 @@ function listingMatchesTab(listing: CreatorListingRow["listing"], tab: TabId): b
 }
 
 function xmlMatchesTab(job: SyndicatedJob, tab: TabId): boolean {
-  if (tab === "all" || tab === "hiring") {
-    const cat = mapOpportunityCategory(
-      job.category,
-      job.jobtype,
-      job.title,
-      job.description_text,
-    );
-    if (tab === "hiring") return cat === "hiring";
-    return true;
-  }
-  if (tab === "course" || tab === "tools") {
-    return (
-      mapOpportunityCategory(
-        job.category,
-        job.jobtype,
-        job.title,
-        job.description_text,
-      ) === tab
-    );
-  }
+  // WhatJobs/XML rows are jobs. Do not scan description_text — words like
+  // "app" / "software" were miscategorizing hiring roles as Tools.
+  const cat = mapOpportunityCategory(job.category, job.jobtype, job.title);
+  if (tab === "all") return true;
+  if (tab === "hiring") return cat !== "course";
+  if (tab === "course" || tab === "tools") return cat === tab;
   // PPC/PPR/PPA/PPE tabs are for paid campaigns, not raw XML jobs
   return false;
 }
@@ -141,6 +133,64 @@ function campaignListingId(program: CreatorCampaignRow["program"]): number {
   return Number((program as { listing_id?: number }).listing_id ?? 0);
 }
 
+function cleanPrefList(values: string[] | undefined): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of values ?? []) {
+    const t = String(raw ?? "").trim();
+    if (!t) continue;
+    const key = t.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(t);
+  }
+  return out;
+}
+
+/** Title words that mean a preference term (Engineering → engineer). */
+function prefTitleNeedles(term: string): string[] {
+  const key = term.trim().toLowerCase();
+  const map: Record<string, string[]> = {
+    engineering: ["engineer", "engineering"],
+    marketing: ["marketing", "marketer"],
+    sales: ["sales", "seller"],
+    technology: ["technology", "software", "developer", "engineer", "tech"],
+    finance: ["finance", "financial", "accountant", "accounting"],
+    accounting: ["account", "accounting", "accountant"],
+    healthcare: ["health", "nurse", "medical", "clinical", "healthcare"],
+    design: ["design", "designer", "ui", "ux"],
+    hr: ["hr", "recruiter", "talent", "human resources"],
+    qa: ["qa", "quality", "tester", "test engineer", "assurance"],
+    quality: ["qa", "quality", "tester", "test engineer", "assurance"],
+  };
+  if (map[key]) return map[key];
+  // Custom keyword: match the word itself in the title.
+  return [key];
+}
+
+/** API search string biased toward title matches (Engineering → engineer). */
+function prefSearchQuery(term: string): string {
+  const needles = prefTitleNeedles(term);
+  return needles[0] || term.trim();
+}
+
+function titleMatchesPrefTerm(title: string, term: string): boolean {
+  const t = title.toLowerCase();
+  return prefTitleNeedles(term).some((n) => t.includes(n));
+}
+
+function titleMatchesAnyPref(title: string, terms: string[]): boolean {
+  if (terms.length === 0) return true;
+  return terms.some((term) => titleMatchesPrefTerm(title, term));
+}
+
+function mergeXmlJobs(
+  existing: SyndicatedJob[],
+  incoming: SyndicatedJob[],
+): SyndicatedJob[] {
+  return uniqueSyndicatedJobs([...existing, ...incoming]);
+}
+
 export default function CreatorCampaignsPage() {
   const [rows, setRows] = useState<CreatorListingRow[]>([]);
   const [campaigns, setCampaigns] = useState<CreatorCampaignRow[]>([]);
@@ -156,6 +206,28 @@ export default function CreatorCampaignsPage() {
   const [tab, setTab] = useState<TabId>("all");
   const [jobType, setJobType] = useState<string>("all");
   const [search, setSearch] = useState("");
+  const [xmlPage, setXmlPage] = useState(1);
+  const [xmlHasMore, setXmlHasMore] = useState(false);
+  const [xmlLoadingMore, setXmlLoadingMore] = useState(false);
+  const [xmlLoading, setXmlLoading] = useState(false);
+  const [xmlTotal, setXmlTotal] = useState<number | null>(null);
+  const [xmlInFeed, setXmlInFeed] = useState<number | null>(null);
+  const [prefIndustry, setPrefIndustry] = useState<string[]>([]);
+  const [prefKeywords, setPrefKeywords] = useState<string[]>([]);
+  /** "" = all saved preferences (same combined set as Preferences). */
+  const [prefFilter, setPrefFilter] = useState<string>("");
+  const [prefCounts, setPrefCounts] = useState<Record<string, number>>({});
+
+  const allPrefTerms = useMemo(
+    () => cleanPrefList([...prefIndustry, ...prefKeywords]),
+    [prefIndustry, prefKeywords],
+  );
+
+  const activeXmlTerms = useMemo(() => {
+    if (prefFilter) return [prefFilter];
+    return allPrefTerms;
+  }, [allPrefTerms, prefFilter]);
+
   const load = () => {
     fetchCreatorListings()
       .then(setRows)
@@ -165,48 +237,188 @@ export default function CreatorCampaignsPage() {
       .catch(() => setCampaigns([]));
   };
 
+  const loadXmlPage = useCallback(
+    async (nextPage: number, terms: string[], append: boolean) => {
+      const active = terms.slice(0, MAX_PREF_TERMS);
+      if (active.length === 0) {
+        const res = await fetchPublicXmlJobs({
+          page: nextPage,
+          per_page: XML_PAGE_SIZE,
+          auth: true,
+          for_creator: false,
+        });
+        const unique = uniqueSyndicatedJobs(res.jobs);
+        setXmlJobs((prev) => (append ? mergeXmlJobs(prev, unique) : unique));
+        setXmlPage(nextPage);
+        setXmlHasMore(Boolean(res.meta.has_more));
+        setXmlTotal(
+          res.meta.total != null ? Number(res.meta.total) : unique.length,
+        );
+        setXmlInFeed(
+          res.meta.total_in_feed != null
+            ? Number(res.meta.total_in_feed)
+            : null,
+        );
+        return unique.length;
+      }
+
+      // Title filter drops most API hits — keep scanning pages until we fill
+      // a batch (or run out). Tab count = loaded matches, not raw API total.
+      const perTerm =
+        active.length === 1
+          ? 50
+          : Math.max(12, Math.floor(50 / active.length));
+      let lastFetched = nextPage - 1;
+      let hasMore = true;
+      let inFeed: number | null = null;
+      let batch: SyndicatedJob[] = [];
+      let scanned = 0;
+
+      while (
+        batch.length < XML_PAGE_SIZE &&
+        hasMore &&
+        scanned < MAX_TITLE_SCAN_PAGES
+      ) {
+        scanned += 1;
+        lastFetched += 1;
+        const results = await Promise.all(
+          active.map((term) =>
+            fetchPublicXmlJobs({
+              page: lastFetched,
+              per_page: perTerm,
+              search: prefSearchQuery(term),
+              auth: true,
+              for_creator: false,
+            }).then((res) => ({ term, res })),
+          ),
+        );
+
+        let pageHasMore = false;
+        for (const { term, res } of results) {
+          if (res.meta.total_in_feed != null) {
+            inFeed = Number(res.meta.total_in_feed);
+          }
+          if (res.meta.has_more) pageHasMore = true;
+          const titled = res.jobs.filter((job) =>
+            titleMatchesPrefTerm(job.title, term),
+          );
+          batch = mergeXmlJobs(batch, titled);
+        }
+        hasMore = pageHasMore;
+        if (!pageHasMore) break;
+      }
+
+      setXmlJobs((prev) => {
+        const next = append ? mergeXmlJobs(prev, batch) : batch;
+        setXmlTotal(next.length);
+        return next;
+      });
+      setXmlPage(lastFetched);
+      setXmlHasMore(hasMore);
+      setXmlInFeed(inFeed);
+      return batch.length;
+    },
+    [],
+  );
+
+  const refreshPrefCounts = useCallback(async (terms: string[]) => {
+    if (terms.length === 0) {
+      setPrefCounts({});
+      return;
+    }
+    const rows = await Promise.all(
+      terms.map(async (term) => {
+        try {
+          const res = await fetchPublicXmlJobs({
+            page: 1,
+            per_page: 1,
+            search: prefSearchQuery(term),
+            auth: true,
+            for_creator: false,
+          });
+          return [term, Number(res.meta.total ?? 0)] as const;
+        } catch {
+          return [term, 0] as const;
+        }
+      }),
+    );
+    const next: Record<string, number> = {};
+    for (const [term, total] of rows) next[term] = total;
+    setPrefCounts(next);
+  }, []);
+
   useEffect(() => {
     load();
     fetchMe()
       .then((user) => setPublicCode(rememberPublicCode(user)))
       .catch(() => setPublicCode(null));
-    fetchAllPublicXmlJobs({
-      per_page: 100,
-      maxPages: 10,
-      auth: true,
-      for_creator: true,
-    })
-      .then((res) => {
-        const unique = uniqueSyndicatedJobs(res.jobs);
-        setXmlJobs(unique);
-        const feeds = Array.isArray(res.meta.source?.feeds)
-          ? (res.meta.source.feeds as Array<Record<string, unknown>>)
-          : [];
-        const sample = feeds.some((f) => Boolean(f.sample_fallback));
-        const note = feeds
-          .map((f) => String(f.feed_note ?? ""))
-          .find((n) => n.trim());
-        const inFeed = Number(res.meta.total_in_feed ?? res.meta.total ?? 0);
-        if (sample || (note && inFeed <= 5)) {
+
+    fetchCreatorJobPreferences()
+      .catch(() => null)
+      .then(async (prefs) => {
+        const industry = cleanPrefList(prefs?.opportunity_targeting?.industry);
+        const keywords = cleanPrefList(prefs?.opportunity_targeting?.keywords);
+        const terms = cleanPrefList([...industry, ...keywords]);
+        setPrefIndustry(industry);
+        setPrefKeywords(keywords);
+        setPrefFilter("");
+        void refreshPrefCounts(terms);
+        setXmlLoading(true);
+        try {
+          const count = await loadXmlPage(1, terms, false);
           setXmlFeedNote(
-            note ||
-              "Live XML feed is empty or blocked. Showing sample jobs until WhatJobs is connected.",
+            terms.length > 0
+              ? null
+              : "Save industry & keywords in Preferences to personalize Jobs.",
           );
-        } else {
+          setXmlError(
+            count > 0
+              ? null
+              : "No XML feed jobs matched. Save industry & keywords in Preferences, then refresh.",
+          );
+        } catch {
+          setXmlJobs([]);
           setXmlFeedNote(null);
+          setXmlError(
+            "Live jobs could not be loaded. Refresh the page and try again.",
+          );
+        } finally {
+          setXmlLoading(false);
         }
-        setXmlError(
-          unique.length
-            ? null
-            : "No jobs match your skills and job types yet.",
-        );
-      })
-      .catch(() => {
-        setXmlJobs([]);
-        setXmlFeedNote(null);
-        setXmlError("Live jobs could not be loaded. Refresh the page and try again.");
       });
-  }, []);
+  }, [loadXmlPage, refreshPrefCounts]);
+
+  const selectPrefFilter = useCallback(
+    (term: string) => {
+      setPrefFilter(term);
+      setTab("hiring");
+      const terms = term ? [term] : allPrefTerms;
+      setXmlLoading(true);
+      loadXmlPage(1, terms, false)
+        .then((count) => {
+          setXmlError(
+            count > 0
+              ? null
+              : term
+                ? `No jobs found for “${term}".`
+                : "No XML feed jobs matched your preferences.",
+          );
+        })
+        .catch(() =>
+          setXmlError("Live jobs could not be loaded. Refresh and try again."),
+        )
+        .finally(() => setXmlLoading(false));
+    },
+    [allPrefTerms, loadXmlPage],
+  );
+
+  const onLoadMoreXml = useCallback(() => {
+    if (xmlLoadingMore || !xmlHasMore) return;
+    setXmlLoadingMore(true);
+    loadXmlPage(xmlPage + 1, activeXmlTerms, true)
+      .catch(() => undefined)
+      .finally(() => setXmlLoadingMore(false));
+  }, [activeXmlTerms, loadXmlPage, xmlHasMore, xmlLoadingMore, xmlPage]);
 
   useEffect(() => {
     let cancelled = false;
@@ -255,8 +467,15 @@ export default function CreatorCampaignsPage() {
   }, [campaigns, tab, q]);
 
   const filteredXml = useMemo(() => {
+    const titleTerms = prefFilter
+      ? [prefFilter]
+      : allPrefTerms;
     const list = xmlJobs.filter((job) => {
       if (!xmlMatchesTab(job, tab)) return false;
+      // Preference chips: only jobs whose title matches (e.g. Engineering → engineer).
+      if (titleTerms.length > 0 && !titleMatchesAnyPref(job.title, titleTerms)) {
+        return false;
+      }
       if (jobType !== "all") {
         const hay = [job.title, job.jobtype, job.location, job.location_label, job.description_text]
           .filter(Boolean)
@@ -270,8 +489,9 @@ export default function CreatorCampaignsPage() {
       return true;
     });
     return [...list].sort((a, b) => xmlSortTs(b) - xmlSortTs(a));
-  }, [xmlJobs, tab, jobType, q]);
+  }, [xmlJobs, tab, jobType, q, prefFilter, allPrefTerms]);
 
+  // Jobs tab = XML jobs only. PPC/PPR/PPA/PPE campaigns use their own tabs.
   const showCampaigns =
     tab === "all" ||
     tab === "ppc" ||
@@ -279,13 +499,11 @@ export default function CreatorCampaignsPage() {
     tab === "ppa" ||
     tab === "ppe" ||
     tab === "course" ||
-    tab === "tools" ||
-    tab === "hiring";
+    tab === "tools";
   const showXml =
     tab === "all" || tab === "hiring" || tab === "course" || tab === "tools";
   const showListings =
     tab === "all" ||
-    tab === "hiring" ||
     tab === "course" ||
     tab === "tools" ||
     tab === "ppc" ||
@@ -397,10 +615,22 @@ export default function CreatorCampaignsPage() {
         <div className="flex flex-wrap gap-2">
           {TABS.map((item) => {
             const active = tab === item.id;
+            // Jobs: count loaded title matches (API “total” was misleading).
+            const hiringCount = xmlJobs.filter((j) =>
+              xmlMatchesTab(j, "hiring"),
+            ).length;
             const count =
-              item.id === "all"
-                ? campaigns.length + xmlJobs.length + rows.length
-                : filteredCountPreview(campaigns, xmlJobs, rows, item.id);
+              item.id === "hiring"
+                ? hiringCount
+                : item.id === "all"
+                  ? campaigns.length + xmlJobs.length + rows.length
+                  : filteredCountPreview(campaigns, xmlJobs, rows, item.id);
+            const countLabel =
+              item.id === "hiring" && xmlHasMore && hiringCount > 0
+                ? `${hiringCount.toLocaleString()}+`
+                : typeof count === "number"
+                  ? count.toLocaleString()
+                  : String(count);
             return (
               <button
                 key={item.id}
@@ -414,12 +644,103 @@ export default function CreatorCampaignsPage() {
               >
                 {item.label}
                 <span className={`ml-1 ${active ? "text-white/80" : "text-slate-400"}`}>
-                  {count}
+                  {countLabel}
                 </span>
               </button>
             );
           })}
         </div>
+
+        {allPrefTerms.length > 0 ? (
+          <div className="mt-4 space-y-3 border-t border-slate-100 pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                Filter by Preferences
+              </p>
+              <Link
+                href="/creator/job-preferences"
+                className="text-xs font-semibold text-purple-600 hover:underline"
+              >
+                Edit preferences →
+              </Link>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => selectPrefFilter("")}
+                disabled={xmlLoading}
+                className={`rounded-full px-3 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
+                  prefFilter === ""
+                    ? "bg-[#172b63] text-white"
+                    : "border border-slate-200 bg-slate-50 text-slate-600 hover:border-purple-200"
+                }`}
+              >
+                All preferences
+              </button>
+              {prefIndustry.map((term) => {
+                const active = prefFilter === term;
+                const count = prefCounts[term];
+                return (
+                  <button
+                    key={`ind-${term}`}
+                    type="button"
+                    onClick={() => selectPrefFilter(term)}
+                    disabled={xmlLoading}
+                    className={`rounded-full px-3 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
+                      active
+                        ? "bg-emerald-600 text-white"
+                        : "border border-emerald-200 bg-emerald-50 text-emerald-900 hover:border-emerald-300"
+                    }`}
+                    title="Industry from Preferences"
+                  >
+                    {term}
+                    {count != null ? (
+                      <span className={`ml-1 ${active ? "text-white/80" : "opacity-70"}`}>
+                        ({count.toLocaleString()})
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+              {prefKeywords.map((term) => {
+                const active = prefFilter === term;
+                const count = prefCounts[term];
+                return (
+                  <button
+                    key={`kw-${term}`}
+                    type="button"
+                    onClick={() => selectPrefFilter(term)}
+                    disabled={xmlLoading}
+                    className={`rounded-full px-3 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
+                      active
+                        ? "bg-violet-600 text-white"
+                        : "border border-violet-200 bg-violet-50 text-violet-900 hover:border-violet-300"
+                    }`}
+                    title="Keyword from Preferences"
+                  >
+                    {term}
+                    {count != null ? (
+                      <span className={`ml-1 ${active ? "text-white/80" : "opacity-70"}`}>
+                        ({count.toLocaleString()})
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <p className="mt-3 rounded-xl border border-dashed border-slate-200 px-3 py-2 text-sm text-slate-500">
+            No industry/keywords saved yet.{" "}
+            <Link
+              href="/creator/job-preferences"
+              className="font-semibold text-purple-600 underline"
+            >
+              Set them in Preferences
+            </Link>
+          </p>
+        )}
+
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className="block text-xs font-semibold uppercase tracking-wide text-slate-400">
             Job type
@@ -450,14 +771,12 @@ export default function CreatorCampaignsPage() {
 
       {showCampaigns || showXml ? (
         <div className="mb-10">
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+          <div className="mb-4">
             <h2 className="text-lg font-bold">{sectionTitle(tab)}</h2>
-            <p className="text-xs font-semibold text-slate-400">
-              {mergedFeed.length} shown
-            </p>
           </div>
 
           {mergedFeed.length > 0 ? (
+            <>
             <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {mergedFeed.map((item) => {
                 if (item.kind === "campaign") {
@@ -636,24 +955,40 @@ export default function CreatorCampaignsPage() {
                 );
               })}
             </ul>
+            {xmlHasMore && showXml ? (
+              <div className="mt-5 flex justify-center">
+                <button
+                  type="button"
+                  onClick={onLoadMoreXml}
+                  disabled={xmlLoadingMore}
+                  className="rounded-full border border-purple-200 bg-purple-50 px-6 py-2.5 text-sm font-semibold text-purple-800 disabled:opacity-60"
+                >
+                  {xmlLoadingMore ? "Loading more…" : "Load more jobs"}
+                </button>
+              </div>
+            ) : null}
+            </>
           ) : xmlError &&
             showXml &&
             filteredCampaigns.length === 0 &&
             (tab === "all" || tab === "hiring") ? (
             <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
               {xmlError}{" "}
-              <Link href="/creator/campaigns" className="font-semibold underline">
-                Update campaigns & preferences
+              <Link
+                href="/creator/job-preferences"
+                className="font-semibold underline"
+              >
+                Update preferences
               </Link>
             </p>
           ) : (
             <p className="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-500">
               No campaigns match these filters.{" "}
               <Link
-                href="/creator/campaigns"
+                href="/creator/job-preferences"
                 className="font-semibold text-purple-600 underline"
               >
-                View all campaigns
+                Update preferences
               </Link>
             </p>
           )}

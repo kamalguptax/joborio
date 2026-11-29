@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import PostStudioClient from "@/components/post-studio/PostStudioClient";
 import { fetchMe } from "@/lib/api/auth";
 import {
   fetchCreatorCampaigns,
+  fetchCreatorJobPreferences,
   fetchTrackLink,
   type CreatorCampaignRow,
 } from "@/lib/api/creator";
@@ -19,6 +20,10 @@ import {
 import { fetchPublicXmlJobs } from "@/lib/syndication/publicXmlFeed";
 import { shareJobUrl } from "@/lib/tracking/subid";
 
+const PAGE_SIZE = 24;
+/** Cap parallel preference searches so Load more stays snappy. */
+const MAX_PREF_TERMS = 4;
+
 function campaignListingId(program: CreatorCampaignRow["program"]): number {
   const nested = Number(program.listing?.id ?? 0);
   if (nested > 0) return nested;
@@ -32,56 +37,159 @@ function rateWord(model: string): string {
   return "application";
 }
 
+function mergeJobs(
+  existing: SyndicatedJob[],
+  incoming: SyndicatedJob[],
+): SyndicatedJob[] {
+  const seen = new Set(
+    existing.map((j) => String(j.reference_id ?? "").toLowerCase()),
+  );
+  const out = [...existing];
+  for (const job of incoming) {
+    const key = String(job.reference_id ?? "").toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(job);
+  }
+  return out;
+}
+
+function preferenceTerms(prefs: {
+  opportunity_targeting?: { industry?: string[]; keywords?: string[] };
+} | null): string[] {
+  const industry = prefs?.opportunity_targeting?.industry ?? [];
+  const keywords = prefs?.opportunity_targeting?.keywords ?? [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of [...industry, ...keywords]) {
+    const t = String(raw ?? "").trim();
+    if (!t) continue;
+    const key = t.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(t);
+  }
+  return out;
+}
+
 export default function CreatorPostStudioPage() {
   const [campaigns, setCampaigns] = useState<CreatorCampaignRow[]>([]);
   const [xmlJobs, setXmlJobs] = useState<SyndicatedJob[]>([]);
   const [publicCode, setPublicCode] = useState<string | null>(null);
   const [trackUrls, setTrackUrls] = useState<Record<number, string>>({});
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [totalJobs, setTotalJobs] = useState<number | null>(null);
+  const [totalInFeed, setTotalInFeed] = useState<number | null>(null);
+  const [searchTerms, setSearchTerms] = useState<string[]>([]);
+
+  const loadPreferencePage = useCallback(
+    async (nextPage: number, terms: string[], append: boolean) => {
+      const active = terms.slice(0, MAX_PREF_TERMS);
+      if (active.length === 0) {
+        const res = await fetchPublicXmlJobs({
+          page: nextPage,
+          per_page: PAGE_SIZE,
+          auth: true,
+          for_creator: false,
+        });
+        setXmlJobs((prev) =>
+          append ? mergeJobs(prev, res.jobs) : mergeJobs([], res.jobs),
+        );
+        setPage(nextPage);
+        setHasMore(Boolean(res.meta.has_more));
+        setTotalJobs(
+          res.meta.total != null ? Number(res.meta.total) : res.jobs.length,
+        );
+        setTotalInFeed(
+          res.meta.total_in_feed != null
+            ? Number(res.meta.total_in_feed)
+            : null,
+        );
+        return res.jobs.length;
+      }
+
+      // Same matching idea as Preferences counts: text search per industry/keyword.
+      const results = await Promise.all(
+        active.map((term) =>
+          fetchPublicXmlJobs({
+            page: nextPage,
+            per_page: Math.max(8, Math.floor(PAGE_SIZE / active.length)),
+            search: term,
+            auth: true,
+            for_creator: false,
+          }),
+        ),
+      );
+
+      let merged: SyndicatedJob[] = [];
+      let maxTotal = 0;
+      let inFeed: number | null = null;
+      let anyMore = false;
+      for (const res of results) {
+        merged = mergeJobs(merged, res.jobs);
+        maxTotal = Math.max(maxTotal, Number(res.meta.total ?? 0));
+        if (res.meta.total_in_feed != null) {
+          inFeed = Number(res.meta.total_in_feed);
+        }
+        if (res.meta.has_more) anyMore = true;
+      }
+
+      setXmlJobs((prev) =>
+        append ? mergeJobs(prev, merged) : mergeJobs([], merged),
+      );
+      setPage(nextPage);
+      setHasMore(anyMore);
+      setTotalJobs(maxTotal > 0 ? maxTotal : merged.length);
+      setTotalInFeed(inFeed);
+      return merged.length;
+    },
+    [],
+  );
 
   useEffect(() => {
     setLoading(true);
     setError(null);
     Promise.all([
       fetchCreatorCampaigns().catch(() => [] as CreatorCampaignRow[]),
-      fetchPublicXmlJobs({
-        per_page: 48,
-        page: 1,
-        auth: true,
-        for_creator: true,
-      }).catch(() => null),
+      fetchCreatorJobPreferences().catch(() => null),
       fetchMe()
         .then((user) => rememberPublicCode(user))
         .catch(() => null),
     ])
-      .then(async ([camp, xml, code]) => {
+      .then(async ([camp, prefs, code]) => {
         setCampaigns(camp);
         setPublicCode(code);
 
-        let jobs = xml?.jobs ?? [];
-        // If preference filtering returned nothing, fall back to the live feed
-        // so Jobs tab is not blank when niches are narrow or feed just refreshed.
-        if (jobs.length === 0) {
-          const fallback = await fetchPublicXmlJobs({
-            per_page: 48,
-            page: 1,
-            auth: true,
-            for_creator: false,
-          }).catch(() => null);
-          jobs = fallback?.jobs ?? [];
-        }
-        setXmlJobs(jobs);
+        const terms = preferenceTerms(prefs);
+        setSearchTerms(terms);
 
-        if (!camp.length && jobs.length === 0) {
+        // Prefer industry/keyword search (matches Preferences counts). for_creator
+        // alone was returning ~1 job when niches were narrow / targeting unused.
+        const loaded = await loadPreferencePage(1, terms, false).catch(
+          () => 0,
+        );
+
+        if (!camp.length && loaded === 0) {
           setError(
-            "No campaigns or jobs yet. Set niches in Job Preferences, or open Campaigns.",
+            "No campaigns or jobs yet. Save industry & keywords in Preferences, then refresh.",
           );
         }
       })
       .catch(() => setError("Could not load Post Studio data."))
       .finally(() => setLoading(false));
-  }, []);
+  }, [loadPreferencePage]);
+
+  const onLoadMore = useCallback(() => {
+    if (loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    loadPreferencePage(page + 1, searchTerms, true)
+      .catch(() => undefined)
+      .finally(() => setLoadingMore(false));
+  }, [hasMore, loadPreferencePage, loadingMore, page, searchTerms]);
 
   useEffect(() => {
     let cancelled = false;
@@ -150,14 +258,7 @@ export default function CreatorPostStudioPage() {
     }
 
     for (const job of xmlJobs) {
-      const cat = mapOpportunityCategory(
-        job.category,
-        job.jobtype,
-        job.title,
-        job.description_text,
-      );
-      // Jobs tab matches badge "Job"; keep XML listings there even when
-      // category heuristics lean course/tools.
+      const cat = mapOpportunityCategory(job.category, job.jobtype, job.title);
       const badge = "Job";
       const rate = Number(job.ppc_rate_usd ?? 0.01);
       const location = job.location_label || job.location || "";
@@ -192,7 +293,12 @@ export default function CreatorPostStudioPage() {
       loading={loading}
       error={error}
       audienceLabel="creators"
-      emptyHint="No jobs matched your filters. Set niches in Job Preferences, or open Campaigns — the XML feed also refreshes on a schedule."
+      totalJobs={totalJobs}
+      totalInFeed={totalInFeed}
+      hasMore={hasMore}
+      loadingMore={loadingMore}
+      onLoadMore={onLoadMore}
+      emptyHint="No jobs matched your filters. Save industry & keywords in Preferences, then refresh Post Studio."
     />
   );
 }
