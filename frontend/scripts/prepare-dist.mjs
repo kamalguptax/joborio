@@ -46,6 +46,12 @@ const buildEnv = {
 console.log("Static export for shared hosting (API:", env.NEXT_PUBLIC_API_URL, ")");
 console.log("(Usually 3–8 minutes…)\n");
 
+// Drop stale .next/dev route types (e.g. after /employer → /brand renames) so tsc does not fail.
+const nextCache = path.join(root, ".next");
+if (existsSync(nextCache)) {
+  rmSync(nextCache, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
+}
+
 const build = spawnSync(process.execPath, [nextCli, "build"], {
   cwd: root,
   stdio: "inherit",

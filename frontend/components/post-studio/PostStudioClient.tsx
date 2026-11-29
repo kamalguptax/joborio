@@ -44,12 +44,23 @@ export default function PostStudioClient({
   error,
   emptyHint,
   audienceLabel,
+  /** Total jobs matching creator prefs (from API), may be > currently loaded. */
+  totalJobs,
+  totalInFeed,
+  hasMore,
+  loadingMore,
+  onLoadMore,
 }: {
   items: PostStudioPick[];
   loading?: boolean;
   error?: string | null;
   emptyHint?: string;
   audienceLabel: string;
+  totalJobs?: number | null;
+  totalInFeed?: number | null;
+  hasMore?: boolean;
+  loadingMore?: boolean;
+  onLoadMore?: () => void;
 }) {
   const [filter, setFilter] = useState<TabFilter>("all");
   const [search, setSearch] = useState("");
@@ -66,6 +77,30 @@ export default function PostStudioClient({
       return hay.includes(q);
     });
   }, [items, filter, search]);
+
+  const jobItemsLoaded = useMemo(
+    () => items.filter((item) => matchesFilter(item, "job")).length,
+    [items],
+  );
+
+  const tabCounts = useMemo(() => {
+    const counts: Record<TabFilter, number> = {
+      all: items.length,
+      ppc: 0,
+      ppr: 0,
+      course: 0,
+      job: 0,
+      tools: 0,
+      ppa: 0,
+      ppe: 0,
+    };
+    for (const item of items) {
+      for (const f of FILTERS) {
+        if (f.id !== "all" && matchesFilter(item, f.id)) counts[f.id] += 1;
+      }
+    }
+    return counts;
+  }, [items]);
 
   const picks = useMemo(
     () => items.filter((item) => selected.has(item.id)),
@@ -136,6 +171,37 @@ export default function PostStudioClient({
             ? "Select opportunities to estimate"
             : `Earn up to $${earnPotential.toFixed(2)} per share`}
         </p>
+        {totalJobs != null || totalInFeed != null ? (
+          <p className="mt-2 text-sm text-slate-600">
+            {totalJobs != null ? (
+              <>
+                <span className="font-semibold text-[#172b63]">
+                  {totalJobs.toLocaleString()}
+                </span>{" "}
+                jobs match your preferences
+              </>
+            ) : null}
+            {totalJobs != null && totalInFeed != null ? " · " : null}
+            {totalInFeed != null ? (
+              <>
+                <span className="font-semibold text-[#172b63]">
+                  {totalInFeed.toLocaleString()}
+                </span>{" "}
+                in live feed
+              </>
+            ) : null}
+            {jobItemsLoaded > 0 ? (
+              <>
+                {" · "}
+                showing{" "}
+                <span className="font-semibold text-[#172b63]">
+                  {jobItemsLoaded.toLocaleString()}
+                </span>{" "}
+                loaded
+              </>
+            ) : null}
+          </p>
+        ) : null}
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
@@ -143,6 +209,7 @@ export default function PostStudioClient({
           <div className="mb-4 flex flex-wrap gap-2">
             {FILTERS.map((item) => {
               const active = filter === item.id;
+              const count = tabCounts[item.id];
               return (
                 <button
                   key={item.id}
@@ -155,6 +222,14 @@ export default function PostStudioClient({
                   }`}
                 >
                   {item.label}
+                  <span className={`ml-1 ${active ? "text-white/80" : "text-slate-400"}`}>
+                    {count}
+                    {item.id === "job" &&
+                    totalJobs != null &&
+                    totalJobs > count
+                      ? `/${totalJobs.toLocaleString()}`
+                      : ""}
+                  </span>
                 </button>
               );
             })}
@@ -174,67 +249,103 @@ export default function PostStudioClient({
               {emptyHint ?? "No opportunities match these filters."}
             </p>
           ) : (
-            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {filtered.map((item) => {
-                const on = selected.has(item.id);
-                return (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      onClick={() => toggle(item.id)}
-                      className={`flex w-full items-start gap-3 rounded-2xl border p-4 text-left transition ${
-                        on
-                          ? "border-purple-300 bg-purple-50/60 shadow-sm"
-                          : "border-slate-200 bg-white hover:border-purple-200"
-                      }`}
-                    >
-                      <span
-                        className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${
+            <>
+              <p className="mb-3 text-sm text-slate-500">
+                Showing{" "}
+                <span className="font-semibold text-[#172b63]">
+                  {filtered.length.toLocaleString()}
+                </span>
+                {filter === "job" && totalJobs != null ? (
+                  <>
+                    {" "}
+                    of{" "}
+                    <span className="font-semibold text-[#172b63]">
+                      {totalJobs.toLocaleString()}
+                    </span>{" "}
+                    matching jobs
+                  </>
+                ) : (
+                  <> opportunities</>
+                )}
+              </p>
+              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {filtered.map((item) => {
+                  const on = selected.has(item.id);
+                  return (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        onClick={() => toggle(item.id)}
+                        className={`flex w-full items-start gap-3 rounded-2xl border p-4 text-left transition ${
                           on
-                            ? "bg-purple-600 text-white"
-                            : "bg-slate-100 text-slate-600"
+                            ? "border-purple-300 bg-purple-50/60 shadow-sm"
+                            : "border-slate-200 bg-white hover:border-purple-200"
                         }`}
                       >
-                        {(item.title[0] || "?").toUpperCase()}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600">
-                            {item.badge}
+                        <span
+                          className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${
+                            on
+                              ? "bg-purple-600 text-white"
+                              : "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {(item.title[0] || "?").toUpperCase()}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center gap-2">
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600">
+                              {item.badge}
+                            </span>
+                            {on ? (
+                              <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-bold text-purple-700">
+                                Selected
+                              </span>
+                            ) : null}
                           </span>
-                          {on ? (
-                            <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-bold text-purple-700">
-                              Selected
+                          <span className="mt-1 block line-clamp-2 text-sm font-bold text-[#172b63]">
+                            {item.title}
+                          </span>
+                          {item.subtitle ? (
+                            <span className="mt-0.5 block line-clamp-1 text-xs text-slate-500">
+                              {item.subtitle}
+                            </span>
+                          ) : null}
+                          {item.rateText ? (
+                            <span className="mt-2 block text-sm font-bold text-purple-700">
+                              {item.rateText}
                             </span>
                           ) : null}
                         </span>
-                        <span className="mt-1 block line-clamp-2 text-sm font-bold text-[#172b63]">
-                          {item.title}
-                        </span>
-                        {item.subtitle ? (
-                          <span className="mt-0.5 block line-clamp-1 text-xs text-slate-500">
-                            {item.subtitle}
-                          </span>
-                        ) : null}
-                        {item.rateText ? (
-                          <span className="mt-2 block text-sm font-bold text-purple-700">
-                            {item.rateText}
-                          </span>
-                        ) : null}
-                      </span>
-                      <span
-                        className={`mt-1 h-5 w-5 shrink-0 rounded-full border-2 ${
-                          on
-                            ? "border-purple-600 bg-purple-600"
-                            : "border-slate-300 bg-white"
-                        }`}
-                        aria-hidden
-                      />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+                        <span
+                          className={`mt-1 h-5 w-5 shrink-0 rounded-full border-2 ${
+                            on
+                              ? "border-purple-600 bg-purple-600"
+                              : "border-slate-300 bg-white"
+                          }`}
+                          aria-hidden
+                        />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {hasMore && onLoadMore ? (
+                <div className="mt-5 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={onLoadMore}
+                    disabled={loadingMore}
+                    className="rounded-full border border-purple-200 bg-purple-50 px-6 py-2.5 text-sm font-semibold text-purple-800 disabled:opacity-60"
+                  >
+                    {loadingMore
+                      ? "Loading more…"
+                      : totalJobs != null
+                        ? `Load more jobs (${Math.max(0, totalJobs - jobItemsLoaded).toLocaleString()} left)`
+                        : "Load more jobs"}
+                  </button>
+                </div>
+              ) : null}
+            </>
           )}
         </section>
 

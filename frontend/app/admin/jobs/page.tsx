@@ -10,6 +10,7 @@ import {
   type SyndicationFeedRow,
 } from "@/lib/api/admin";
 import type { Listing } from "@/lib/api/types";
+import { getApiBaseUrl } from "@/lib/config";
 import { companyName } from "@/lib/jobs/companyName";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
@@ -36,9 +37,8 @@ export default function AdminJobsPage() {
     setLoadingXml(true);
     try {
       const { data, meta } = await adminSyndicationJobs({
-        per_page: 40,
+        all: true,
         feed: feedSlug || undefined,
-        group_by_category: !feedSlug,
       });
       setSyndicationTotal(
         Number(meta.total ?? meta.total_in_feed ?? data.jobs?.length ?? 0),
@@ -125,6 +125,14 @@ export default function AdminJobsPage() {
             >
               Manage XML URLs
             </Link>
+            <a
+              href={`${getApiBaseUrl()}/syndication/jobs`}
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-lg border border-white/20 px-3 py-2 text-sm"
+            >
+              Full feed dump
+            </a>
             <button
               type="button"
               onClick={refreshFeed}

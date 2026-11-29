@@ -798,8 +798,11 @@ export function adminSyndicationJobs(params?: {
   per_page?: number;
   group_by_category?: boolean;
   feed?: string;
+  /** Return every job in one response (no pagination). */
+  all?: boolean;
 }) {
   const q = new URLSearchParams();
+  if (params?.all) q.set("all", "1");
   if (params?.per_page) q.set("per_page", String(params.per_page));
   if (params?.group_by_category) q.set("group_by_category", "1");
   if (params?.feed) q.set("feed", params.feed);

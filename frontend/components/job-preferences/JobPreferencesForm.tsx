@@ -1,8 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { fetchNiches } from "@/lib/api/creator";
-import NicheSearch from "@/components/jobs/NicheSearch";
 import IndustryKeywordSelect from "@/components/job-preferences/IndustryKeywordSelect";
 import { toast } from "@/components/ui/Toast";
 import PromoteJobTypes from "@/components/jobs/PromoteJobTypes";
@@ -161,7 +159,6 @@ export default function JobPreferencesForm({
   onSave,
   onJobTypesChange,
 }: Props) {
-  const [nicheIds, setNicheIds] = useState<number[]>(initial.niche_ids);
   const [countries, setCountries] = useState<string[]>(initial.countries);
   const [remoteOnly, setRemoteOnly] = useState(initial.remoteOnly);
   const [jobTypes, setJobTypes] = useState<string[]>(initial.job_types);
@@ -174,7 +171,6 @@ export default function JobPreferencesForm({
   const [prefs, setPrefs] = useState<OpportunityPreferences>(
     initial.opportunity_preferences ?? defaultPrefs(),
   );
-  const [niches, setNiches] = useState<Array<{ id: number; name: string }>>([]);
   const [saving, setSaving] = useState(false);
 
   const visibleKeys = useMemo(
@@ -194,7 +190,6 @@ export default function JobPreferencesForm({
     const hadRemoteEmployment =
       initial.job_types.includes("remote") ||
       initial.job_types.includes("work_from_home");
-    setNicheIds(initial.niche_ids);
     setCountries(initial.countries);
     setRemoteOnly(
       initial.remoteOnly || hadRemoteEmployment || modes.includes("remote"),
@@ -205,10 +200,6 @@ export default function JobPreferencesForm({
     setPrefs(initial.opportunity_preferences ?? defaultPrefs());
     onJobTypesChange?.(stored);
   }, [initial]);
-
-  useEffect(() => {
-    fetchNiches().then(setNiches).catch(() => setNiches([]));
-  }, []);
 
   const toggleCategory = (id: OpportunityCategoryId) => {
     setCategories((prev) =>
@@ -232,12 +223,8 @@ export default function JobPreferencesForm({
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (
-      nicheIds.length === 0 &&
-      jobTypes.length === 0 &&
-      categories.length === 0
-    ) {
-      toast.error("Pick at least one opportunity category, niche, or job type.");
+    if (jobTypes.length === 0 && categories.length === 0) {
+      toast.error("Pick at least one opportunity category or employment type.");
       return;
     }
     setSaving(true);
@@ -250,7 +237,8 @@ export default function JobPreferencesForm({
         (id) => id !== "remote" && id !== "work_from_home",
       );
       await onSave({
-        niche_ids: nicheIds,
+        // Niches UI removed — keep any previously saved ids so we do not wipe them.
+        niche_ids: initial.niche_ids,
         countries,
         remoteOnly: nextRemote,
         job_types: cleanedJobTypes,
@@ -635,23 +623,12 @@ export default function JobPreferencesForm({
         )}
       </section>
 
-      {/* Legacy niches + employment types */}
+      {/* Employment types */}
       <section className="border-t border-slate-100 pt-6">
-        <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-          Niches & employment types
+        <p className="text-xs font-bold uppercase tracking-wider text-violet-600">
+          04 · Employment type
         </p>
         <div className="mt-4">
-          <NicheSearch
-            niches={niches}
-            selectedIds={nicheIds}
-            onToggle={(id) =>
-              setNicheIds((prev) =>
-                prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-              )
-            }
-          />
-        </div>
-        <div className="mt-6">
           <PromoteJobTypes
             legend="Employment type (for job listings)"
             selected={jobTypes}

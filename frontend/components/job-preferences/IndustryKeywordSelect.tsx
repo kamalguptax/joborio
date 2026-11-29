@@ -5,7 +5,230 @@ import { fetchJobMasterFilters } from "@/lib/api/jobMasters";
 import { fetchSyndicatedJobs } from "@/lib/api/syndication";
 import MultiSelect, { type MultiSelectOption } from "@/components/ui/MultiSelect";
 
-const KEYWORD_SUGGESTIONS = [
+/** Suggested keywords per industry. Keys are lowercase industry labels. */
+const KEYWORDS_BY_INDUSTRY: Record<string, string[]> = {
+  engineering: [
+    "Software Engineer",
+    "Mechanical Engineer",
+    "Civil Engineer",
+    "Electrical Engineer",
+    "Full Stack",
+    "Backend",
+    "Frontend",
+    "DevOps",
+    "QA",
+    "Embedded Systems",
+    "CAD",
+    "AutoCAD",
+    "Project Engineer",
+  ],
+  technology: [
+    "React",
+    "Node.js",
+    "Python",
+    "Java",
+    "Full Stack",
+    "Cloud",
+    "AWS",
+    "DevOps",
+    "Data Analyst",
+    "Cybersecurity",
+    "UI/UX",
+    "QA",
+    "Product Manager",
+  ],
+  marketing: [
+    "Digital Marketing",
+    "SEO",
+    "SEM",
+    "Content Marketing",
+    "Social Media Marketing",
+    "Brand Marketing",
+    "Performance Marketing",
+    "Email Marketing",
+    "Google Ads",
+    "Meta Ads",
+    "Marketing Manager",
+    "Growth Marketing",
+  ],
+  sales: [
+    "Inside Sales",
+    "Field Sales",
+    "B2B Sales",
+    "Account Executive",
+    "Business Development",
+    "Sales Manager",
+    "Lead Generation",
+    "CRM",
+    "Enterprise Sales",
+    "Channel Sales",
+  ],
+  finance: [
+    "Financial Analyst",
+    "Accounting",
+    "Bookkeeping",
+    "FP&A",
+    "Audit",
+    "Taxation",
+    "Investment Banking",
+    "Treasury",
+    "Accounts Payable",
+    "Accounts Receivable",
+  ],
+  accounting: [
+    "Accounting",
+    "Bookkeeping",
+    "GST",
+    "Taxation",
+    "Audit",
+    "CA",
+    "Tally",
+    "Accounts Payable",
+    "Accounts Receivable",
+  ],
+  healthcare: [
+    "Nursing",
+    "Clinical Research",
+    "Pharmacy",
+    "Medical Coding",
+    "Healthcare Admin",
+    "Physician",
+    "Lab Technician",
+    "Patient Care",
+  ],
+  "e-commerce": [
+    "Marketplace",
+    "Amazon Seller",
+    "Shopify",
+    "Category Manager",
+    "Merchandising",
+    "Supply Chain",
+    "Customer Support",
+    "Growth",
+  ],
+  retail: [
+    "Store Manager",
+    "Merchandising",
+    "Visual Merchandising",
+    "Retail Sales",
+    "Inventory",
+    "Customer Service",
+  ],
+  manufacturing: [
+    "Production",
+    "Quality Control",
+    "Lean Manufacturing",
+    "Supply Chain",
+    "Plant Manager",
+    "CNC",
+    "Industrial Engineer",
+  ],
+  media: [
+    "Content Writing",
+    "Video Editing",
+    "Journalism",
+    "Graphic Design",
+    "Social Media",
+    "Copywriting",
+    "Producer",
+  ],
+  telecom: [
+    "Network Engineer",
+    "RF Engineer",
+    "Telecom Sales",
+    "NOC",
+    "Fiber Optics",
+    "5G",
+  ],
+  consulting: [
+    "Management Consulting",
+    "Strategy",
+    "Business Analyst",
+    "Change Management",
+    "Advisory",
+  ],
+  logistics: [
+    "Supply Chain",
+    "Warehouse",
+    "Fleet Management",
+    "Procurement",
+    "Inventory",
+    "Last Mile",
+  ],
+  "real estate": [
+    "Property Sales",
+    "Broker",
+    "Facility Management",
+    "Leasing",
+    "Property Manager",
+  ],
+  travel: [
+    "Travel Consultant",
+    "Tour Operations",
+    "Hospitality",
+    "Reservations",
+    "Tour Guide",
+  ],
+  hospitality: [
+    "Hotel Management",
+    "Front Desk",
+    "F&B",
+    "Chef",
+    "Housekeeping",
+    "Guest Relations",
+  ],
+  fintech: [
+    "Payments",
+    "Risk",
+    "Compliance",
+    "Product Manager",
+    "Data Analyst",
+    "KYC",
+    "Lending",
+  ],
+  edtech: [
+    "Curriculum",
+    "Instructional Design",
+    "Teaching",
+    "Content Writing",
+    "Student Success",
+    "LMS",
+  ],
+  bfsi: [
+    "Banking",
+    "Insurance",
+    "Underwriting",
+    "Relationship Manager",
+    "Credit Analyst",
+    "Compliance",
+  ],
+  saas: [
+    "Product Manager",
+    "Customer Success",
+    "Account Executive",
+    "SDR",
+    "Solutions Engineer",
+    "Onboarding",
+  ],
+  hr: [
+    "Talent Acquisition",
+    "Recruiter",
+    "HRBP",
+    "Payroll",
+    "People Operations",
+    "L&D",
+  ],
+  design: [
+    "UI/UX",
+    "Graphic Design",
+    "Product Design",
+    "Figma",
+    "Brand Design",
+    "Motion Design",
+  ],
+};
+
+const GENERAL_KEYWORDS = [
   "React",
   "Node.js",
   "Python",
@@ -29,7 +252,12 @@ const KEYWORD_SUGGESTIONS = [
 ];
 
 const INDUSTRY_FALLBACK = [
+  "Engineering",
+  "Marketing",
+  "Sales",
   "Technology",
+  "Finance",
+  "Accounting",
   "Fintech",
   "EdTech",
   "Healthcare",
@@ -45,9 +273,15 @@ const INDUSTRY_FALLBACK = [
   "Hospitality",
   "BFSI",
   "SaaS",
+  "HR",
+  "Design",
 ];
 
-function mergeOptions(base: string[], selected: string[]): MultiSelectOption[] {
+function mergeOptions(
+  base: string[],
+  selected: string[],
+  { sort = true }: { sort?: boolean } = {},
+): MultiSelectOption[] {
   const seen = new Set<string>();
   const out: MultiSelectOption[] = [];
   for (const raw of [...base, ...selected]) {
@@ -58,7 +292,33 @@ function mergeOptions(base: string[], selected: string[]): MultiSelectOption[] {
     seen.add(key);
     out.push({ value: label, label });
   }
-  return out.sort((a, b) => a.label.localeCompare(b.label));
+  if (sort) out.sort((a, b) => a.label.localeCompare(b.label));
+  return out;
+}
+
+/**
+ * Keywords for selected industries. Last-added industry comes first so its
+ * keywords show at the top of the dropdown (selection order = append order).
+ */
+function keywordsForIndustries(selected: string[]): string[] {
+  if (selected.length === 0) return GENERAL_KEYWORDS;
+  const seen = new Set<string>();
+  const out: string[] = [];
+  // Newest industry first (last item in the array).
+  for (let i = selected.length - 1; i >= 0; i -= 1) {
+    const key = selected[i].trim().toLowerCase();
+    const list = KEYWORDS_BY_INDUSTRY[key];
+    if (!list) continue;
+    for (const kw of list) {
+      const k = kw.toLowerCase();
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(kw);
+    }
+  }
+  // Custom / unknown industries: keep general suggestions so the dropdown is not empty.
+  if (out.length === 0) return GENERAL_KEYWORDS;
+  return out;
 }
 
 function formatCount(n: number | undefined, loading: boolean): string {
@@ -109,7 +369,12 @@ export default function IndustryKeywordSelect({
         const cats = (masters.category ?? [])
           .map((row) => row.name.trim())
           .filter(Boolean);
-        if (cats.length > 0) setIndustryBase(cats);
+        // Keep curated industries (Engineering, Marketing, …) so keyword maps apply.
+        setIndustryBase(
+          cats.length > 0
+            ? [...INDUSTRY_FALLBACK, ...cats]
+            : INDUSTRY_FALLBACK,
+        );
       })
       .catch(() => setIndustryBase(INDUSTRY_FALLBACK));
   }, []);
@@ -122,10 +387,12 @@ export default function IndustryKeywordSelect({
       return;
     }
     setLoadingIndustry(true);
+    // WhatJobs categories are codes (e.g. INT), not JobOrio industry names.
+    // Count with text search — same idea as creator niche matching — not exact category=.
     Promise.all(
       industry.map(async (name) => {
         try {
-          const total = await countJobs({ category: name });
+          const total = await countJobs({ search: name });
           return [name, total] as const;
         } catch {
           return [name, -1] as const;
@@ -180,9 +447,14 @@ export default function IndustryKeywordSelect({
     () => mergeOptions(industryBase, industry),
     [industryBase, industry],
   );
+  const keywordSuggestions = useMemo(
+    () => keywordsForIndustries(industry),
+    [industry],
+  );
   const keywordOptions = useMemo(
-    () => mergeOptions(KEYWORD_SUGGESTIONS, keywords),
-    [keywords],
+    // Keep last-industry keywords first — do not A–Z sort.
+    () => mergeOptions(keywordSuggestions, keywords, { sort: false }),
+    [keywordSuggestions, keywords],
   );
 
   return (
@@ -192,14 +464,19 @@ export default function IndustryKeywordSelect({
           Industry
         </label>
         <p className="mt-0.5 text-xs text-slate-500">
-          Pick industries you promote. Job counts update when you select.
+          Pick from the list or type your own industry and press Enter. Counts
+          are feed-wide matches for that label alone. Campaigns combines your
+          saved industries &amp; keywords after you click Save.
         </p>
         <MultiSelect
           options={industryOptions}
           value={industry}
           onChange={onIndustryChange}
-          placeholder="Select industry…"
-          searchPlaceholder="Search industries…"
+          placeholder="Select or type industries…"
+          searchPlaceholder="Search or add an industry…"
+          allowCreate
+          createLabel={(q) => `Add “${q}”`}
+          emptyLabel="No matches — press Enter to add your industry"
           className="mt-2"
         />
         {industry.length > 0 ? (
@@ -220,14 +497,24 @@ export default function IndustryKeywordSelect({
           Keywords
         </label>
         <p className="mt-0.5 text-xs text-slate-500">
-          Keywords used to match jobs. Each shows how many jobs match.
+          {industry.length > 0
+            ? `Keywords for ${industry[industry.length - 1]} show first (last industry you added). Other selected industries follow.`
+            : "Pick an industry first for relevant keyword suggestions."}{" "}
+          You can still type your own. Each shows how many jobs match.
         </p>
         <MultiSelect
           options={keywordOptions}
           value={keywords}
           onChange={onKeywordsChange}
-          placeholder="Select keywords…"
-          searchPlaceholder="Search keywords…"
+          placeholder={
+            industry.length > 0
+              ? "Select or type keywords…"
+              : "Pick an industry, then choose keywords…"
+          }
+          searchPlaceholder="Search or add a keyword…"
+          allowCreate
+          createLabel={(q) => `Add “${q}”`}
+          emptyLabel="No matches — press Enter to add your keyword"
           className="mt-2"
         />
         {keywords.length > 0 ? (

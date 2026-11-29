@@ -1,4 +1,5 @@
 import { apiFetch, apiFetchWithMeta } from "@/lib/api/client";
+import type { Listing } from "@/lib/api/types";
 
 export function registerEmployer(body: {
   company_name: string;
@@ -154,10 +155,7 @@ export function updateEmployerJobPreferences(body: EmployerJobPreferences) {
 }
 
 export function fetchEmployerPreferredJobs() {
-  return apiFetch<Array<Record<string, unknown>>>(
-    "/api/v1/employer/preferred-jobs",
-    { auth: true },
-  );
+  return apiFetch<Listing[]>("/api/v1/employer/preferred-jobs", { auth: true });
 }
 
 export function fetchEmployerPrograms() {

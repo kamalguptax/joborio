@@ -9,6 +9,7 @@ import {
   fetchTrackLink,
   type CreatorCampaignRow,
 } from "@/lib/api/creator";
+import { fetchAllPublicXmlJobs } from "@/lib/syndication/publicXmlFeed";
 import { formatMoney } from "@/lib/money";
 import { CardGridSkeleton } from "@/components/ui/Skeleton";
 
@@ -86,6 +87,7 @@ export default function LiveCampaignsPanel({
   const [expanded, setExpanded] = useState(false);
   const [trackUrls, setTrackUrls] = useState<Record<number, string>>({});
   const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [feedJobCount, setFeedJobCount] = useState<number | null>(null);
 
   useEffect(() => {
     setLoading(true);
@@ -99,6 +101,15 @@ export default function LiveCampaignsPanel({
         setError("Could not load live campaigns.");
       })
       .finally(() => setLoading(false));
+
+    fetchAllPublicXmlJobs({
+      per_page: 100,
+      maxPages: 5,
+      auth: true,
+      for_creator: true,
+    })
+      .then((res) => setFeedJobCount(res.jobs.length))
+      .catch(() => setFeedJobCount(null));
   }, []);
 
   useEffect(() => {
@@ -167,6 +178,27 @@ export default function LiveCampaignsPanel({
           View all campaigns →
         </Link>
       </div>
+
+      {feedJobCount != null ? (
+        <p className="mt-3 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-sm text-violet-900">
+          {feedJobCount > 0 ? (
+            <>
+              <span className="font-semibold">{feedJobCount.toLocaleString()}</span>{" "}
+              XML feed jobs match your industry &amp; keywords.{" "}
+              <Link href="/creator/campaigns" className="font-semibold underline">
+                Open Campaigns → Jobs
+              </Link>
+            </>
+          ) : (
+            <>
+              No XML feed jobs match your saved industry &amp; keywords yet.{" "}
+              <Link href="/creator/job-preferences" className="font-semibold underline">
+                Update Preferences
+              </Link>
+            </>
+          )}
+        </p>
+      ) : null}
 
       <div className="mt-4 flex flex-wrap gap-2">
         {TABS.map((item) => {

@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
-const TARGET = "/creator/profile?tab=preferences";
+const TARGET = "/creator/job-preferences";
 
-/** Settings now live on the Profile page. Old links and bookmarks still work. */
+/** Old /creator/settings bookmarks go to job preferences. */
 export default function CreatorSettingsRedirect() {
   const router = useRouter();
   useEffect(() => {
@@ -14,9 +14,9 @@ export default function CreatorSettingsRedirect() {
   }, [router]);
   return (
     <p className="text-sm text-slate-500">
-      Settings moved to your{" "}
+      Settings moved to{" "}
       <Link href={TARGET} className="font-semibold text-violet-700 hover:underline">
-        profile
+        Preferences
       </Link>
       . Redirecting…
     </p>

@@ -52,9 +52,9 @@ const CREATOR_EXTRAS: DashboardSearchItem[] = [
   },
   {
     id: "c-settings",
-    title: "Settings",
-    href: "/creator/profile?tab=preferences",
-    keywords: ["account", "profile"],
+    title: "Preferences",
+    href: "/creator/job-preferences",
+    keywords: ["account", "settings", "industry", "keywords"],
     group: "Settings",
   },
   {

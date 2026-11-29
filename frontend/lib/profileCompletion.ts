@@ -110,7 +110,7 @@ export function computeProfileCompletion(
       {
         id: "niches",
         label: "Choose your niches",
-        hint: "Preferences tab → Industry & keywords.",
+        hint: "Preferences → Industry & keywords.",
         done: (c.niches?.length ?? 0) > 0,
         target: "preferences",
       },
