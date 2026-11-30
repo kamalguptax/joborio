@@ -100,7 +100,7 @@ export default function ChatWidget() {
         ...next,
         {
           role: "assistant",
-          content: "Sorry, I could not reach the server just now. Please try again, or write to hello@joborio.com.",
+          content: "Sorry, I could not reach the server just now. Please try again, or write to contact@upclift.com.",
         },
       ]);
     } finally {

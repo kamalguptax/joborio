@@ -42,11 +42,14 @@ export default function SiteChrome({
 
   // Signed-in dashboards (creator, employer, publisher, admin) and auth /
   // onboarding screens use their own shells, so the marketing Header/Footer is hidden.
+  // /publisher itself is the public marketing page, so it keeps the Header and Footer.
+  const isPublisherLanding = pathname.toLowerCase() === "/publisher";
   const hideChrome =
-    AUTH_ROUTES.has(pathname) ||
+    !isPublisherLanding &&
+    (AUTH_ROUTES.has(pathname) ||
     ["/onboarding", "/auth", "/admin", "/creator", "/brand", "/publisher", "/network", "/p", "/verify", "/ppr"].some(
       (base) => inArea(pathname, base),
-    );
+    ));
   if (hideChrome) {
     return <>{children}</>;
   }

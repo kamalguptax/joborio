@@ -33,21 +33,55 @@ const BENEFIT_TONES = [
   { chip: "bg-fuchsia-100 text-fuchsia-600", glow: "from-fuchsia-100/70", hover: "hover:border-fuchsia-200" },
 ] as const;
 
+/** Default icon per position when a stat doesn't specify one. */
+const DEFAULT_STAT_ICONS: BenefitIcon[] = ["users", "reward", "share", "chart"];
+
 const wrap = "mx-auto w-full max-w-[1600px] px-4 sm:px-8 lg:px-10";
 
 /** Row of headline numbers / facts, shown just under the hero. */
-export function StatsStrip({ items }: { items: { value: string; label: string }[] }) {
+export function StatsStrip({
+  items,
+}: {
+  items: { value: string; label: string; icon?: BenefitIcon }[];
+}) {
   return (
     <section className={`${wrap} relative z-10 pt-10 sm:pt-14`}>
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-3xl border border-slate-200 bg-slate-200 shadow-[0_24px_50px_-34px_rgba(10,33,80,0.35)] lg:grid-cols-4">
-        {items.map((s) => (
-          <div key={s.label} className="flex flex-col-reverse gap-1.5 bg-white px-5 py-6 text-center sm:px-6 sm:py-8">
-            <dt className="text-sm leading-snug text-slate-500">{s.label}</dt>
-            <dd className="bg-gradient-to-r from-[#0A5FCF] to-[#2563EB] bg-clip-text text-3xl font-bold tracking-tight text-transparent sm:text-4xl">
-              {s.value}
-            </dd>
-          </div>
-        ))}
+      <dl className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:gap-6">
+        {items.map((s, i) => {
+          const Icon = BENEFIT_ICONS[s.icon ?? DEFAULT_STAT_ICONS[i % DEFAULT_STAT_ICONS.length]];
+          const tone = BENEFIT_TONES[i % BENEFIT_TONES.length];
+
+          return (
+            <div
+              key={s.label}
+              className={`group relative flex min-w-0 flex-col items-center overflow-hidden rounded-3xl border border-slate-200/80 bg-white px-4 py-6 text-center shadow-[0_1px_2px_rgba(10,33,80,0.04),0_18px_40px_-28px_rgba(10,33,80,0.25)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_28px_50px_-30px_rgba(10,95,207,0.4)] sm:px-6 sm:py-8 ${tone.hover}`}
+            >
+              {/* soft glow in the corner */}
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-gradient-to-br ${tone.glow} to-transparent opacity-70 transition duration-300 group-hover:scale-125`}
+              />
+
+              {/* icon chip */}
+              <span
+                aria-hidden="true"
+                className={`relative order-1 flex h-12 w-12 items-center justify-center rounded-2xl ${tone.chip} transition duration-300 group-hover:scale-110 sm:h-14 sm:w-14`}
+              >
+                <Icon size={24} strokeWidth={2} />
+              </span>
+
+              {/* value */}
+              <dd className="relative order-2 mt-4 bg-gradient-to-r from-[#0A5FCF] to-[#2563EB] bg-clip-text text-3xl font-bold tracking-tight text-transparent sm:text-4xl">
+                {s.value}
+              </dd>
+
+              {/* label (DOM me pehle, visually neeche) */}
+              <dt className="relative order-3 mt-1.5 text-sm leading-snug text-slate-500">
+                {s.label}
+              </dt>
+            </div>
+          );
+        })}
       </dl>
     </section>
   );
@@ -69,6 +103,7 @@ export function StepsSection({
     <section className="bg-slate-50/80 py-16 md:py-24">
       <div className={`${wrap} grid gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16`}>
         <SectionHeading
+          size="md"
           className="min-w-0 lg:sticky lg:top-28 lg:self-start"
           eyebrow={eyebrow}
           title={title}

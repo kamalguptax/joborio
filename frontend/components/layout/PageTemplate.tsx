@@ -47,7 +47,11 @@ export default function PageTemplate({
         secondary={c.secondary}
       />
 
-      {c.stats && c.stats.length > 0 ? <StatsStrip items={c.stats} /> : null}
+      {/* {c.stats && c.stats.length > 0 ? <StatsStrip items={c.stats} /> : null} */}
+      {c.benefits ? (
+        <BenefitsSection eyebrow={c.benefits.label} title={c.benefits.title} intro={c.benefits.intro} items={c.benefits.items} />
+      ) : null}
+
 
       {featuresSlot ?? (
         <section className="mx-auto w-full max-w-[1600px] px-4 py-16 sm:px-8 md:py-24 lg:px-10">
@@ -83,9 +87,8 @@ export default function PageTemplate({
         <StepsSection eyebrow={c.steps.label} title={c.steps.title} intro={c.steps.intro} steps={c.steps.items} />
       ) : null}
 
-      {c.benefits ? (
-        <BenefitsSection eyebrow={c.benefits.label} title={c.benefits.title} intro={c.benefits.intro} items={c.benefits.items} />
-      ) : null}
+      <CtaBand title={c.ctaTitle} text={c.ctaText} label={c.ctaLabel} href={c.ctaHref} />
+
 
       {c.faqs ? (
         <FAQSection
@@ -102,7 +105,6 @@ export default function PageTemplate({
         />
       ) : null}
 
-      <CtaBand title={c.ctaTitle} text={c.ctaText} label={c.ctaLabel} href={c.ctaHref} />
     </>
   );
 }

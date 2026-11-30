@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, BadgeCheck, RefreshCw, Wallet } from "lucide-react";
+import { BadgeCheck, ChevronLeft, ChevronRight, RefreshCw, Wallet } from "lucide-react";
 import SectionHeading from "@/components/layout/SectionHeading";
 import { getApiBaseUrl } from "@/lib/config";
-import { creatorProfilePath } from "@/lib/staticExport";
 import { currencySymbol } from "@/lib/money";
 import { initialsOf, nameRepeatsHandle } from "@/lib/creatorIdentity";
 import { photoOf } from "@/lib/topEarners";
@@ -14,7 +13,6 @@ import type { PublicCreator } from "@/components/public/PublicCreatorView";
 const SECTION = "mx-auto w-full max-w-[1600px] px-4 py-16 sm:px-8 md:py-24 lg:px-10";
 const GRID = "mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
 
-/** "$102", "$1,250", "$12.50", "$0.00": whole amounts without cents, otherwise two decimals. */
 function formatPaid(amount: number, code?: string | null): string {
   if (!(amount > 0)) return `${currencySymbol(code)}0.00`;
   const whole = Math.abs(amount - Math.round(amount)) < 0.005;
@@ -25,6 +23,16 @@ function formatPaid(amount: number, code?: string | null): string {
   return `${currencySymbol(code)}${num}`;
 }
 
+
+/**
+ * Names are blurred on this page. We render a same-length placeholder instead of the real text,
+ * so the real name/handle never sits in the DOM (can't be read via inspect / copy).
+ */
+function maskText(text: string): string {
+  return text.replace(/[^\s]/g, (ch, i) => (i === 0 ? "X" : "x"));
+}
+
+const BLUR = "select-none blur-[5px] pointer-events-none";
 
 type Loaded = { list: PublicCreator[]; total: number };
 
@@ -92,11 +100,8 @@ function CreatorCard({ creator }: { creator: PublicCreator }) {
   const extraNiches = niches.length - shownNiches.length;
 
   return (
-    <li className="min-w-0">
-      <Link
-        href={creatorProfilePath(creator.handle)}
-        className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(10,33,80,0.04),0_16px_32px_-26px_rgba(10,33,80,0.25)] transition duration-200 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_24px_44px_-28px_rgba(10,95,207,0.45)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
-      >
+    <li className="w-[260px] shrink-0 snap-start sm:w-[280px]">
+      <div className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(10,33,80,0.04),0_16px_32px_-26px_rgba(10,33,80,0.25)]">
         <div
           aria-hidden="true"
           className="h-14 w-full"
@@ -124,11 +129,19 @@ function CreatorCard({ creator }: { creator: PublicCreator }) {
             </span>
           </div>
 
-          <h3 className="mt-3 truncate text-[15px] font-bold leading-tight text-[#0A2150]">
-            {displayName}
+          <h3
+            aria-label="Name hidden"
+            className={`mt-3 truncate text-[15px] font-bold leading-tight text-[#0A2150] ${BLUR}`}
+          >
+            {maskText(displayName)}
           </h3>
           {showHandle ? (
-            <p className="mt-0.5 truncate text-xs font-medium text-slate-500">@{creator.handle}</p>
+            <p
+              aria-hidden="true"
+              className={`mt-0.5 truncate text-xs font-medium text-slate-500 ${BLUR}`}
+            >
+              {maskText(`@${creator.handle}`)}
+            </p>
           ) : null}
 
           {creator.bio ? (
@@ -167,19 +180,71 @@ function CreatorCard({ creator }: { creator: PublicCreator }) {
                 </p>
               </div>
             </div>
-
-            <span className="mt-3 inline-flex items-center gap-1 text-[13px] font-semibold text-violet-700">
-              View profile
-              <ArrowUpRight
-                size={14}
-                aria-hidden="true"
-                className="transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-              />
-            </span>
           </div>
         </div>
-      </Link>
+      </div>
     </li>
+  );
+}
+
+function CreatorSlider({ creators }: { creators: PublicCreator[] }) {
+  const trackRef = useRef<HTMLUListElement>(null);
+  const [canPrev, setCanPrev] = useState(false);
+  const [canNext, setCanNext] = useState(false);
+
+  const update = () => {
+    const el = trackRef.current;
+    if (!el) return;
+    setCanPrev(el.scrollLeft > 4);
+    setCanNext(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  };
+
+  useEffect(() => {
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, [creators]);
+
+  const scrollByPage = (dir: 1 | -1) => {
+    const el = trackRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * el.clientWidth * 0.85, behavior: "smooth" });
+  };
+
+  const arrow =
+    "absolute top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-[#0A2150] shadow-lg transition hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-0 sm:flex";
+
+  return (
+    <div className="relative mt-10">
+      <button
+        type="button"
+        aria-label="Previous creators"
+        onClick={() => scrollByPage(-1)}
+        disabled={!canPrev}
+        className={`${arrow} -left-3 lg:-left-5`}
+      >
+        <ChevronLeft size={20} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        aria-label="Next creators"
+        onClick={() => scrollByPage(1)}
+        disabled={!canNext}
+        className={`${arrow} -right-3 lg:-right-5`}
+      >
+        <ChevronRight size={20} aria-hidden="true" />
+      </button>
+
+      <ul
+        ref={trackRef}
+        onScroll={update}
+        className="flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {creators.map((creator) => (
+          <CreatorCard key={creator.handle} creator={creator} />
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -271,7 +336,7 @@ export default function ApprovedCreatorsDirectory() {
           <h2 className="text-xl font-bold text-[#0A2150]">Real creator profiles</h2>
           <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-slate-600">
             Approved creators appear here with their public profile. Pending accounts stay private
-            until JobOrio approves them.
+            until Upclift approves them.
           </p>
           <Link
             href="/creator/register"
@@ -288,16 +353,12 @@ export default function ApprovedCreatorsDirectory() {
     <section className={SECTION}>
       <SectionHeading
         className="max-w-3xl min-w-0"
-        eyebrow="Live on JobOrio"
+        eyebrow="Live on Upclift"
         title="Real creator profiles"
-        description={`${total} approved creator${total === 1 ? "" : "s"} with public pages. Open a profile to see what they share and how they earn.`}
+        description={` Approved creator${total === 1 ? "" : "s"} with public pages. Swipe to explore how they earn.`}
       />
 
-      <ul className={GRID}>
-        {creators.map((creator) => (
-          <CreatorCard key={creator.handle} creator={creator} />
-        ))}
-      </ul>
+      <CreatorSlider creators={creators} />
     </section>
   );
 }

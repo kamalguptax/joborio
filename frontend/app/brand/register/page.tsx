@@ -23,7 +23,7 @@ export default function BrandRegisterPage() {
           roleSwitch={{ mode: "signup", current: "brand" }}
           wide
           panelHeading="Reach the right people through trusted creators."
-          panelBody="Launch PPC, PPR, PPA or PPE campaigns. Pay for verified outcomes — traffic, sign-ups, applications, and engagement."
+          panelBody="Launch PPC, PPR, PPA or PPE campaigns. Pay for verified outcomes — traffic, signup, applications, and engagement."
         >
           <BrandRegisterForm />
         </AuthShell>

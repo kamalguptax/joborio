@@ -8,13 +8,15 @@ import { getAuthToken } from "@/lib/auth/session";
 import { homePathForUser, navigateTo } from "@/lib/auth/redirect";
 import { isOnboardingPending, ONBOARDING_PATHS } from "@/lib/auth/onboardingFlag";
 
-const PUBLIC_PATHS = new Set(["/publisher/register", "/publisher/login"]);
+const PUBLIC_PATHS = new Set(["/publisher", "/publisher/register", "/publisher/login"]);
 
 function normalizePath(path: string | null): string {
   if (!path) return "";
   // Static export uses trailingSlash — /publisher/login/ must still be public.
-  if (path.length > 1 && path.endsWith("/")) return path.slice(0, -1);
-  return path;
+  // Compare case-insensitively so /Publisher behaves like /publisher.
+  const lower = path.toLowerCase();
+  if (lower.length > 1 && lower.endsWith("/")) return lower.slice(0, -1);
+  return lower;
 }
 
 export default function PublisherLayout({

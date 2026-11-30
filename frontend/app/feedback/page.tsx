@@ -22,8 +22,8 @@ export default function FeedbackPage() {
           <FeedbackForm />
           <p className="mt-6 text-center text-sm text-slate-500">
             Need an answer instead? Use the chat bubble or write to{" "}
-            <a href="mailto:hello@joborio.com" className="font-semibold text-violet-600 hover:underline">
-              hello@joborio.com
+            <a href="mailto:contact@upclift.com" className="font-semibold text-violet-600 hover:underline">
+              contact@upclift.com
             </a>
             .
           </p>

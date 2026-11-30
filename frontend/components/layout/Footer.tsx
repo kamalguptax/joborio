@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import Logo from "./Logo";
 import NewsletterForm from "./NewsletterForm";
 
@@ -11,12 +10,7 @@ const columns = [
     links: [
       { label: "Creators", href: "/creators" },
       { label: "Brands", href: "/brands" },
-      { label: "Opportunities", href: "/opportunities" },
-      { label: "Jobs", href: "/jobs" },
-      { label: "Campaigns", href: "/campaigns" },
-      { label: "Promote a post", href: "/promote" },
-      { label: "Courses", href: "/courses" },
-      { label: "Marketplace", href: "/marketplace" },
+      { label: "Publisher", href: "/publisher" },
     ],
   },
   {
@@ -24,17 +18,15 @@ const columns = [
     links: [
       { label: "Home", href: "/" },
       { label: "About", href: "/about" },
-      { label: "Resources", href: "/resources" },
       { label: "Feedback", href: "/feedback" },
+      { label: "Contact", href: "/contact" },
     ],
   },
   {
     heading: "Get involved",
     links: [
-      { label: "Start Earning", href: "/signup" },
       { label: "Refer & Earn", href: "/refer-and-earn" },
-      { label: "Live Campaigns", href: "/hiring" },
-      { label: "Become a Partner", href: "/partners" },
+      { label: "Contact us", href: "/contact" }
     ],
   },
 ];
@@ -91,35 +83,56 @@ function ReachingArt() {
   );
 }
 
-export default function Footer() {
-  const pathname = usePathname() ?? "";
-  const columnsForPage = pathname.startsWith("/creator")
-    ? columns.map((col) => ({
-        ...col,
-        links: col.links.filter((l) => l.href !== "/opportunities"),
-      }))
-    : columns;
-
+function ArrowUpIcon() {
   return (
-    <footer className="relative overflow-hidden bg-[#0A2150] text-slate-300">
+    <svg
+      viewBox="0 0 24 24"
+      className="h-4 w-4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 19V5M6 11l6-6 6 6" />
+    </svg>
+  );
+}
+
+const LEGAL = [
+  { label: "Privacy", href: "/privacy" },
+  { label: "Terms", href: "/terms" },
+  { label: "Payout Policy", href: "/payout-policy" },
+];
+
+export default function Footer() {
+  return (
+    <footer className="relative overflow-hidden bg-gradient-to-b from-[#0A2150] to-[#07173D] text-slate-300">
+      {/* background decoration */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-violet-400/70 to-transparent" />
       <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-violet-600/25 blur-3xl" />
       <div aria-hidden="true" className="pointer-events-none absolute -left-32 top-1/2 h-80 w-80 rounded-full bg-blue-500/15 blur-[110px]" />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-40 [background-image:radial-gradient(rgba(255,255,255,0.10)_1px,transparent_1.4px)] [background-size:26px_26px] [mask-image:radial-gradient(ellipse_at_top,black_10%,transparent_65%)]"
+      />
 
       {/* ---------- Top: brand · links · newsletter ---------- */}
       <div className="relative mx-auto grid max-w-[1600px] gap-10 px-4 pb-12 pt-12 sm:gap-12 sm:px-8 sm:pt-14 lg:px-10 lg:pt-16 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,2.4fr)_minmax(0,1.3fr)] xl:gap-14">
+        {/* Brand */}
         <div className="min-w-0">
           <Logo />
           <p className="mt-5 max-w-sm text-sm leading-7 text-slate-400 sm:text-base">
             The marketplace built for modern creators. Share trusted jobs, courses and campaigns, track real results and get paid.
           </p>
-          <div className="mt-6 flex items-center gap-2">
+          <div className="mt-6 flex items-center gap-2.5">
             {SOCIALS.map((s) => (
               <a
                 key={s.label}
                 href={s.href}
                 aria-label={s.label}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.07] text-white/70 ring-1 ring-white/10 transition hover:bg-white/15 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="group flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.07] text-white/70 ring-1 ring-white/10 transition duration-300 hover:-translate-y-0.5 hover:bg-gradient-to-br hover:from-[#0A5FCF] hover:to-[#7C3AED] hover:text-white hover:shadow-lg hover:shadow-violet-500/30 hover:ring-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="currentColor" aria-hidden="true">
                   <path d={s.path} />
@@ -129,17 +142,28 @@ export default function Footer() {
           </div>
         </div>
 
+        {/* Links */}
         <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-3">
-          {columnsForPage.map((col) => (
+          {columns.map((col) => (
             <div key={col.heading} className="min-w-0">
-              <p className="text-sm font-semibold uppercase tracking-[0.14em] text-white">{col.heading}</p>
-              <ul className="mt-4 space-y-1 sm:mt-5 sm:space-y-2">
+              <p className="text-sm font-semibold uppercase tracking-[0.14em] text-white">
+                {col.heading}
+              </p>
+              <span
+                aria-hidden="true"
+                className="mt-2 block h-0.5 w-8 rounded-full bg-gradient-to-r from-[#2563EB] to-[#7C3AED]"
+              />
+              <ul className="mt-3 space-y-1 sm:mt-4 sm:space-y-1.5">
                 {col.links.map((l) => (
                   <li key={l.href}>
                     <Link
                       href={l.href}
-                      className="inline-flex min-h-11 items-center text-[15px] text-slate-400 transition-colors hover:text-white focus-visible:text-white focus-visible:outline-none"
+                      className="group inline-flex min-h-11 items-center gap-2 text-[15px] text-slate-400 transition duration-200 hover:translate-x-1 hover:text-white focus-visible:text-white focus-visible:outline-none"
                     >
+                      <span
+                        aria-hidden="true"
+                        className="h-1 w-1 rounded-full bg-violet-400 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100"
+                      />
                       {l.label}
                     </Link>
                   </li>
@@ -149,20 +173,46 @@ export default function Footer() {
           ))}
         </nav>
 
+        {/* Newsletter */}
         <div className="min-w-0 max-w-md xl:max-w-[360px]">
-          <NewsletterForm />
+          <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-white/[0.05] p-5 shadow-[0_20px_50px_-30px_rgba(0,0,0,0.6)] backdrop-blur-sm sm:p-6">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-violet-500/30 blur-2xl"
+            />
+            <div className="relative">
+              <NewsletterForm />
+            </div>
+          </div>
         </div>
       </div>
 
-
       {/* ---------- Legal ---------- */}
-      <div className="border-t border-white/10">
-        <div className="relative z-10 mx-auto flex max-w-[1600px] flex-col gap-3 px-4 py-6 text-sm text-slate-400 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
-          <p>All rights reserved.</p>
-          <div className="flex flex-wrap gap-5">
-            <Link href="/privacy" className="hover:text-white">Privacy</Link>
-            <Link href="/terms" className="hover:text-white">Terms</Link>
-            <Link href="/payout-policy" className="hover:text-white">Payout Policy</Link>
+      <div className="relative border-t border-white/10">
+        <div className="relative z-10 mx-auto flex max-w-[1600px] flex-col gap-4 px-4 py-6 text-sm text-slate-400 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
+          <p>&copy; {new Date().getFullYear()} All rights reserved.</p>
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            {LEGAL.map((l, i) => (
+              <span key={l.href} className="flex items-center gap-3">
+                {i > 0 && <span aria-hidden="true" className="h-1 w-1 rounded-full bg-white/25" />}
+                <Link
+                  href={l.href}
+                  className="rounded transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                >
+                  {l.label}
+                </Link>
+              </span>
+            ))}
+
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+              aria-label="Back to top"
+              className="ml-2 flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.07] text-white/80 ring-1 ring-white/10 transition hover:-translate-y-0.5 hover:bg-white/15 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              <ArrowUpIcon />
+            </button>
           </div>
         </div>
       </div>

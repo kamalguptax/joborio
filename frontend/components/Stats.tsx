@@ -26,9 +26,9 @@ type Stat = {
 };
 
 const stats: Stat[] = [
-  { icon: "users", value: 1250, suffix: "+", label: "Active creators", delta: "+18%", tone: "violet" },
+  { icon: "users", value: 500, suffix: "+", label: "Active creators", delta: "+18%", tone: "violet" },
   { icon: "wave", value: 3.8, decimals: 1, suffix: "M+", label: "Monthly reach", delta: "+24%", tone: "sky" },
-  { icon: "case", value: 250, suffix: "+", label: "Active opportunities", delta: "+12%", tone: "orange" },
+  { icon: "case", value: 50, suffix: "+", label: "Active opportunities", delta: "+12%", tone: "orange" },
   { icon: "shield", value: 98, suffix: "%", label: "Verified & trusted", delta: "+6%", tone: "green" },
 ];
 

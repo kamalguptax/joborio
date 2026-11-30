@@ -1,9 +1,9 @@
-# JobOrio Publisher Network — Cursor AI Development Document
+# Upclift Publisher Network — Cursor AI Development Document
 
-**Purpose:** Developer handoff and working instruction set for implementing the JobOrio publisher/community network features described in the supplied requirements.
+**Purpose:** Developer handoff and working instruction set for implementing the Upclift publisher/community network features described in the supplied requirements.
 
 **How to use this document**
-1. Open the existing JobOrio codebase in Cursor.
+1. Open the existing Upclift codebase in Cursor.
 2. Add this document to the repository (for example, `docs/JOBORIO_CURSOR_DEVELOPMENT.md`).
 3. Paste the **Master Cursor AI Prompt** near the end into Cursor Agent/Composer.
 4. Ask Cursor to inspect the repository and propose a plan before making changes.
@@ -13,9 +13,9 @@
 
 ## 1. Product overview
 
-JobOrio needs a publisher-managed network model. A publisher can register, be reviewed and activated, create private communities, invite creators/members, assign campaigns, and monitor member activity and publisher-level commercial performance.
+Upclift needs a publisher-managed network model. A publisher can register, be reviewed and activated, create private communities, invite creators/members, assign campaigns, and monitor member activity and publisher-level commercial performance.
 
-A network member receives a private member account and a limited dashboard. Members can see activity and performance counts, but must not see CPC prices, partner payouts, publisher commissions, JobOrio platform fees, financial balances, or withdrawal functions.
+A network member receives a private member account and a limited dashboard. Members can see activity and performance counts, but must not see CPC prices, partner payouts, publisher commissions, Upclift platform fees, financial balances, or withdrawal functions.
 
 The system must distinguish the publisher's commercial/financial view from the member's activity-only view. This distinction must be enforced in backend authorization and API responses, not only by hiding interface elements.
 
@@ -24,7 +24,7 @@ The system must distinguish the publisher's commercial/financial view from the m
 - **Publisher:** Owns a publisher account, manages communities and members, assigSns campaigns, and views publisher-level commercial and financial information.
 - **Publisher owner/manager:** A user who operates a publisher account. Managers must be limited to the communities they manage.
 - **Network member:** A private member account associated with a publisher/community. Sees only their own permitted activity information.
-- **JobOrio administrator/reviewer:** Reviews publisher applications and controls approval/activation. The supplied requirements imply this operational role but do not define a complete admin screen.
+- **Upclift administrator/reviewer:** Reviews publisher applications and controls approval/activation. The supplied requirements imply this operational role but do not define a complete admin screen.
 - **Partner/integration system:** Supplies confirmed campaign events/actions and may communicate through API, XML, webhooks or tracking redirects.
 
 Do not assume that these roles already exist in the codebase. Inspect the current authorization model first and map these requirements onto it.
@@ -175,7 +175,7 @@ These names and figures are examples, not seed data or guaranteed production val
 | CPC price | No |
 | Partner payout | No |
 | Publisher commission | No |
-| JobOrio platform fee | No |
+| Upclift platform fee | No |
 | Member financial balance | No |
 | Withdrawal | No |
 
@@ -219,7 +219,7 @@ The requirements call for these separate entities:
 ### Data-model implementation guidance
 
 - Review the existing database and naming conventions before creating migrations.
-- Reuse existing user identity tables where appropriate; do not create a second JobOrio identity for the same person.
+- Reuse existing user identity tables where appropriate; do not create a second Upclift identity for the same person.
 - Add foreign keys, unique constraints, indexes and deletion/retention behavior appropriate to the existing database.
 - Represent publisher/community membership explicitly rather than inferring it from a display name or URL.
 - Preserve historical activity when a member is removed. Prefer status/end-date changes or soft deletion where suitable; do not cascade-delete historical performance.
@@ -237,7 +237,7 @@ The requirements identify entity names and purposes, but do not provide a comple
 ## 4. Non-negotiable business and technical rules
 
 1. One active parent publisher per member in the initial version.
-2. One person has one JobOrio identity, not duplicate Creator and Member accounts.
+2. One person has one Upclift identity, not duplicate Creator and Member accounts.
 3. Members cannot self-promote to public Creators while their network membership is active.
 4. Removing a member must not delete historical performance.
 5. Commission rates are locked to the campaign-assignment version.
@@ -361,7 +361,7 @@ Do not mark the work complete until these cases pass:
 - [ ] Members cannot access campaign rates through the UI, API or browser network responses.
 - [ ] Publisher can see campaign prices and network financial reports when authorized.
 - [ ] Publisher can select only permitted commission percentages.
-- [ ] JobOrio's platform fee is never distributed to the publisher.
+- [ ] Upclift's platform fee is never distributed to the publisher.
 - [ ] Campaign rates remain unchanged for already accepted campaign assignments.
 - [ ] Tracking IDs remain intact through partner redirects.
 - [ ] Rejected and reversed actions are removed from approved financial totals through ledger adjustments.
@@ -417,27 +417,27 @@ Do not invent answers to these questions.
 
 # 10. Master Cursor AI Prompt
 
-Copy the prompt below into Cursor Agent/Composer after opening the JobOrio repository.
+Copy the prompt below into Cursor Agent/Composer after opening the Upclift repository.
 
 ```text
-You are the senior software engineer responsible for implementing the JobOrio Publisher Network requirements.
+You are the senior software engineer responsible for implementing the Upclift Publisher Network requirements.
 
 SOURCE OF TRUTH
 Read the complete document `JOBORIO_CURSOR_DEVELOPMENT.md` (or the supplied requirements document if this file has not yet been added). Treat its functional requirements, visibility rules, business rules and acceptance checklist as the product specification.
 
 PRIMARY GOAL
-Implement the publisher-managed network functionality in the existing JobOrio application. Publishers must be able to register, be reviewed/activated, create communities, invite/manage members, assign campaigns and view publisher-level performance/financial information. Invited creators must receive private Network Member accounts with activity-only dashboards. Members must never access publisher commercial or financial data.
+Implement the publisher-managed network functionality in the existing Upclift application. Publishers must be able to register, be reviewed/activated, create communities, invite/manage members, assign campaigns and view publisher-level performance/financial information. Invited creators must receive private Network Member accounts with activity-only dashboards. Members must never access publisher commercial or financial data.
 
 IMPORTANT WORKING RULES
 1. First inspect the entire repository. Do not start coding immediately.
 2. Identify the existing frontend/backend frameworks, database, ORM, authentication, roles, API conventions, tests, deployment setup and current Creator/Publisher/Community/Campaign features.
 3. Preserve existing working features. In particular, do not unnecessarily change the existing Communities module or API & Integration module.
-4. Reuse the existing JobOrio identity for a person. Do not create duplicate Creator and Member identities.
+4. Reuse the existing Upclift identity for a person. Do not create duplicate Creator and Member identities.
 5. Do not assume a technology stack. Follow the actual repository.
 6. Do not introduce major dependencies or rewrite architecture without explaining the need and asking for approval.
 7. Do not invent partner API contracts, commission rules, payment-provider behavior or unspecified business decisions.
 8. Enforce permissions in backend services, queries and API responses. Hiding a frontend field is not security.
-9. Never expose CPC price, partner payout, publisher commission, JobOrio platform fee, member financial balance or withdrawal features to Network Members.
+9. Never expose CPC price, partner payout, publisher commission, Upclift platform fee, member financial balance or withdrawal features to Network Members.
 10. Preserve historical activity when a member leaves or is removed.
 11. Lock the commission/rate version to each accepted campaign assignment.
 12. Use immutable financial ledger entries and reversal/adjustment entries. Do not overwrite financial history.
@@ -466,7 +466,7 @@ Adapt names and relationships to existing conventions. Reuse the existing user t
 
 Enforce these rules:
 - One active parent publisher per member in the initial version.
-- One JobOrio identity per person.
+- One Upclift identity per person.
 - No independent Creator promotion while active network membership exists.
 - Historical performance survives member removal.
 - Accepted campaign assignments retain their original rate version.
@@ -509,7 +509,7 @@ Implement `/network/dashboard` with the member's own:
 total clicks, valid clicks, signups, applications, leads, conversions, approved/pending action counts, campaign status, publisher name and assigned campaigns.
 
 Do not display or return:
-CPC price, partner payout, publisher commission, JobOrio platform fee, member financial balance or withdrawal information.
+CPC price, partner payout, publisher commission, Upclift platform fee, member financial balance or withdrawal information.
 
 Ensure a member cannot access another member's records by changing IDs, query parameters or API requests. Apply authorization in backend queries and serializers/response schemas.
 

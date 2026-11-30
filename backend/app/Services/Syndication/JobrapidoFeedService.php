@@ -460,11 +460,11 @@ class JobrapidoFeedService
         if (! $feed->use_sample_when_empty) {
             $err = (string) ($payload['source']['error'] ?? '');
             $payload['source']['feed_note'] = match (true) {
-                $err === 'HTTP_429', $err === 'CLOUDFLARE_BLOCKED' => 'WhatJobs rate-limited JobOrio ('.$err.'). The XML still has jobs — retry refresh in a few minutes.',
-                str_starts_with($err, 'HTTP_') => 'JobOrio could not download the WhatJobs XML ('.$err.'). The remote feed may still have jobs.',
-                $err === 'PARSE_FAILED', $err === 'INVALID_XML' => 'JobOrio downloaded the XML but failed to parse it ('.$err.').',
-                $err === 'FETCH_FAILED' => 'JobOrio could not reach feeds.whatjobs.com. The remote XML may still have jobs.',
-                default => 'JobOrio cache has 0 jobs right now. This does not mean the WhatJobs XML is empty — refresh the feed cache.',
+                $err === 'HTTP_429', $err === 'CLOUDFLARE_BLOCKED' => 'WhatJobs rate-limited Upclift ('.$err.'). The XML still has jobs — retry refresh in a few minutes.',
+                str_starts_with($err, 'HTTP_') => 'Upclift could not download the WhatJobs XML ('.$err.'). The remote feed may still have jobs.',
+                $err === 'PARSE_FAILED', $err === 'INVALID_XML' => 'Upclift downloaded the XML but failed to parse it ('.$err.').',
+                $err === 'FETCH_FAILED' => 'Upclift could not reach feeds.whatjobs.com. The remote XML may still have jobs.',
+                default => 'Upclift cache has 0 jobs right now. This does not mean the WhatJobs XML is empty — refresh the feed cache.',
             };
 
             return $payload;

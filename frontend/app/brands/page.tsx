@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import FAQSection from "@/components/Faqsection";
+import { StatsStrip } from "@/components/layout/PageSections";
 import BrandsAdvertisers from "@/components/brands/BrandsAdvertisers";
 import BrandsCta from "@/components/brands/BrandsCta";
 import BrandsGoalsModels from "@/components/brands/BrandsGoalsModels";
@@ -49,10 +50,18 @@ const brandFaqs = [
   },
 ];
 
+const brandStats = [
+  { value: "5", label: "Campaign models: PPC, PPR, PPL, PPA and PPE" },
+  { value: "1", label: "Tracked link for every creator and publisher" },
+  { value: "Verified", label: "Rewards become payable only after verification" },
+  { value: "Live", label: "Clicks, signup and spend reporting" },
+];
+
 export default function Page() {
   return (
     <>
       <BrandsHero />
+      <StatsStrip items={brandStats} />
       <BrandsAdvertisers />
       <BrandsGoalsModels />
       <BrandsHowItWorks />
@@ -74,9 +83,9 @@ export default function Page() {
       <BrandsCta />
 
       <section className="border-t border-slate-100 bg-slate-50/80 py-8">
-        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-4 px-4 sm:px-8">
+        <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-3 px-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-8 lg:px-10">
           <p className="text-sm font-semibold text-slate-600">Already have a brand account?</p>
-          <Link href="/brand/login" className="text-sm font-bold text-violet-700 hover:underline">
+          <Link href="/brand/login" className="text-sm font-bold text-[#0A4AA8] hover:underline">
             Sign in to your dashboard →
           </Link>
         </div>

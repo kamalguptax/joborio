@@ -47,6 +47,41 @@ export function submitFeedback(payload: FeedbackPayload) {
   });
 }
 
+export type ContactPayload = {
+  name: string;
+  email: string;
+  phone?: string;
+  /** Creator / Publisher / Brand / Other */
+  role: string;
+  /** General Inquiry / Support / Partnership / Billing / Report Issue / Other */
+  subject: string;
+  message: string;
+  attachment?: File | null;
+  page_url?: string;
+  /** Honeypot — must stay empty. */
+  website?: string;
+};
+
+/** Sent as multipart/form-data because of the optional attachment. */
+export function submitContact(payload: ContactPayload) {
+  const body = new FormData();
+  body.append("name", payload.name);
+  body.append("email", payload.email);
+  if (payload.phone) body.append("phone", payload.phone);
+  body.append("user_type", payload.role);
+  body.append("subject", payload.subject);
+  body.append("message", payload.message);
+  if (payload.attachment) body.append("attachment", payload.attachment);
+  if (payload.page_url) body.append("page_url", payload.page_url);
+  body.append("website", payload.website ?? "");
+
+  return apiFetch<{ received: boolean }>("/api/v1/contact", {
+    method: "POST",
+    auth: true,
+    body,
+  });
+}
+
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
 export function sendChatMessage(messages: ChatMessage[]) {

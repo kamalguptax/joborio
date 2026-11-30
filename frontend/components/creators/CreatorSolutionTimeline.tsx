@@ -58,7 +58,7 @@ function IconDisc({
   );
 }
 
-/* ——— The seven mock UI cards (content taken from the JobOrio "How it works" design) ——— */
+/* ——— The seven mock UI cards (content taken from the Upclift "How it works" design) ——— */
 
 /** 01: pick a role. */
 function RoleCard() {
@@ -207,7 +207,7 @@ function PlatformsCard() {
 /** 06: live numbers and a trend line. Values are illustrative. */
 const STATS: { label: string; value: string; dot: string }[] = [
   { label: "Clicks", value: "12,450", dot: "bg-blue-500" },
-  { label: "Sign-Ups", value: "3,248", dot: "bg-emerald-500" },
+  { label: "signup", value: "3,248", dot: "bg-emerald-500" },
   { label: "Verified", value: "3,120", dot: "bg-violet-600" },
 ];
 
@@ -291,7 +291,7 @@ function PayoutCard() {
   );
 }
 
-/* ——— Steps (the order and wording come from the JobOrio design) ——— */
+/* ——— Steps (the order and wording come from the Upclift design) ——— */
 
 const STEPS: { title: string; text: ReactNode; card: ReactNode }[] = [
   {
@@ -311,7 +311,7 @@ const STEPS: { title: string; text: ReactNode; card: ReactNode }[] = [
   },
   {
     title: "Choose Your Audience Type",
-    text: "Select the audience you reach so JobOrio can match relevant campaigns.",
+    text: "Select the audience you reach so Upclift can match relevant campaigns.",
     card: <AudienceCard />,
   },
   {
@@ -326,7 +326,7 @@ const STEPS: { title: string; text: ReactNode; card: ReactNode }[] = [
   },
   {
     title: "Track Performance Live",
-    text: "Monitor verified clicks, sign-ups and conversions with duplicate-click filtering.",
+    text: "Monitor verified clicks, signup and conversions with duplicate-click filtering.",
     card: <TrackCard />,
   },
   {
@@ -400,7 +400,7 @@ export default function CreatorSolutionTimeline() {
             Turn your audience into income. One link. Verified pay.
           </h2>
           <p className="text-section-copy mx-auto mt-4">
-            From choosing the right opportunity to getting paid, manage every step with JobOrio.
+            From choosing the right opportunity to getting paid, manage every step with Upclift.
           </p>
         </div>
 

@@ -8,6 +8,13 @@ import type { ReactNode } from "react";
 /* Image path fallbacks: pehla fail ho to agla try hoga */
 const HERO_SOURCES = ["/images/hero-img.png"];
 
+/* Avatar stack ("12,50+ active creators"): files public/images/ me rakho */
+const PROFILE_IMAGES = [
+  "/images/profile01.jpg",
+  "/images/profile02.jpg",
+  "/images/profile03.jpg",
+];
+
 /*
   IMPORTANT: yahan apni image file ke ASLI pixel dimensions daalo
   (file ka right click > properties/info). Sirf aspect ratio ke liye use hota hai.
@@ -194,30 +201,35 @@ export default function Hero() {
           {/* Buttons: chhoti screen pe wrap hote hain, kat-te nahi */}
           <div className="mt-5 flex flex-wrap gap-3 min-[993px]:mt-7 min-[993px]:flex-nowrap min-[993px]:gap-4">
             <Link
-              href="/signup"
+              href="/creator/register"
               className="btn-tap group inline-flex h-12 min-w-[150px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-[#0A5FCF] to-[#2563EB] px-5 text-sm font-semibold shadow-lg shadow-indigo-900/40 transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-8 sm:text-base min-[993px]:h-[52px] min-[993px]:flex-none min-[993px]:px-10"
             >
               Start Earning <Arrow />
             </Link>
             <Link
-              href="/hiring"
+              href="/brands"
               className="btn-tap group inline-flex h-12 min-w-[150px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-white px-5 text-sm font-semibold text-slate-900 transition hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-8 sm:text-base min-[993px]:h-[52px] min-[993px]:flex-none min-[993px]:px-10"
             >
-              Lunch Campaigns <Arrow />
+              Launch Campaign <Arrow />
             </Link>
           </div>
 
           <div className="mt-6 flex items-center gap-3 min-[993px]:mt-7 min-[993px]:gap-4 [@media(min-width:993px)_and_(max-height:760px)]:hidden">
             <div className="flex -space-x-3">
-              {["from-amber-400 to-rose-500", "from-sky-400 to-indigo-500", "from-emerald-400 to-teal-600"].map((g, i) => (
-                <span
-                  key={i}
-                  className={`h-10 w-10 rounded-full border-2 border-[#0B3D91] bg-gradient-to-br sm:h-11 sm:w-11 ${g}`}
+              {PROFILE_IMAGES.map((src) => (
+                <Image
+                  key={src}
+                  src={src}
+                  alt=""
+                  width={88}
+                  height={88}
+                  unoptimized
+                  className="h-10 w-10 rounded-full border-2 border-[#0B3D91] bg-slate-300 object-cover sm:h-11 sm:w-11"
                 />
               ))}
             </div>
             <div className="min-w-0">
-              <p className="font-semibold">12,50+ active creators</p>
+              <p className="font-semibold">500+ active creators</p>
               <p className="text-sm text-slate-300">Growing and earning together</p>
             </div>
           </div>
@@ -301,7 +313,7 @@ export default function Hero() {
                 993px+   : "contents", yani cards stage ke upar floating (absolute) */}
             <div className="grid w-full max-w-[560px] grid-cols-2 gap-3 md:max-w-[760px] md:grid-cols-3 min-[993px]:contents">
               {/* Monthly reach */}
-              <div className="flex h-full items-center gap-3 rounded-xl bg-white/95 px-3 py-3 text-slate-900 shadow-lg sm:px-4 min-[993px]:absolute min-[993px]:right-[2%] min-[993px]:top-[1%] min-[993px]:z-[3] min-[993px]:h-auto [@media(min-width:993px)_and_(max-height:640px)]:hidden">
+              <div className="flex h-full items-center gap-3 rounded-xl bg-white/95 md:h-auto md:min-h-[88px] md:self-center px-3 py-3 text-slate-900 shadow-lg sm:px-4 min-[993px]:absolute min-[993px]:right-[2%] min-[993px]:top-[1%] min-[993px]:z-[3] min-[993px]:h-auto [@media(min-width:993px)_and_(max-height:640px)]:hidden">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-violet-100 text-violet-600">
                   <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" {...w} stroke="currentColor">
                     <path d="M4 20V10M10 20V6M16 20v-8M22 20H2M15 4h5v5M20 4l-6 6" />
@@ -314,7 +326,7 @@ export default function Hero() {
               </div>
 
               {/* Share. Track. Earn. */}
-              <div className="flex h-full items-center gap-3 rounded-xl bg-white/95 px-3 py-3 text-slate-900 shadow-lg sm:px-4 min-[993px]:absolute min-[993px]:bottom-[1%] min-[993px]:left-[2%] min-[993px]:z-[3] min-[993px]:h-auto min-[993px]:pr-5 [@media(min-width:993px)_and_(max-height:760px)]:hidden">
+              <div className="flex h-full items-center gap-3 rounded-xl bg-white/95 md:h-auto md:min-h-[88px] md:self-center px-3 py-3 text-slate-900 shadow-lg sm:px-4 min-[993px]:absolute min-[993px]:bottom-[1%] min-[993px]:left-[2%] min-[993px]:z-[3] min-[993px]:h-auto min-[993px]:pr-5 [@media(min-width:993px)_and_(max-height:760px)]:hidden">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-violet-600">
                   <svg className="h-[16px] w-[16px]" viewBox="0 0 24 24" {...w}>
                     <circle cx="18" cy="5" r="3" />
@@ -360,7 +372,7 @@ export default function Hero() {
                   <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-emerald-50 px-3 py-2">
                     <div className="min-w-0">
                       <p className="text-[11px] text-slate-600">Total earnings this week</p>
-                      <p className="text-xl font-bold text-[#0B3D91]">₹18,420</p>
+                      <p className="text-xl font-bold text-[#0B3D91]">$1,420</p>
                     </div>
                     <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
                       +32%

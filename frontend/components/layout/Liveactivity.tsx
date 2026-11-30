@@ -6,17 +6,17 @@ import { useState } from "react";
 
 type Activity = {
   name: string;
-  earned: number; // ₹ kamaye hue
+  earned: number;
   tone: "violet" | "sky";
   img?: string; // optional photo, e.g. "/avatars/ananya.jpg"
 };
 
 const activities: Activity[] = [
-  { name: "Priya", earned: 12400, tone: "violet" },
+  { name: "Priya", earned: 1400, tone: "violet" },
   { name: "Rahul", earned: 8750, tone: "sky" },
-  { name: "Ananya", earned: 23600, tone: "violet" },
+  { name: "Ananya", earned: 2600, tone: "violet" },
   { name: "Aman", earned: 5200, tone: "sky" },
-  { name: "Sneha", earned: 18900, tone: "violet" },
+  { name: "Sneha", earned: 1900, tone: "violet" },
 ];
 
 const inr = new Intl.NumberFormat("en-IN");
@@ -72,11 +72,11 @@ function Item({ a }: { a: Activity }) {
     <div className="flex shrink-0 items-center gap-3">
       <Avatar a={a} />
       <div className="leading-tight">
-        <p className="whitespace-nowrap text-[15px] font-semibold text-slate-900">{a.name}</p>
+        <p className="select-none whitespace-nowrap text-[15px] font-semibold text-slate-900 blur-[5px]">{a.name}</p>
         <p className="mt-1 whitespace-nowrap text-[13px] text-slate-500">
           Earned{" "}
           <span className="font-semibold tabular-nums text-emerald-600">
-            ₹{inr.format(a.earned)}
+            ${inr.format(a.earned)}
           </span>
         </p>
       </div>
@@ -111,7 +111,7 @@ export default function LiveActivity() {
             <span className="absolute h-3 w-3 animate-ping rounded-full bg-emerald-400/60 motion-reduce:animate-none" />
             <span className="relative h-2.5 w-2.5 rounded-full bg-emerald-500" />
           </span>
-          <span className="text-card-heading text-slate-900">Lunch activity</span>
+          <span className="text-card-heading text-slate-900 text-[16px] font-[900]">Recent Earnings</span>
         </div>
 
         {/* Marquee */}
@@ -132,7 +132,7 @@ export default function LiveActivity() {
 
         {/* CTA */}
         <Link
-          href="/opportunities"
+          href="/creator/register"
           className="btn-tap group inline-flex h-12 min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-full bg-violet-100 px-6 text-sm font-semibold text-violet-600 transition hover:bg-violet-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 md:ml-auto md:w-auto"
         >
           Explore opportunities
