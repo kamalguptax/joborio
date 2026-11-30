@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import type { KeyboardEvent, ReactNode } from "react";
+import type { KeyboardEvent } from "react";
+import Link from "next/link";
 import SectionHeading from "@/components/layout/SectionHeading";
 
 /* ------------------------------------------------------------------ */
@@ -9,16 +10,20 @@ import SectionHeading from "@/components/layout/SectionHeading";
 /* ------------------------------------------------------------------ */
 
 const BASE_FOLLOWERS = 10_000;
-const BASE_EARNINGS = 19_800; // ₹ per month at BASE_FOLLOWERS
+const BASE_EARNINGS = 19_800; // $ per month at BASE_FOLLOWERS
 const EXPONENT = 0.95;
 const CREATOR_KEEP = 0.75;
 const PLATFORM_FEE = 0.25;
 
 const TICKS = [1_000, 10_000, 100_000, 1_000_000, 2_000_000];
 const TICK_LABELS = ["1K", "10K", "100K", "1M", "2M+"];
-const THUMB = 24;
 
-const inr = new Intl.NumberFormat("en-IN");
+const money = new Intl.NumberFormat("en-US");
+const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+
+/** "$19,800" for normal amounts, "$36.4M" when the number would not fit a small card. */
+const usd = (v: number) => `$${money.format(Math.round(v))}`;
+const usdShort = (v: number) => (v >= 100_000 ? `$${compact.format(v)}` : usd(v));
 
 function followersAt(pct: number) {
   const p = Math.min(Math.max(pct, 0), 100) / 25;
@@ -39,9 +44,6 @@ function earningsFor(followers: number) {
 function followersLabel(f: number) {
   return f >= 2_000_000 ? "2M+" : f.toLocaleString("en-US");
 }
-
-const thumbLeft = (p: number) =>
-  `calc(${p * 100}% + ${(THUMB / 2 - THUMB * p).toFixed(2)}px)`;
 
 function useSmooth(target: number, run: boolean) {
   const [v, setV] = useState(target);
@@ -69,383 +71,240 @@ function useSmooth(target: number, run: boolean) {
   return v;
 }
 
-const reveal = (hidden: boolean) =>
-  `transition-all duration-700 ease-out motion-reduce:transition-none ${
-    hidden ? "translate-y-7 opacity-0" : "translate-y-0 opacity-100"
-  }`;
-
-function M({
-  depth = 0,
-  amp = 0,
-  speed = 1,
-  phase = 0,
-  className,
-  children,
-}: {
-  depth?: number;
-  amp?: number;
-  speed?: number;
-  phase?: number;
-  className?: string;
-  children?: ReactNode;
-}) {
-  return (
-    <div
-      data-depth={depth}
-      data-amp={amp}
-      data-speed={speed}
-      data-phase={phase}
-      className={className}
-    >
-      {children}
-    </div>
-  );
-}
+/* ------------------------------------------------------------------ */
+/*  Small icons                                                        */
+/* ------------------------------------------------------------------ */
 
 const stroke = {
   fill: "none",
   stroke: "currentColor",
-  strokeWidth: 1.9,
+  strokeWidth: 2,
   strokeLinecap: "round" as const,
   strokeLinejoin: "round" as const,
 };
 
-const features = [
-  { title: "Use your audience", sub: "Turn followers into income", bg: "bg-emerald-500", icon: "users" },
-  { title: "Explore opportunities", sub: "Jobs, campaigns & more", bg: "bg-violet-600", icon: "bolt" },
-  { title: "Grow & earn", sub: "Bigger audience, bigger earnings", bg: "bg-pink-500", icon: "chart" },
-  { title: "Track your progress", sub: "See real-time estimates", bg: "bg-sky-500", icon: "star" },
-] as const;
-
-function FeatureIcon({ name }: { name: (typeof features)[number]["icon"] }) {
+function Icon({ name }: { name: "plus" | "minus" | "arrow" | "info" }) {
   return (
-    <svg className="h-6 w-6 text-white" viewBox="0 0 24 24" aria-hidden="true" {...stroke}>
-      {name === "users" && (
+    <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true" {...stroke}>
+      {name === "plus" && <path d="M12 5v14M5 12h14" />}
+      {name === "minus" && <path d="M5 12h14" />}
+      {name === "arrow" && <path d="M5 12h14M13 6l6 6-6 6" />}
+      {name === "info" && (
         <>
-          <circle cx="12" cy="6.5" r="2.4" />
-          <circle cx="5.5" cy="9.5" r="1.8" />
-          <circle cx="18.5" cy="9.5" r="1.8" />
-          <path d="M7.5 18c.6-2.8 2.2-4.2 4.5-4.2s3.9 1.4 4.5 4.2" />
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 11v5M12 8h.01" />
         </>
-      )}
-      {name === "bolt" && <path d="M13 3L5 13.5h6L10 21l8-10.5h-6L13 3z" fill="currentColor" />}
-      {name === "chart" && <path d="M4 17l5-5 3 3 7-8M15 7h4v4" />}
-      {name === "star" && (
-        <path
-          d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8L3.5 9.7l5.9-.9L12 3.5z"
-          fill="currentColor"
-        />
       )}
     </svg>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/*  Earnings line chart                                                */
+/*  Chart that is also the slider                                      */
 /* ------------------------------------------------------------------ */
 
-const CH = { w: 320, h: 168, x0: 14, x1: 306, top: 34, base: 128 };
-const SAMPLES = 64;
-const AXIS = ["1K", "10K", "100K", "1M", "2M+"];
+const SAMPLES = 72;
+const Y_TOP = 22; // % from top where the highest earnings sit
 
-// Curve ko dikhne layak banane ke liye y-axis par halka compression.
-// Linear chahiye to exponent 0.5 ko 1 kar do.
-const yScale = (e: number, max: number) => Math.pow(e / max, 0.5);
+// Mild compression so the low end of the curve stays visible.
+const yOf = (e: number, max: number) => 100 - Math.pow(e / max, 0.5) * (100 - Y_TOP);
 
-function EarningsChart({
+function EarningsSlider({
   pct,
   earnings,
   label,
   active,
+  touched,
+  onChange,
 }: {
   pct: number;
   earnings: number;
   label: string;
   active: boolean;
+  touched: boolean;
+  onChange: (next: number) => void;
 }) {
   const gid = useId().replace(/:/g, "");
+  const plotRef = useRef<HTMLDivElement>(null);
+  const [dragging, setDragging] = useState(false);
 
-  const { pts, max } = useMemo(() => {
-    const arr = Array.from({ length: SAMPLES }, (_, i) => {
+  const { line, area, max } = useMemo(() => {
+    const pts = Array.from({ length: SAMPLES }, (_, i) => {
       const sp = (i / (SAMPLES - 1)) * 100;
       return { sp, e: earningsFor(followersAt(sp)) };
     });
-    return { pts: arr, max: arr[arr.length - 1].e };
+    const m = pts[pts.length - 1].e;
+    const l = pts
+      .map((p, i) => `${i ? "L" : "M"}${p.sp.toFixed(2)} ${yOf(p.e, m).toFixed(2)}`)
+      .join(" ");
+    return { line: l, area: `${l} L100 100 L0 100 Z`, max: m };
   }, []);
 
-  const X = (sp: number) => CH.x0 + (sp / 100) * (CH.x1 - CH.x0);
-  const Y = (e: number) => CH.base - yScale(e, max) * (CH.base - CH.top);
+  const hy = yOf(earnings, max);
+  const tipBelow = hy < 32;
 
-  const line = pts
-    .map((p, i) => `${i ? "L" : "M"}${X(p.sp).toFixed(1)} ${Y(p.e).toFixed(1)}`)
-    .join(" ");
-  const area = `${line} L${CH.x1} ${CH.base} L${CH.x0} ${CH.base} Z`;
+  const setFromX = (clientX: number) => {
+    const el = plotRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const p = ((clientX - r.left) / r.width) * 100;
+    onChange(Math.round(Math.min(Math.max(p, 0), 100) * 2) / 2);
+  };
 
-  // Marker slider ke exact position par (snap nahi hota)
-  const hx = X(pct);
-  const hy = Y(earnings);
-
-  // Tooltip
-  const tw = 92;
-  const tx = Math.min(Math.max(hx - tw / 2, 4), CH.w - tw - 4);
-  const above = hy - 46 > 4;
-  const ty = above ? hy - 46 : hy + 14;
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = e.shiftKey ? 10 : 2;
+    let next: number | null = null;
+    if (e.key === "ArrowRight" || e.key === "ArrowUp") next = pct + step;
+    else if (e.key === "ArrowLeft" || e.key === "ArrowDown") next = pct - step;
+    else if (e.key === "PageUp") next = pct + 10;
+    else if (e.key === "PageDown") next = pct - 10;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = 100;
+    if (next === null) return;
+    e.preventDefault();
+    onChange(Math.min(100, Math.max(0, next)));
+  };
 
   return (
-    <svg
-      viewBox={`0 0 ${CH.w} ${CH.h}`}
-      className="h-auto w-full overflow-visible"
-      role="img"
-      aria-label={`Earnings curve: ${label} followers, about ₹${inr.format(earnings)} per month`}
+    <div
+      role="slider"
+      tabIndex={0}
+      aria-label="Audience size"
+      aria-orientation="horizontal"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(pct)}
+      aria-valuetext={`${label} followers, about ${usd(earnings)} per month`}
+      onKeyDown={onKey}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        setDragging(true);
+        setFromX(e.clientX);
+      }}
+      onPointerMove={(e) => {
+        if (dragging) setFromX(e.clientX);
+      }}
+      onPointerUp={() => setDragging(false)}
+      onPointerCancel={() => setDragging(false)}
+      className="relative h-[220px] cursor-ew-resize touch-pan-y select-none rounded-2xl px-4 outline-none focus-visible:ring-2 focus-visible:ring-[#4FE9D3]/70 sm:h-[260px] sm:px-6 lg:h-[300px]"
     >
-      <defs>
-        <linearGradient id={`${gid}-area`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#8DBBFF" stopOpacity="0.5" />
-          <stop offset="100%" stopColor="#8DBBFF" stopOpacity="0" />
-        </linearGradient>
-        <linearGradient id={`${gid}-line`} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#A5B4FC" />
-          <stop offset="55%" stopColor="#8DBBFF" />
-          <stop offset="100%" stopColor="#8AF7E6" />
-        </linearGradient>
-        <clipPath id={`${gid}-done`}>
-          <rect x={0} y={0} width={hx} height={CH.h} />
-        </clipPath>
-      </defs>
+      {/* Plot area: everything inside shares one coordinate space (0–100%) */}
+      <div
+        ref={plotRef}
+        className="relative h-full transition-[clip-path] duration-[1100ms] ease-out motion-reduce:transition-none"
+        style={{ clipPath: active ? "inset(-30% -10% -10% -10%)" : "inset(-30% 100% -10% -10%)" }}
+      >
+        <svg
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          className="absolute inset-0 h-full w-full overflow-visible"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id={`${gid}-fill`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#4FE9D3" stopOpacity="0.38" />
+              <stop offset="100%" stopColor="#0A5FCF" stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id={`${gid}-stroke`} x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#8DBBFF" />
+              <stop offset="100%" stopColor="#4FE9D3" />
+            </linearGradient>
+            <clipPath id={`${gid}-done`}>
+              <rect x="0" y="-20" width={pct} height="140" />
+            </clipPath>
+          </defs>
 
-      {/* Horizontal guides */}
-      {[0.25, 0.5, 0.75, 1].map((g) => {
-        const y = CH.base - g * (CH.base - CH.top);
-        return (
-          <line
-            key={g}
-            x1={CH.x0}
-            x2={CH.x1}
-            y1={y}
-            y2={y}
+          {/* vertical ticks + horizontal guides */}
+          {[0, 25, 50, 75, 100].map((x) => (
+            <line
+              key={x}
+              x1={x}
+              x2={x}
+              y1="0"
+              y2="100"
+              stroke="white"
+              strokeOpacity={x === 0 || x === 100 ? 0.12 : 0.07}
+              vectorEffect="non-scaling-stroke"
+            />
+          ))}
+          {[25, 50, 75].map((y) => (
+            <line
+              key={y}
+              x1="0"
+              x2="100"
+              y1={y}
+              y2={y}
+              stroke="white"
+              strokeOpacity="0.07"
+              strokeDasharray="3 5"
+              vectorEffect="non-scaling-stroke"
+            />
+          ))}
+
+          {/* the part of the curve ahead of the marker */}
+          <path
+            d={line}
+            fill="none"
             stroke="white"
-            strokeOpacity={0.07}
-            strokeDasharray="2 5"
+            strokeOpacity="0.3"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
           />
-        );
-      })}
-      <line x1={CH.x0} x2={CH.x1} y1={CH.base} y2={CH.base} stroke="white" strokeOpacity={0.18} />
+          {/* the part up to the marker */}
+          <g clipPath={`url(#${gid}-done)`}>
+            <path d={area} fill={`url(#${gid}-fill)`} />
+            <path
+              d={line}
+              fill="none"
+              stroke={`url(#${gid}-stroke)`}
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          </g>
+        </svg>
 
-      {/* Marker ke aage ka hissa — dim */}
-      <path
-        d={line}
-        fill="none"
-        stroke="white"
-        strokeOpacity={0.28}
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        pathLength={1}
-        strokeDasharray={1}
-        style={{
-          strokeDashoffset: active ? 0 : 1,
-          transition: "stroke-dashoffset 1.2s ease-out",
-        }}
-      />
-
-      {/* Marker tak ka hissa — bright + area fill */}
-      <g clipPath={`url(#${gid}-done)`}>
-        <path d={area} fill={`url(#${gid}-area)`} />
-        <path
-          d={line}
-          fill="none"
-          stroke={`url(#${gid}-line)`}
-          strokeWidth={3.2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
+        {/* drop line */}
+        <span
+          aria-hidden="true"
+          className="absolute bottom-0 w-px border-l border-dashed border-[#4FE9D3]/60"
+          style={{ left: `${pct}%`, top: `${hy}%` }}
         />
-      </g>
 
-      {/* Vertical guide */}
-      <line
-        x1={hx}
-        x2={hx}
-        y1={hy}
-        y2={CH.base}
-        stroke="#8AF7E6"
-        strokeOpacity={0.55}
-        strokeDasharray="3 4"
-      />
-      <circle cx={hx} cy={CH.base} r={2.5} fill="#8AF7E6" />
+        {/* marker */}
+        <span
+          aria-hidden="true"
+          className="absolute -translate-x-1/2 -translate-y-1/2"
+          style={{ left: `${pct}%`, top: `${hy}%` }}
+        >
+          {!touched && (
+            <span className="absolute inset-0 animate-ping rounded-full bg-[#4FE9D3]/50 motion-reduce:animate-none" />
+          )}
+          <span
+            className={`relative block h-6 w-6 rounded-full border-[5px] border-white bg-[#0A5FCF] shadow-[0_6px_18px_rgba(79,233,211,0.45)] transition-transform duration-150 ${
+              dragging ? "scale-110" : ""
+            }`}
+          />
+        </span>
 
-      {/* Marker */}
-      <circle cx={hx} cy={hy} r={13} fill="#8AF7E6" fillOpacity={0.2} />
-      <circle cx={hx} cy={hy} r={6.5} fill="#fff" stroke="#1fd6bf" strokeWidth={3} />
-
-      {/* Tooltip */}
-      <g style={{ transform: `translate(${tx}px, ${ty}px)` }}>
-        <rect
-          width={tw}
-          height={32}
-          rx={9}
-          fill="#0F0A3C"
-          fillOpacity={0.85}
-          stroke="white"
-          strokeOpacity={0.2}
-        />
-        <text x={tw / 2} y={13} textAnchor="middle" fontSize={8.5} fill="#BCD6FF">
-          {label} followers
-        </text>
-        <text x={tw / 2} y={25} textAnchor="middle" fontSize={11.5} fontWeight={700} fill="#fff">
-          ₹{inr.format(earnings)}
-        </text>
-      </g>
-
-      {/* X-axis labels */}
-      {AXIS.map((t, i) => {
-        const near = Math.abs(pct - i * 25) < 12.5;
-        return (
-          <text
-            key={t}
-            x={X(i * 25)}
-            y={CH.base + 17}
-            textAnchor={i === 0 ? "start" : i === 4 ? "end" : "middle"}
-            fontSize={9.5}
-            fontWeight={near ? 700 : 400}
-            fill={near ? "#fff" : "#8DBBFF"}
-            fillOpacity={near ? 1 : 0.7}
-          >
-            {t}
-          </text>
-        );
-      })}
-    </svg>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/*  Right-side visual                                                  */
-/* ------------------------------------------------------------------ */
-
-function EarningsVisual({
-  pct,
-  followers,
-  earnings,
-  shown,
-  label,
-  active,
-}: {
-  pct: number;
-  followers: number;
-  earnings: number;
-  shown: number;
-  label: string;
-  active: boolean;
-}) {
-  const keep = Math.round(shown * CREATOR_KEEP);
-  const fee = Math.round(shown * PLATFORM_FEE);
-
-  // Engagement proxies that scale with audience
-  const clicks = Math.max(120, Math.round(followers * 0.042));
-  const applies = Math.max(8, Math.round(followers * 0.0018));
-  const hires = Math.max(1, Math.round(followers * 0.00022));
-
-  return (
-    <div className="relative flex h-full min-h-[420px] flex-col overflow-hidden rounded-[28px] bg-gradient-to-br from-[#1B1464] via-[#0a2a60] to-[#0a5fcf] p-5 text-white shadow-xl sm:min-h-[500px] sm:rounded-[32px] sm:p-6 lg:min-h-full">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-fuchsia-400/20 blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-20 -left-10 h-48 w-48 rounded-full bg-sky-400/20 blur-3xl"
-      />
-
-      <div className="relative flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-violet-200">
-            Live estimate
-          </p>
-          <p className="mt-2 text-[clamp(1.75rem,5vw,2.25rem)] font-bold tabular-nums leading-none tracking-tight">
-            ₹{inr.format(Math.round(shown))}
-            <span className="ml-2 text-base font-medium text-violet-200">/ mo</span>
-          </p>
-          <p className="mt-2 text-sm text-violet-100/80">{label} followers</p>
-        </div>
-        <M depth={16} amp={4} speed={0.9} phase={1} className="shrink-0">
-          <div className="rounded-full border border-emerald-300/40 bg-emerald-400/15 px-3 py-2 text-xs font-semibold text-emerald-200 shadow-lg shadow-emerald-900/20 backdrop-blur">
-            ₹ credited to UPI
-          </div>
-        </M>
-      </div>
-
-      {/* Line chart */}
-      <div className="relative mt-5 flex-1 rounded-2xl border border-white/10 bg-white/5 p-3 backdrop-blur-sm sm:p-4">
-        <div className="mb-3 flex items-center justify-between gap-2 text-[11px] text-violet-200/80">
-          <span>Earnings vs audience</span>
-          <span className="rounded-full bg-white/10 px-2 py-0.5 font-medium text-white">
-            {label} followers
+        {/* value tag (edge aware: its anchor slides from left edge to right edge) */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute whitespace-nowrap rounded-xl bg-white px-3 py-1.5 text-center shadow-[0_10px_24px_-8px_rgba(0,0,0,0.5)]"
+          style={{
+            left: `${pct}%`,
+            top: `${hy}%`,
+            transform: `translate(-${pct}%, ${tipBelow ? "22px" : "calc(-100% - 22px)"})`,
+          }}
+        >
+          <span className="block text-[10px] font-semibold leading-none text-slate-500">{label} followers</span>
+          <span className="mt-1 block text-[15px] font-extrabold leading-none tabular-nums text-[#0A2150]">
+            {usd(earnings)}
           </span>
-        </div>
-        <EarningsChart pct={pct} earnings={earnings} label={label} active={active} />
-      </div>
-
-      {/* 75 / 25 breakdown */}
-      <div className="relative mt-4 rounded-2xl border border-white/10 bg-white/5 p-3 sm:p-4">
-        <div className="flex h-3 overflow-hidden rounded-full bg-white/10">
-          <div
-            className="h-full rounded-l-full bg-gradient-to-r from-emerald-400 to-emerald-300 transition-all duration-500"
-            style={{ width: `${CREATOR_KEEP * 100}%` }}
-          />
-          <div
-            className="h-full rounded-r-full bg-gradient-to-r from-violet-300 to-fuchsia-300 transition-all duration-500"
-            style={{ width: `${PLATFORM_FEE * 100}%` }}
-          />
-        </div>
-        <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
-          <div>
-            <p className="text-[11px] font-medium uppercase tracking-wide text-emerald-200/90">
-              You keep 75%
-            </p>
-            <p className="mt-0.5 text-lg font-bold tabular-nums text-white">
-              ₹{inr.format(keep)}
-            </p>
-          </div>
-          <div className="text-right">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-fuchsia-200/90">
-              Platform fee 25%
-            </p>
-            <p className="mt-0.5 text-lg font-bold tabular-nums text-white">
-              ₹{inr.format(fee)}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Floating mini cards */}
-      <div className="relative mt-4 grid grid-cols-3 gap-2 sm:gap-3">
-        {(
-          [
-            { label: "Clicks", value: clicks, tone: "bg-sky-400/20 text-sky-100 border-sky-300/30" },
-            { label: "Applies", value: applies, tone: "bg-amber-400/20 text-amber-100 border-amber-300/30" },
-            { label: "Hires", value: hires, tone: "bg-pink-400/20 text-pink-100 border-pink-300/30" },
-          ] as const
-        ).map((card, i) => (
-          <M
-            key={card.label}
-            depth={12 + i * 4}
-            amp={3 + i}
-            speed={0.8 + i * 0.15}
-            phase={i}
-            className="min-w-0"
-          >
-            <div
-              className={`rounded-2xl border px-2.5 py-3 text-center shadow-lg backdrop-blur sm:px-3 ${card.tone}`}
-            >
-              <p className="text-[10px] font-semibold uppercase tracking-wide opacity-80">
-                {card.label}
-              </p>
-              <p className="mt-1 text-base font-bold tabular-nums sm:text-lg">
-                {inr.format(card.value)}
-              </p>
-            </div>
-          </M>
-        ))}
+        </span>
       </div>
     </div>
   );
@@ -457,13 +316,9 @@ function EarningsVisual({
 
 export default function EarningsCalculator() {
   const sectionRef = useRef<HTMLElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
 
   const [pct, setPct] = useState(25);
   const [touched, setTouched] = useState(false);
-  const [dragging, setDragging] = useState(false);
-  const trackRef = useRef<HTMLDivElement>(null);
-  const draggingRef = useRef(false);
 
   const [armed, setArmed] = useState(false);
   const [active, setActive] = useState(false);
@@ -474,26 +329,7 @@ export default function EarningsCalculator() {
   const shown = useSmooth(earnings, active);
   const label = followersLabel(followers);
 
-  const setFromX = (clientX: number) => {
-    const el = trackRef.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    const p = (clientX - r.left - THUMB / 2) / (r.width - THUMB);
-    setPct(Math.round(Math.min(Math.max(p, 0), 1) * 200) / 2);
-    setTouched(true);
-  };
-
-  const onSliderKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    const step = e.shiftKey ? 10 : 2;
-    let next: number | null = null;
-    if (e.key === "ArrowRight" || e.key === "ArrowUp") next = pct + step;
-    else if (e.key === "ArrowLeft" || e.key === "ArrowDown") next = pct - step;
-    else if (e.key === "PageUp") next = pct + 10;
-    else if (e.key === "PageDown") next = pct - 10;
-    else if (e.key === "Home") next = 0;
-    else if (e.key === "End") next = 100;
-    if (next === null) return;
-    e.preventDefault();
+  const change = (next: number) => {
     setPct(Math.min(100, Math.max(0, next)));
     setTouched(true);
   };
@@ -517,7 +353,7 @@ export default function EarningsCalculator() {
             io?.disconnect();
           }
         },
-        { threshold: 0.05 },
+        { threshold: 0.12 },
       );
       io.observe(el);
     });
@@ -528,69 +364,17 @@ export default function EarningsCalculator() {
     };
   }, []);
 
-  useEffect(() => {
-    const root = panelRef.current;
-    if (!root) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const keep = shown * CREATOR_KEEP;
+  const fee = shown * PLATFORM_FEE;
 
-    const items = Array.from(root.querySelectorAll<HTMLElement>("[data-depth]")).map((n) => ({
-      n,
-      depth: Number(n.dataset.depth ?? 0),
-      amp: Number(n.dataset.amp ?? 0),
-      speed: Number(n.dataset.speed ?? 1),
-      phase: Number(n.dataset.phase ?? 0),
-    }));
+  // Engagement that an audience of this size can drive (rough proxies).
+  const clicks = Math.max(120, Math.round(followers * 0.042));
+  const applies = Math.max(8, Math.round(followers * 0.0018));
+  const hires = Math.max(1, Math.round(followers * 0.00022));
 
-    let tx = 0,
-      ty = 0,
-      cx = 0,
-      cy = 0,
-      raf = 0;
-    let visible = true;
-
-    const onMove = (e: PointerEvent) => {
-      if (e.pointerType === "touch") return;
-      const r = root.getBoundingClientRect();
-      tx = ((e.clientX - r.left) / r.width - 0.5) * 2;
-      ty = ((e.clientY - r.top) / r.height - 0.5) * 2;
-    };
-    const onLeave = () => {
-      tx = 0;
-      ty = 0;
-    };
-    const tick = (t: number) => {
-      raf = 0;
-      if (!visible) return;
-      cx += (tx - cx) * 0.07;
-      cy += (ty - cy) * 0.07;
-      const s = t / 1000;
-      for (const i of items) {
-        const x = cx * i.depth + Math.sin(s * i.speed + i.phase) * i.amp * 0.6;
-        const y = cy * i.depth + Math.cos(s * i.speed * 0.8 + i.phase) * i.amp;
-        i.n.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)`;
-      }
-      raf = requestAnimationFrame(tick);
-    };
-
-    const io = new IntersectionObserver(([e]) => {
-      visible = e.isIntersecting;
-      if (visible && !raf) raf = requestAnimationFrame(tick);
-    });
-    io.observe(root);
-    root.addEventListener("pointermove", onMove);
-    root.addEventListener("pointerleave", onLeave);
-    raf = requestAnimationFrame(tick);
-
-    return () => {
-      cancelAnimationFrame(raf);
-      io.disconnect();
-      root.removeEventListener("pointermove", onMove);
-      root.removeEventListener("pointerleave", onLeave);
-      items.forEach((i) => (i.n.style.transform = ""));
-    };
-  }, []);
-
-  const p = pct / 100;
+  const perDay = Math.round(earnings / 30 / 10) * 10;
+  const perWeek = Math.round(earnings / 4.345 / 100) * 100;
+  const perYear = earnings * 12;
 
   return (
     <section
@@ -598,178 +382,192 @@ export default function EarningsCalculator() {
       aria-label="Earnings calculator"
       className="section-pad mx-auto w-full max-w-[1600px] px-4 sm:px-8 lg:px-10"
     >
-      <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-white via-[#FBFAFF] to-[#eef5ff] p-4 sm:rounded-[48px] sm:p-8 lg:p-12">
-        <div className="pointer-events-none absolute -left-24 top-24 h-72 w-72 rounded-full bg-violet-100/60 blur-3xl" />
-        <div className="pointer-events-none absolute -right-24 top-0 h-80 w-80 rounded-full bg-sky-100/60 blur-3xl" />
+      <SectionHeading
+        className="max-w-3xl min-w-0"
+        eyebrow="Earnings calculator"
+        title="Estimate your earnings"
+        description="Slide along the curve to see what an audience of your size can earn each month. Turn your followers into real opportunities."
+      />
 
-        <div className="relative grid gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-stretch lg:gap-10">
-          {/* Left: calculator */}
-          <div className="min-w-0">
-            <SectionHeading
-              className={reveal(hidden)}
-              eyebrow="Earnings calculator"
-              title={
-                <>
-              Estimate Your <br className="hidden sm:block" />
-                  <span className="bg-gradient-to-r from-[#0A5FCF] to-[#1F73E6] bg-clip-text text-transparent">
-                    Earnings
-                  </span>{" "}
-                  Upclift
-                </>
-              }
-              description="See how much you can earn based on your audience size and engagement. Turn your followers into real opportunities."
-            />
+      <div
+        className={`relative mt-8 overflow-hidden rounded-[28px] bg-[#0A2150] p-3 shadow-[0_40px_80px_-40px_rgba(10,33,80,0.7)] transition-all duration-700 ease-out motion-reduce:transition-none sm:mt-12 sm:rounded-[40px] sm:p-5 lg:p-6 ${
+          hidden ? "translate-y-6 opacity-0" : "translate-y-0 opacity-100"
+        }`}
+      >
+        {/* one quiet light source, nothing else decorative */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-24 -top-32 h-[420px] w-[520px] rounded-full bg-[#0A5FCF]/35 blur-[110px]"
+        />
 
-            <div
-              className={`mt-8 rounded-[28px] border border-indigo-100 bg-white p-5 shadow-sm sm:mt-10 sm:p-8 ${reveal(hidden)}`}
-              style={{ transitionDelay: "300ms" }}
-            >
-              <span className="inline-block rounded-2xl bg-violet-100 px-5 py-3 text-xs font-semibold text-violet-700">
-                Your Estimated Earnings
-              </span>
-
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-5">
-                <p className="flex flex-wrap items-baseline gap-x-3 leading-none">
-                  <span
-                    aria-live="polite"
-                    className="bg-gradient-to-r from-[#2563EB] to-[#4F8DF5] bg-clip-text text-[clamp(2rem,8vw,3rem)] font-bold tabular-nums tracking-tight text-transparent"
-                  >
-                    ₹{inr.format(Math.round(shown))}
-                  </span>
-                  <span className="text-2xl font-normal text-slate-500 sm:text-3xl">/ Month</span>
+        <div className="relative grid gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:gap-6">
+          {/* ───────── Left: audience + curve ───────── */}
+          <div className="min-w-0 px-1 pb-2 pt-3 sm:px-3 sm:pt-4 lg:px-4 lg:pb-4 lg:pt-5">
+            <div className="flex items-end justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-[#8DBBFF]">Audience size</p>
+                <p className="mt-1 text-[clamp(1.6rem,5.5vw,2.25rem)] font-extrabold leading-none tracking-tight text-white tabular-nums">
+                  {label}
+                  <span className="ml-2 text-base font-semibold text-[#8DBBFF] sm:text-lg">followers</span>
                 </p>
-
-                <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-6 py-4">
-                  <p className="text-xs text-slate-500">Based on</p>
-                  <p className="mt-1 text-base font-semibold text-[#0A2150] sm:text-lg">
-                    {label} Followers
-                  </p>
-                </div>
               </div>
-
-              <p className="mt-8 text-sm text-slate-500">Audience size</p>
-              <p className="mt-1 text-xl font-semibold text-[#0A2150]">{label} Followers</p>
-
-              <div
-                ref={trackRef}
-                role="slider"
-                tabIndex={0}
-                aria-label="Audience size"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(pct)}
-                aria-valuetext={`${label} followers, about ₹${inr.format(earnings)} per month`}
-                onPointerDown={(e) => {
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                  draggingRef.current = true;
-                  setDragging(true);
-                  setFromX(e.clientX);
-                }}
-                onPointerMove={(e) => {
-                  if (draggingRef.current) setFromX(e.clientX);
-                }}
-                onPointerUp={() => {
-                  draggingRef.current = false;
-                  setDragging(false);
-                }}
-                onPointerCancel={() => {
-                  draggingRef.current = false;
-                  setDragging(false);
-                }}
-                onKeyDown={onSliderKey}
-                className="relative mt-5 h-8 cursor-pointer touch-pan-y select-none rounded-full outline-none focus-visible:ring-2 focus-visible:ring-violet-400/60"
-              >
-                <div className="absolute left-0 right-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-indigo-100" />
-                <div
-                  className="absolute left-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-gradient-to-r from-[#0A5FCF] to-[#6366F1]"
-                  style={{ width: thumbLeft(p) }}
-                />
-                <div
-                  className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
-                  style={{ left: thumbLeft(p) }}
+              <div className="flex shrink-0 items-center gap-2" role="group" aria-label="Fine tune audience size">
+                <button
+                  type="button"
+                  onClick={() => change(pct - 2)}
+                  disabled={pct <= 0}
+                  aria-label="Decrease audience size"
+                  className="btn-tap flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4FE9D3] disabled:opacity-35"
                 >
-                  {!touched && (
-                    <span className="absolute inset-0 animate-ping rounded-full bg-violet-400/50 motion-reduce:animate-none" />
-                  )}
-                  <span
-                    className={`relative block h-6 w-6 rounded-full bg-[#0A5FCF] shadow-lg shadow-violet-500/40 ring-4 ring-white transition-transform duration-150 ${
-                      dragging ? "scale-110" : ""
+                  <Icon name="minus" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => change(pct + 2)}
+                  disabled={pct >= 100}
+                  aria-label="Increase audience size"
+                  className="btn-tap flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4FE9D3] disabled:opacity-35"
+                >
+                  <Icon name="plus" />
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-8 sm:mt-10">
+              <EarningsSlider
+                pct={pct}
+                earnings={earnings}
+                label={label}
+                active={active}
+                touched={touched}
+                onChange={change}
+              />
+            </div>
+
+            {/* presets: large tap targets, always 5 equal columns */}
+            <div
+              className="mt-4 grid grid-cols-5 gap-1 rounded-2xl bg-white/[0.07] p-1 ring-1 ring-white/10"
+              role="group"
+              aria-label="Audience size presets"
+            >
+              {TICK_LABELS.map((t, i) => {
+                const on = Math.abs(pct - i * 25) < 12.5;
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => change(i * 25)}
+                    className={`btn-tap rounded-xl px-1 py-2.5 text-[13px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#4FE9D3] sm:text-sm ${
+                      on ? "bg-white text-[#0A2150] shadow" : "text-[#BCD6FF] hover:bg-white/10 hover:text-white"
                     }`}
-                  />
+                  >
+                    {t}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* what this audience can drive */}
+            <dl className="mt-5 grid grid-cols-3 gap-2 sm:gap-3">
+              {[
+                { k: "Clicks", v: clicks },
+                { k: "Applies", v: applies },
+                { k: "Hires", v: hires },
+              ].map((s) => (
+                <div key={s.k} className="min-w-0 rounded-2xl bg-white/[0.07] px-3 py-3 ring-1 ring-white/10 sm:px-4">
+                  <dt className="text-xs font-medium text-[#8DBBFF]">{s.k} / month</dt>
+                  <dd className="mt-1 truncate text-lg font-bold tabular-nums text-white sm:text-xl">
+                    {money.format(s.v)}
+                  </dd>
                 </div>
+              ))}
+            </dl>
+          </div>
+
+          {/* ───────── Right: payout receipt ───────── */}
+          <div className="min-w-0">
+            <div className="relative flex h-full flex-col rounded-3xl bg-white p-5 text-[#0A2150] shadow-[0_30px_60px_-30px_rgba(0,0,0,0.6)] sm:p-7">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm font-semibold text-slate-500">Estimated earnings</p>
+                <span className="rounded-full bg-[#EEF5FF] px-3 py-1 text-xs font-semibold text-[#0A5FCF]">
+                  Per month
+                </span>
               </div>
 
-              <div className="relative mt-1 h-6">
-                {TICK_LABELS.map((t, i) => {
-                  const tp = i / 4;
-                  const near = Math.abs(pct - i * 25) < 12.5;
-                  return (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => {
-                        setPct(i * 25);
-                        setTouched(true);
-                      }}
-                      className={`absolute top-0 -translate-x-1/2 rounded px-1 text-xs transition-colors hover:text-violet-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500 ${
-                        near ? "font-semibold text-[#0A2150]" : "text-slate-500"
-                      }`}
-                      style={{ left: thumbLeft(tp) }}
-                    >
-                      {t}
-                    </button>
-                  );
-                })}
+              <p
+                aria-live="polite"
+                className="mt-3 text-[clamp(2.4rem,9vw,3.5rem)] font-extrabold leading-none tracking-tight tabular-nums"
+              >
+                {usd(shown)}
+              </p>
+              <p className="mt-2 text-sm text-slate-500">for {label} followers</p>
+
+              {/* 75 / 25 */}
+              <div className="mt-6">
+                <div className="flex h-2.5 overflow-hidden rounded-full bg-slate-100">
+                  <span
+                    className="h-full bg-gradient-to-r from-[#0A5FCF] to-[#2B7BE8] transition-[width] duration-500"
+                    style={{ width: `${CREATOR_KEEP * 100}%` }}
+                  />
+                  <span className="h-full flex-1 bg-[#4FE9D3]" />
+                </div>
+                <ul className="mt-4 space-y-2.5 text-sm">
+                  <li className="flex items-center justify-between gap-3">
+                    <span className="flex min-w-0 items-center gap-2 font-semibold">
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#0A5FCF]" />
+                      You keep 75%
+                    </span>
+                    <span className="font-bold tabular-nums">{usd(keep)}</span>
+                  </li>
+                  <li className="flex items-center justify-between gap-3 text-slate-500">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#4FE9D3]" />
+                      Platform fee 25%
+                    </span>
+                    <span className="font-semibold tabular-nums">{usd(fee)}</span>
+                  </li>
+                </ul>
               </div>
 
-              <p className="mt-5 text-xs text-slate-500">Drag to estimate your earning potential</p>
-              <p className="mt-3 flex items-center gap-2 rounded-xl bg-slate-50 px-4 py-2.5 text-[11px] leading-snug text-slate-500">
-                <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true" {...stroke}>
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M12 11v5M12 8h.01" />
-                </svg>
+              {/* perforation */}
+              <div className="relative -mx-5 my-6 sm:-mx-7" aria-hidden="true">
+                <span className="absolute -left-2.5 top-1/2 h-5 w-5 -translate-y-1/2 rounded-full bg-[#0A2150]" />
+                <span className="absolute -right-2.5 top-1/2 h-5 w-5 -translate-y-1/2 rounded-full bg-[#0A2150]" />
+                <div className="mx-6 border-t-2 border-dashed border-slate-200 sm:mx-8" />
+              </div>
+
+              <dl className="grid grid-cols-3 gap-2 text-center sm:gap-3">
+                {[
+                  { k: "Per day", v: usdShort(perDay) },
+                  { k: "Per week", v: usdShort(perWeek) },
+                  { k: "Per year", v: usdShort(perYear) },
+                ].map((s) => (
+                  <div key={s.k} className="min-w-0">
+                    <dt className="text-xs font-medium text-slate-500">{s.k}</dt>
+                    <dd className="mt-1 truncate text-base font-bold tabular-nums sm:text-lg">{s.v}</dd>
+                  </div>
+                ))}
+              </dl>
+
+              <Link
+                href="/signup"
+                className="btn-tap group mt-7 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#0A5FCF] to-[#2563EB] px-6 text-sm font-semibold text-white shadow-[0_14px_30px_-14px_rgba(31,115,230,0.8)] transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A5FCF] sm:text-base"
+              >
+                Start earning
+                <span className="transition-transform group-hover:translate-x-1">
+                  <Icon name="arrow" />
+                </span>
+              </Link>
+
+              <p className="mt-5 flex items-start gap-2 text-[11px] leading-snug text-slate-500 lg:mt-auto lg:pt-5">
+                <span className="mt-px shrink-0 text-slate-400">
+                  <Icon name="info" />
+                </span>
                 Estimates vary by niche, engagement, audience quality and platform performance.
               </p>
             </div>
           </div>
-
-          {/* Right visual — full width under calculator on mobile */}
-          <div
-            ref={panelRef}
-            className={`order-last min-w-0 lg:order-none ${reveal(hidden)}`}
-            style={{ transitionDelay: "250ms" }}
-          >
-            <EarningsVisual
-              pct={pct}
-              followers={followers}
-              earnings={earnings}
-              shown={shown}
-              label={label}
-              active={active}
-            />
-          </div>
-        </div>
-
-        <div
-          className={`relative mt-8 rounded-3xl border border-indigo-100 bg-white p-3 sm:mt-10 ${reveal(hidden)}`}
-          style={{ transitionDelay: "400ms" }}
-        >
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {features.map((f) => (
-              <li
-                key={f.title}
-                className="flex items-center gap-4 rounded-2xl bg-slate-50/70 p-4 transition duration-300 hover:-translate-y-1 hover:bg-violet-50/70 hover:shadow-md"
-              >
-                <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${f.bg}`}>
-                  <FeatureIcon name={f.icon} />
-                </span>
-                <div>
-                  <p className="text-sm font-semibold text-[#0A2150]">{f.title}</p>
-                  <p className="mt-0.5 text-xs text-slate-500">{f.sub}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
         </div>
       </div>
     </section>

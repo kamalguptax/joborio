@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties } from "react";
-import { DEFAULT_AVATAR } from "@/lib/defaultAvatar";
+import { PROFILE_PHOTOS } from "@/lib/defaultAvatar";
 import { fetchTopEarners, type TopEarner } from "@/lib/topEarners";
 
 type Item = { a: number; r: number };
@@ -51,13 +51,17 @@ function Chip({ children, accent = false }: { children: React.ReactNode; accent?
 function Avatar({
   earner,
   size = "md",
+  index = 0,
 }: {
   earner: TopEarner;
   size?: "sm" | "md" | "lg";
+  /** Slot number, used to pick profile01/02/03 (repeating) when there is no photo. */
+  index?: number;
 }) {
   const [failed, setFailed] = useState(false);
   const dim = size === "lg" ? "h-[4.5rem] w-[4.5rem]" : size === "sm" ? "h-9 w-9" : "h-12 w-12";
-  const src = earner.photoUrl && !failed ? earner.photoUrl : DEFAULT_AVATAR;
+  const fallback = PROFILE_PHOTOS[index % PROFILE_PHOTOS.length];
+  const src = earner.photoUrl && !failed ? earner.photoUrl : fallback;
   return (
     <span
       className={`relative block overflow-hidden rounded-full bg-white ring-2 ring-white/70 shadow-lg shadow-black/25 ${dim}`}
@@ -77,13 +81,13 @@ function Avatar({
 }
 
 const OUTER: { a: number; label: string; accent?: boolean }[] = [
-  { a: -78, label: "Creators" },
+  { a: -78, label: "Creator" },
   { a: -28, label: "Verified clicks", accent: true },
-  { a: 22, label: "Employers" },
+  { a: 22, label: "Employer" },
   { a: 70, label: "USD payouts", accent: true },
-  { a: 118, label: "Referrals" },
-  { a: 160, label: "Publishers" },
-  { a: 208, label: "Campaigns", accent: true },
+  { a: 118, label: "Referral" },
+  { a: 160, label: "Publisher" },
+  { a: 208, label: "Campaign", accent: true },
 ];
 
 const MIDDLE = [{ a: -50 }, { a: 40 }, { a: 130 }, { a: 220 }];
@@ -108,6 +112,7 @@ export default function AuthOrbit() {
   }, []);
 
   const earner = (rank: number): TopEarner | undefined => earners[rank];
+  const blank: TopEarner = { handle: "", name: "", photoUrl: null, paidUsd: 0 };
 
   return (
     <div className="auth-orbit" aria-hidden="true">
@@ -118,10 +123,7 @@ export default function AuthOrbit() {
       <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
         <span className="absolute inset-0 -m-6 rounded-full bg-violet-500/30 blur-2xl" />
         <div className="relative">
-          <Avatar
-            earner={earner(0) ?? { handle: "", name: "", photoUrl: null, paidUsd: 0 }}
-            size="lg"
-          />
+          <Avatar earner={earner(0) ?? blank} size="lg" index={0} />
         </div>
       </div>
 
@@ -134,27 +136,20 @@ export default function AuthOrbit() {
       </div>
 
       <div className="auth-spin-rev absolute inset-0" style={{ animationDuration: "90s" }}>
-        {MIDDLE.map((m, i) => {
-          const e = earner(i + 1);
-          return e ? (
-            <Slot key={m.a} a={m.a} r={8.5} parentCw={false} duration={90}>
-              <Avatar earner={e} />
-            </Slot>
-          ) : null;
-        })}
+        {MIDDLE.map((m, i) => (
+          <Slot key={m.a} a={m.a} r={8.5} parentCw={false} duration={90}>
+            <Avatar earner={earner(i + 1) ?? blank} index={i + 1} />
+          </Slot>
+        ))}
       </div>
 
       <div className="auth-spin absolute inset-0" style={{ animationDuration: "70s" }}>
-        {earner(5) ? (
-          <Slot a={200} r={4.2} parentCw duration={70}>
-            <Avatar earner={earner(5) as TopEarner} size="sm" />
-          </Slot>
-        ) : null}
-        {earner(6) ? (
-          <Slot a={20} r={4.2} parentCw duration={70}>
-            <Avatar earner={earner(6) as TopEarner} size="sm" />
-          </Slot>
-        ) : null}
+        <Slot a={200} r={4.2} parentCw duration={70}>
+          <Avatar earner={earner(5) ?? blank} size="sm" index={5} />
+        </Slot>
+        <Slot a={20} r={4.2} parentCw duration={70}>
+          <Avatar earner={earner(6) ?? blank} size="sm" index={6} />
+        </Slot>
       </div>
     </div>
   );

@@ -312,9 +312,9 @@ function CreatorStatsCard() {
           </div>
         </div>
         <div className="mt-3 flex items-baseline gap-1.5">
-          <span className="text-[21px] font-bold text-emerald-600">₹</span>
+          <span className="text-[21px] font-bold text-emerald-600">$</span>
           <span className="text-[24px] font-black leading-none tracking-[-0.04em] text-emerald-600">
-            18,420
+            1,420
           </span>
         </div>
         <div className="mt-4 flex items-center border-t border-emerald-200/60 pt-3">

@@ -104,7 +104,7 @@ export default function TermsPage() {
       <h2>10. Contact</h2>
       <p>
         Questions about these Terms:{" "}
-        <a href="mailto:hello@joborio.com">hello@joborio.com</a>.
+        <a href="mailto:contact@upclift.com">contact@upclift.com</a>.
       </p>
     </LegalPage>
   );

@@ -27,8 +27,8 @@ function Metric({
   value: string | number;
 }) {
   return (
-    <div className="rounded-xl bg-slate-50 px-3 py-2.5 text-center">
-      <p className="text-lg font-bold tabular-nums text-[#172b63]">{value}</p>
+    <div className="min-w-0 rounded-xl bg-slate-50 px-2 py-2.5 text-center sm:px-3">
+      <p className="break-words text-base font-bold tabular-nums text-[#172b63] sm:text-lg">{value}</p>
       <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
         {label}
       </p>

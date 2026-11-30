@@ -23,7 +23,7 @@ export const WIZARD_CATEGORIES = [
   { id: "Courses", label: "Courses", sub: "Skill courses" },
   { id: "Bootcamps", label: "Bootcamps", sub: "Cohort programs" },
   { id: "Hackathons", label: "Hackathons", sub: "Contests and events" },
-  { id: "AI Tools", label: "AI Tools", sub: "Tool sign-ups" },
+  { id: "AI Tools", label: "AI Tools", sub: "Tool signup" },
   { id: "SaaS", label: "SaaS", sub: "Trials and demos" },
   { id: "Products", label: "Products", sub: "Purchases" },
   { id: "Other", label: "Other", sub: "Needs Upclift approval" },

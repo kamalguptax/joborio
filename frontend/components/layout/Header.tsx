@@ -52,9 +52,11 @@ type NavGroup = {
 
 const topLinks = [
   { label: "Home", href: "/" },
-  { label: "Creators", href: "/creators" },
-  { label: "Brands", href: "/brands" },
-  { label: "About", href: "/about" },
+  { label: "Creator", href: "/creators" },
+  { label: "Publisher", href: "/publisher" },
+  { label: "Brand", href: "/brands" },
+  { label: "About us", href: "/about" },
+
 ] as const;
 
 const iconCls = "h-5 w-5";
@@ -85,12 +87,6 @@ const navGroups: NavGroup[] = [
         href: "/refer-and-earn",
         description: "Invite creators and earn fee share",
         icon: <IconRefer />,
-      },
-      {
-        label: "Become a Partner",
-        href: "/partners",
-        description: "Monetize your community traffic",
-        icon: <IconPartner />,
       },
     ],
   },
@@ -407,10 +403,11 @@ export default function Header() {
   return (
     <>
       <header ref={headerRef} className="fixed inset-x-0 top-3 z-[100] w-full px-3 sm:top-4 sm:px-4 xl:px-6">
-     
         <nav
-          className={`relative mx-auto flex max-w-[1600px]  items-center justify-between gap-3 px-4 transition-[height] duration-300 sm:px-8 xl:px-10 rounded-[12px] lg:rounded-[34px] bg-[#0a2150] ${
-            scrolled || drawerOpen ? "py-2 " : "py-2"
+          className={`relative mx-auto flex max-w-[1600px] items-center justify-between gap-2 rounded-[12px] border px-3 py-2 min-[400px]:px-4 sm:gap-3 transition-all duration-300 sm:px-8 lg:rounded-[34px] xl:px-10 ${
+            solid
+              ? "border-white/15 bg-[#0a2150]/90 shadow-lg shadow-black/20 backdrop-blur-md"
+              : "border-white/20 bg-transparent"
           }`}
           aria-label="Primary"
         >
@@ -561,21 +558,24 @@ export default function Header() {
               </div>
             ) : authReady ? (
               <>
-                <div className="relative" ref={loginRef}>
+                <div className="sm:relative" ref={loginRef}>
                   <button
                     type="button"
                     onClick={() => setLoginOpen((v) => !v)}
                     aria-expanded={loginOpen}
                     aria-controls="login-menu"
-                    className="btn-tap inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                    aria-label="Login or Signup"
+                    className="btn-tap inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-white/25 bg-white/10 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-white/15 sm:px-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   >
-                    Login / Signup
+                    <span>
+                      Login<span className="hidden sm:inline">{" / Signup"}</span>
+                    </span>
                     <Chevron open={loginOpen} />
                   </button>
                   {loginOpen ? (
                     <div
                       id="login-menu"
-                      className="absolute right-0 top-full z-[100] mt-3 w-[min(19rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-white/10 bg-[#0A2150] shadow-2xl shadow-black/40"
+                      className="absolute inset-x-0 top-full z-[100] mt-3 overflow-hidden rounded-2xl sm:inset-x-auto sm:right-0 sm:w-[19rem] border border-white/10 bg-[#0A2150] shadow-2xl shadow-black/40"
                     >
                       <ul className="py-2">
                         {LOGIN_ROLES.map(({ label, desc, login, Icon }) => (
@@ -643,12 +643,12 @@ export default function Header() {
           <button
             type="button"
             aria-label="Close menu"
-            className="fixed inset-0 top-16 z-[90] cursor-default bg-black/50 backdrop-blur-[2px]"
+            className="fixed inset-0 top-[4.75rem] z-[90] sm:top-20 cursor-default bg-black/50 backdrop-blur-[2px]"
             onClick={() => setDrawerOpen(false)}
           />
 
           <div
-            className="fixed inset-x-0 bottom-0 top-16 z-[95] flex flex-col overflow-hidden border-t border-white/10 bg-[#0A2150] md:left-auto md:w-[420px] md:rounded-bl-3xl md:border-l"
+            className="fixed inset-x-0 bottom-0 top-[4.75rem] z-[95] sm:top-20 flex flex-col overflow-hidden border-t border-white/10 bg-[#0A2150] md:left-auto md:w-[420px] md:rounded-bl-3xl md:border-l"
             role="dialog"
             aria-modal="true"
             aria-label="Site menu"
@@ -764,13 +764,7 @@ export default function Header() {
                 Start Earning
                 <Arrow />
               </Link>
-              <Link
-                href="/hiring"
-                onClick={() => setDrawerOpen(false)}
-                className="btn-tap flex min-h-12 w-full items-center justify-center rounded-full border border-white/25 bg-white/10 px-6 text-sm font-semibold text-white"
-              >
-                I&apos;m Hiring
-              </Link>
+       
               {authReady && !user ? (
                 <div className="space-y-2 pt-1">
                   <p className="text-center text-xs font-medium uppercase tracking-wider text-indigo-300/70">

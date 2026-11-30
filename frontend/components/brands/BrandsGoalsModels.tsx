@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
+import SectionHeading from "@/components/layout/SectionHeading";
 import { BRAND_MODELS } from "@/components/brands/brandModels";
+import { CARD, WRAP } from "@/components/brands/brandUi";
 
 const goals = [
   "Traffic Acquisition",
@@ -33,46 +35,56 @@ function GrowthChart() {
 
 export default function BrandsGoalsModels() {
   return (
-    <section className="mx-auto w-full max-w-[1400px] px-4 pb-14 sm:px-8 md:pb-20">
-      <div className="grid gap-5 lg:grid-cols-2">
-        {/* What can you achieve */}
-        <div className="rounded-3xl border border-violet-100 bg-gradient-to-br from-violet-50/90 to-white p-6 shadow-sm sm:p-8">
-          <h2 className="text-2xl font-bold tracking-tight text-[#0A2150] sm:text-3xl">What Can You Achieve?</h2>
-          <p className="mt-2 text-slate-600">Choose your campaign objective based on your goals.</p>
-          <div className="mt-6 grid items-center gap-6 sm:grid-cols-[minmax(0,1fr)_9rem]">
-            <ul className="grid gap-x-6 gap-y-3.5 sm:grid-cols-2">
-              {goals.map((g) => (
-                <li key={g} className="flex items-center gap-2.5 text-[15px] font-medium text-[#1F2A55]">
-                  <CheckCircle2 size={20} className="shrink-0 fill-violet-600 text-white" aria-hidden="true" />
-                  {g}
+    <section className="bg-slate-50/80 py-16 md:py-24">
+      <div className={WRAP}>
+        <div className="grid gap-5 lg:grid-cols-2 lg:gap-6">
+          {/* What can you achieve */}
+          <div className={`min-w-0 p-6 sm:p-8 ${CARD}`}>
+            <SectionHeading
+              eyebrow="Campaign goals"
+              title="What can you achieve?"
+              description="Choose your campaign objective based on your goals."
+              size="sm"
+            />
+            <div className="mt-8 grid items-center gap-6 sm:grid-cols-[minmax(0,1fr)_9rem]">
+              <ul className="grid gap-x-6 gap-y-3.5 min-[480px]:grid-cols-2">
+                {goals.map((g) => (
+                  <li key={g} className="flex items-center gap-2.5 text-[15px] font-medium text-[#1F2A55]">
+                    <CheckCircle2 size={20} className="shrink-0 fill-violet-600 text-white" aria-hidden="true" />
+                    {g}
+                  </li>
+                ))}
+              </ul>
+              <div className="mx-auto hidden h-32 w-36 sm:block">
+                <GrowthChart />
+              </div>
+            </div>
+          </div>
+
+          {/* Flexible campaign models */}
+          <div className={`min-w-0 p-6 sm:p-8 ${CARD}`}>
+            <SectionHeading
+              eyebrow="Pricing models"
+              title="Flexible campaign models"
+              description="Select the payment model that fits your objective."
+              size="sm"
+            />
+            <ul className="mt-8 grid grid-cols-2 gap-3 min-[480px]:grid-cols-3 xl:grid-cols-5">
+              {BRAND_MODELS.map(({ code, label, icon: Icon, tile, iconTone }) => (
+                <li key={code} className="min-w-0">
+                  <Link
+                    href="#campaign-planner"
+                    className={`flex h-full flex-col items-center rounded-2xl border px-2 py-4 text-center transition duration-200 hover:-translate-y-1 hover:shadow-[0_16px_30px_-20px_rgba(10,95,207,0.55)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500 motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${tile}`}
+                  >
+                    <Icon size={26} className={iconTone} aria-hidden="true" />
+                    <span className="mt-2 text-base font-bold text-[#0A2150]">{code}</span>
+                    <span className="mt-0.5 text-[11px] leading-tight text-slate-500">{label}</span>
+                  </Link>
                 </li>
               ))}
             </ul>
-            <div className="mx-auto hidden h-32 w-36 sm:block">
-              <GrowthChart />
-            </div>
+            <p className="mt-4 text-xs text-slate-500">Tap a model to see which one fits your goal.</p>
           </div>
-        </div>
-
-        {/* Flexible campaign models */}
-        <div className="rounded-3xl border border-violet-100 bg-gradient-to-br from-violet-50/90 to-white p-6 shadow-sm sm:p-8">
-          <h2 className="text-2xl font-bold tracking-tight text-[#0A2150] sm:text-3xl">Flexible Campaign Models</h2>
-          <p className="mt-2 text-slate-600">Select the payment model that fits your objective.</p>
-          <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
-            {BRAND_MODELS.map(({ code, label, icon: Icon, tile, iconTone }) => (
-              <li key={code}>
-                <Link
-                  href={`#campaign-planner`}
-                  className={`flex h-full flex-col items-center rounded-2xl border px-2 py-4 text-center transition duration-200 hover:-translate-y-1 hover:shadow-[0_16px_30px_-20px_rgba(10,95,207,0.55)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500 ${tile}`}
-                >
-                  <Icon size={26} className={iconTone} aria-hidden="true" />
-                  <span className="mt-2 text-base font-bold text-[#0A2150]">{code}</span>
-                  <span className="mt-0.5 text-[11px] leading-tight text-slate-500">{label}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-4 text-xs text-slate-500">Tap a model to see which one fits your goal.</p>
         </div>
       </div>
     </section>

@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>JobOrio XML feed · {{ $total }} jobs</title>
+    <title>Upclift XML feed · {{ $total }} jobs</title>
     <style>
         :root {
             color-scheme: light;

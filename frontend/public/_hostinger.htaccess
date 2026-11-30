@@ -3,6 +3,9 @@
   RewriteEngine On
   RewriteBase /
 
+  # Old capitalised link /Publisher → the publisher landing page
+  RewriteRule ^Publisher/?$ /publisher/ [R=301,L]
+
   # Pretty invite URLs before the file/dir short-circuit so
   # /join/PUB…/COM…/?token=… always serves the static join shell.
   RewriteRule ^join/(?!static/)[^/]+/[^/]+/?$ /join/static/static/index.html [L,QSA]

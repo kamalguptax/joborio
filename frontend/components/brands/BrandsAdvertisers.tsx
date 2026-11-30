@@ -1,37 +1,41 @@
 import { Briefcase, Cpu, GraduationCap, LayoutGrid, Trophy, Users, type LucideIcon } from "lucide-react";
+import SectionHeading from "@/components/layout/SectionHeading";
+import { CARD, CARD_HOVER, WRAP } from "@/components/brands/brandUi";
 
 const audiences: { label: string; icon: LucideIcon; goal: string; model: string; tone: string }[] = [
-  { label: "Recruitment & Job Platforms", icon: Briefcase, goal: "Applications", model: "PPA", tone: "bg-indigo-50 text-indigo-600" },
-  { label: "Online Courses & Certifications", icon: GraduationCap, goal: "Enrolments", model: "PPR", tone: "bg-sky-50 text-sky-600" },
-  { label: "Bootcamps & Training", icon: Users, goal: "Sign-ups", model: "PPR", tone: "bg-violet-50 text-violet-600" },
-  { label: "Hackathons & Competitions", icon: Trophy, goal: "Registrations", model: "PPR", tone: "bg-amber-50 text-amber-600" },
-  { label: "AI Tools & SaaS Companies", icon: Cpu, goal: "Leads", model: "PPL", tone: "bg-blue-50 text-blue-600" },
-  { label: "Other Businesses", icon: LayoutGrid, goal: "Clicks or actions", model: "Any", tone: "bg-rose-50 text-rose-500" },
+  { label: "Recruitment & Job Platforms", icon: Briefcase, goal: "Applications", model: "PPA", tone: "bg-indigo-100 text-indigo-600" },
+  { label: "Online Courses & Certifications", icon: GraduationCap, goal: "Enrolments", model: "PPR", tone: "bg-sky-100 text-sky-600" },
+  { label: "Bootcamps & Training", icon: Users, goal: "signup", model: "PPR", tone: "bg-violet-100 text-violet-600" },
+  { label: "Hackathons & Competitions", icon: Trophy, goal: "Registrations", model: "PPR", tone: "bg-amber-100 text-amber-600" },
+  { label: "AI Tools & SaaS Companies", icon: Cpu, goal: "Leads", model: "PPL", tone: "bg-blue-100 text-blue-600" },
+  { label: "Other Businesses", icon: LayoutGrid, goal: "Clicks or actions", model: "Any", tone: "bg-rose-100 text-rose-500" },
 ];
 
 export default function BrandsAdvertisers() {
   return (
-    <section className="mx-auto w-full max-w-[1400px] px-4 py-14 sm:px-8 md:py-20">
-      <div className="text-center">
-        <h2 className="text-[clamp(1.6rem,1.1rem+1.8vw,2.4rem)] font-bold tracking-tight text-[#0A2150]">
-          Who Can Advertise on Upclift?
-        </h2>
-        <p className="mx-auto mt-3 max-w-2xl text-base text-slate-600 sm:text-lg">
-          Whether you are looking for job applicants, students or customers, Upclift helps you reach the right audience.
-        </p>
-      </div>
+    <section className={`${WRAP} py-16 md:py-24`}>
+      <SectionHeading
+        className="max-w-3xl min-w-0"
+        eyebrow="Who can advertise"
+        title="Who can advertise on Upclift?"
+        description="Whether you are looking for job applicants, students or customers, Upclift helps you reach the right audience."
+      />
 
-      <ul className="mt-10 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-6">
+      <ul className="mt-10 grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 sm:mt-12 md:grid-cols-3 lg:gap-5 xl:grid-cols-6">
         {audiences.map(({ label, icon: Icon, goal, model, tone }) => (
           <li
             key={label}
-            className="group flex flex-col items-center rounded-3xl border border-violet-100 bg-gradient-to-b from-white to-violet-50/50 px-3 py-6 text-center shadow-sm transition duration-200 hover:-translate-y-1 hover:border-violet-300 hover:shadow-[0_22px_40px_-26px_rgba(10,95,207,0.5)] sm:px-4"
+            className={`group relative flex min-w-0 flex-col items-start overflow-hidden p-6 ${CARD} ${CARD_HOVER}`}
           >
-            <span className={`flex h-14 w-14 items-center justify-center rounded-2xl ${tone}`}>
-              <Icon size={26} aria-hidden="true" />
+            <span
+              aria-hidden="true"
+              className="absolute inset-x-0 top-0 h-1 origin-left scale-x-0 bg-gradient-to-r from-[#0A5FCF] to-[#2563EB] transition-transform duration-300 group-hover:scale-x-100 motion-reduce:transition-none"
+            />
+            <span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${tone}`}>
+              <Icon size={24} aria-hidden="true" />
             </span>
-            <p className="mt-4 text-[15px] font-semibold leading-snug text-[#0A2150]">{label}</p>
-            <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-500 ring-1 ring-slate-200">
+            <p className="mt-5 text-base font-bold leading-snug text-[#0A2150]">{label}</p>
+            <p className="mt-3 inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-500 ring-1 ring-slate-200">
               {goal}
               <span className="text-violet-600">· {model}</span>
             </p>

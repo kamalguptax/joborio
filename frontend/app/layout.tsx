@@ -5,6 +5,7 @@ import SiteChrome from "@/components/SiteChrome";
 import CookieConsent from "@/components/cookies/CookieConsent";
 import ChatWidget from "@/components/chatbot/ChatWidget";
 import { APP_NAME } from "@/lib/config";
+import { SITE_URL } from "@/lib/site";
 
 /** Single brand family — weights used site-wide. */
 const brand = Manrope({
@@ -28,6 +29,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: { default: APP_NAME, template: `%s | ${APP_NAME}` },
   description:
     "Find opportunities. Grow your career. Earn on verified clicks and registrations with Upclift.",

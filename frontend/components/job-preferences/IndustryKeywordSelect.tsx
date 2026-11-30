@@ -387,7 +387,7 @@ export default function IndustryKeywordSelect({
       return;
     }
     setLoadingIndustry(true);
-    // WhatJobs categories are codes (e.g. INT), not JobOrio industry names.
+    // WhatJobs categories are codes (e.g. INT), not Upclift industry names.
     // Count with text search — same idea as creator niche matching — not exact category=.
     Promise.all(
       industry.map(async (name) => {

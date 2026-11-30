@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { ArrowRight, MousePointerClick, UserPlus, Handshake, Zap, Heart, type LucideIcon } from "lucide-react";
+import SectionHeading from "@/components/layout/SectionHeading";
 import { modelByCode, type BrandModel } from "@/components/brands/brandModels";
+import { BTN_PRIMARY_LIGHT, CARD, WRAP } from "@/components/brands/brandUi";
 
 const GOALS: { id: string; label: string; hint: string; model: BrandModel["code"]; icon: LucideIcon }[] = [
   { id: "traffic", label: "Reach and traffic", hint: "Get people to your page", model: "PPC", icon: MousePointerClick },
-  { id: "signups", label: "Sign-ups and enrolments", hint: "Courses, events, accounts", model: "PPR", icon: UserPlus },
+  { id: "signups", label: "signup and enrolments", hint: "Courses, events, accounts", model: "PPR", icon: UserPlus },
   { id: "leads", label: "Qualified leads", hint: "Demos, enquiries, quotes", model: "PPL", icon: Handshake },
   { id: "actions", label: "Applications or actions", hint: "Jobs, installs, purchases", model: "PPA", icon: Zap },
   { id: "engagement", label: "Post engagement", hint: "Likes, comments, reposts", model: "PPE", icon: Heart },
@@ -47,22 +49,16 @@ export default function BrandsPlanner() {
   const rateInvalid = rate !== "" && !(Number(rate) > 0);
 
   return (
-    <section id="campaign-planner" className="relative scroll-mt-24 bg-gradient-to-b from-white via-violet-50/60 to-white py-14 md:py-20">
-      <div className="mx-auto w-full max-w-[1400px] px-4 sm:px-8">
-        <div className="mx-auto max-w-3xl text-center">
-          <span className="inline-flex items-center gap-2 rounded-full bg-violet-100 px-4 py-1.5 text-sm font-semibold text-violet-700">
-            Campaign planner
-          </span>
-          <h2 className="mt-4 text-[clamp(1.6rem,1.1rem+1.8vw,2.4rem)] font-bold tracking-tight text-[#0A2150]">
-            Find the model that fits your goal
-          </h2>
-          <p className="mt-3 text-base text-slate-600 sm:text-lg">
-            Tell us what you want to achieve. We will show how you would pay, how results are verified and what a
-            budget could deliver.
-          </p>
-        </div>
+    <section id="campaign-planner" className="relative scroll-mt-24 bg-slate-50/80 py-16 md:py-24">
+      <div className={WRAP}>
+        <SectionHeading
+          className="max-w-3xl min-w-0"
+          eyebrow="Campaign planner"
+          title="Find the model that fits your goal"
+          description="Tell us what you want to achieve. We will show how you would pay, how results are verified and what a budget could deliver."
+        />
 
-        <div className="mt-10 grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.3fr)]">
+        <div className="mt-10 grid gap-6 sm:mt-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.3fr)] lg:gap-8">
           {/* Goal picker */}
           <div role="radiogroup" aria-label="Campaign goal" className="grid gap-3">
             {GOALS.map((g) => {
@@ -106,7 +102,7 @@ export default function BrandsPlanner() {
 
           {/* Recommendation + estimate */}
           <div className="min-w-0 space-y-5" aria-live="polite">
-            <div className="rounded-3xl border border-violet-100 bg-white p-6 shadow-[0_24px_50px_-34px_rgba(10,61,145,0.45)] sm:p-8">
+            <div className={`p-6 sm:p-8 ${CARD}`}>
               <div className="flex items-center gap-4">
                 <span className={`flex h-14 w-14 items-center justify-center rounded-2xl border ${model.tile} ${model.iconTone}`}>
                   <ModelIcon size={28} aria-hidden="true" />
@@ -127,7 +123,7 @@ export default function BrandsPlanner() {
               </dl>
             </div>
 
-            <div className="rounded-3xl border border-violet-100 bg-gradient-to-br from-violet-50 to-indigo-50 p-6 sm:p-8">
+            <div className="rounded-3xl border border-slate-200/80 bg-gradient-to-br from-violet-50 to-white p-6 shadow-[0_1px_2px_rgba(10,33,80,0.04),0_18px_40px_-28px_rgba(10,33,80,0.25)] sm:p-8">
               <h3 className="text-lg font-bold text-[#0A2150]">What could your budget deliver?</h3>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <div>
@@ -169,7 +165,7 @@ export default function BrandsPlanner() {
               <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-white px-5 py-4 ring-1 ring-violet-100">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Estimated results</p>
-                  <p className="text-3xl font-bold tracking-tight text-[#0A2150]">
+                  <p className="text-2xl font-bold tracking-tight text-[#0A2150] sm:text-3xl">
                     {estimate === null ? "—" : `≈ ${whole.format(estimate)}`}
                     <span className="ml-2 text-base font-semibold text-slate-500">
                       {model.short.toLowerCase()}
@@ -190,12 +186,9 @@ export default function BrandsPlanner() {
                 and your real results depend on your offer, audience and creators.
               </p>
 
-              <Link
-                href="/brand/register"
-                className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-full bg-[#0A4AA8] px-6 py-3 text-base font-semibold text-white transition hover:bg-[#0B3B85] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A4AA8]"
-              >
-                Start a {model.code} campaign
-                <ArrowRight size={18} aria-hidden="true" />
+              <Link href="/brand/register" className={`mt-5 ${BTN_PRIMARY_LIGHT}`}>
+                Start {model.code} campaign
+                <ArrowRight size={18} aria-hidden="true" className="shrink-0 transition-transform duration-200 group-hover:translate-x-1" />
               </Link>
             </div>
           </div>

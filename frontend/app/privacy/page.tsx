@@ -81,14 +81,14 @@ export default function PrivacyPage() {
         <li>Update profile and payout details in your dashboard</li>
         <li>Manage cookie preferences where the banner is shown</li>
         <li>
-          Email <a href="mailto:hello@joborio.com">hello@joborio.com</a> for access or deletion
+          Email <a href="mailto:contact@upclift.com">contact@upclift.com</a> for access or deletion
           requests
         </li>
       </ul>
 
       <h2>7. Contact</h2>
       <p>
-        Privacy questions: <a href="mailto:hello@joborio.com">hello@joborio.com</a>.
+        Privacy questions: <a href="mailto:contact@upclift.com">contact@upclift.com</a>.
       </p>
     </LegalPage>
   );

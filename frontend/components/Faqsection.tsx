@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useId, useState } from "react";
 import { Plus } from "lucide-react";
+import SectionHeading from "@/components/layout/SectionHeading";
 
 export type FaqItem = { question: string; answer: string };
 
@@ -112,11 +113,6 @@ export default function FAQSection({
     setOpenIndex((prev) => (prev === i ? null : i));
   };
 
-  // Last word of the heading gets the brand gradient.
-  const words = title.trim().split(" ");
-  const lastWord = words.length > 1 ? words.pop() : null;
-  const firstPart = lastWord ? words.join(" ") : title;
-
   return (
     <section
       id={id}
@@ -130,25 +126,13 @@ export default function FAQSection({
       <div className="relative mx-auto grid max-w-[1400px] gap-8 px-4 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:gap-12 xl:gap-20">
         {/* ---------- Left: label + heading ---------- */}
         <div className="min-w-0 lg:sticky lg:top-28 lg:self-start">
-          <span className="inline-flex items-center gap-2.5 rounded-full bg-violet-100 py-1.5 pl-1.5 pr-4 text-sm font-semibold text-violet-700">
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-[#0A5FCF] to-[#2563EB] text-xs font-bold text-white shadow-sm">
-              ?
-            </span>
-            FAQ
-          </span>
-
-          <h2 className="mt-5 max-w-[18ch] text-balance text-[clamp(1.75rem,1.2rem+2.2vw,2.75rem)] font-semibold leading-[1.12] tracking-[-0.02em] text-[#0A2150]">
-            {firstPart}
-            {lastWord ? (
-              <>
-                {" "}
-                <span className="bg-gradient-to-r from-[#0A5FCF] to-[#2563EB] bg-clip-text text-transparent">
-                  {lastWord}
-                </span>
-              </>
-            ) : null}
-          </h2>
-          <p className="mt-4 max-w-sm text-base leading-relaxed text-slate-500">{description}</p>
+          <SectionHeading
+            size="md"
+            eyebrow="FAQ"
+            title={title}
+            description={description}
+            descriptionClassName="max-w-sm"
+          />
 
           {cta ? (
             <div

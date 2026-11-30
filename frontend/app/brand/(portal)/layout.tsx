@@ -67,7 +67,7 @@ function BrandWalletChip() {
       <Link
         href="/brand/billing#brand-add-fund"
         title="Add fund to wallet"
-        className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-sm font-bold text-emerald-800 shadow-sm transition hover:border-emerald-300 hover:bg-emerald-100"
+        className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-sm font-bold sm:px-3.5 sm:py-2 text-emerald-800 shadow-sm transition hover:border-emerald-300 hover:bg-emerald-100"
       >
         <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-600 text-white">
           <CircleDollarSign size={15} />

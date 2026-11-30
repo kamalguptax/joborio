@@ -36,7 +36,7 @@ export const pages = {
       items: [
         { title: "Brands and employers publish", text: "An employer or brand publishes a job, course or campaign with a clear goal and a clear reward." },
         { title: "Creators and partners choose", text: "Creators and community owners pick the opportunities that genuinely fit their audience." },
-        { title: "Every share is tracked", text: "Each share carries its own tracked link, so clicks, sign-ups and actions are attributed to the right person." },
+        { title: "Every share is tracked", text: "Each share carries its own tracked link, so clicks, signup and actions are attributed to the right person." },
         { title: "Results are verified, then paid", text: "Qualified actions are checked first. Once verified, the reward becomes payable to the creator." },
       ],
     },
@@ -61,13 +61,13 @@ export const pages = {
     },
   },
   creators: {
-    eyebrow: "For creators",
+    eyebrow: "For creator",
     title: "Your audience has value.",
     highlight: "Earn from every useful share.",
     description:
       "Share relevant jobs, courses and campaigns with your community. Every share has a tracked link, so you can see real results and get paid for qualified actions.",
     primary: { label: "Join as a Creator", href: "/creator/register" },
-    secondary: { label: "Join as a Publisher", href: "/publisher/register" },
+    secondary: { label: "How it work", href: "#how-it-works" },
     sectionLabel: "How creators earn",
     sectionTitle: "Share. Track. Earn.",
     sectionIntro: "Four simple steps from profile to payout.",
@@ -87,19 +87,6 @@ export const pages = {
       { value: "1", label: "Tracked link for every opportunity" },
       { value: "Live", label: "Clicks and earnings dashboard" },
     ],
-    benefits: {
-      label: "Why creators join",
-      title: "Earn without spamming your audience",
-      intro: "You choose what to share, so your community keeps trusting you.",
-      items: [
-        { icon: "sliders", title: "Choose what fits", text: "Pick jobs, courses and campaigns your audience will find useful. Nothing is forced on you." },
-        { icon: "reward", title: "Know the reward first", text: "See what an opportunity pays before you share it." },
-        { icon: "share", title: "Share anywhere", text: "Use your tracked link on Instagram, WhatsApp, Telegram, YouTube, a newsletter or a website." },
-        { icon: "chart", title: "See real results", text: "Follow clicks, registrations and earnings in one dashboard, filtered by campaign type and date." },
-        { icon: "shield", title: "Fair, clean counting", text: "Duplicate clicks are filtered, so what you see is what counts." },
-        { icon: "users", title: "Earn from referrals too", text: "Invite other creators and earn a share of the platform fee on their earnings." },
-      ],
-    },
     faqs: {
       items: [
         { q: "Do I need a big audience?", a: "What matters is a real, relevant audience. Creator accounts are reviewed using your LinkedIn, Instagram, community or website links, and opportunities are matched to your niche." },
@@ -188,14 +175,14 @@ export const pages = {
       intro: "Choose the model that matches the outcome you actually want.",
       items: [
         { title: "Pay per click (PPC)", text: "Best for traffic and awareness. You pay for verified clicks, with duplicates filtered out." },
-        { title: "Pay per registration (PPR)", text: "Best for sign-ups and enrolments. Registrations are verified before they count." },
+        { title: "Pay per registration (PPR)", text: "Best for signup and enrolments. Registrations are verified before they count." },
         { title: "Pay per action (PPA)", text: "Best for leads and applications. You confirm or dispute each action from your dashboard." },
         { title: "Pay per engagement (PPE)", text: "Best for amplifying a post. Creators like, comment or repost, and you approve proof before paying." },
       ],
     },
     faqs: {
       items: [
-        { q: "Which pricing model should I choose?", a: "Use PPC for reach, PPR for sign-ups or enrolments, PPA for qualified leads or applications, and PPE when you want engagement on a specific post." },
+        { q: "Which pricing model should I choose?", a: "Use PPC for reach, PPR for signup or enrolments, PPA for qualified leads or applications, and PPE when you want engagement on a specific post." },
         { q: "Can I pause a campaign?", a: "Yes. You can pause and resume a campaign from your employer dashboard whenever you need to." },
         { q: "How do I know the traffic is real?", a: "Duplicate clicks are filtered, suspicious activity goes to a review queue, and you can dispute actions you do not accept." },
         { q: "What do I need before going live?", a: "Complete your company billing details and fund your account. The dashboard tells you if anything is missing." },
@@ -581,7 +568,7 @@ export const pages = {
     stats: [
       { value: "4", label: "Ways to pay for results" },
       { value: "1", label: "Unique tracked link per creator" },
-      { value: "Live", label: "Clicks, sign-ups and spend" },
+      { value: "Live", label: "Clicks, signup and spend" },
       { value: "Approved", label: "Engagement proof is reviewed before you pay" },
     ],
     steps: {

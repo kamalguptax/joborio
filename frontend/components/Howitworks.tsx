@@ -1,13 +1,15 @@
 "use client";
 
-// Images: /public/images/how-it-works/step-01.png … step-06.png
+// Creator-only "How it Works" — 7 steps.
+// Images: /public/images/how-it-works/step-01.webp … step-07.webp
+// If an image file is missing, the built-in illustration (StepArt) is shown instead.
 // Sticky stack: heading scrolls away; each full-height card sticks and the next one slides over it.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
-import SectionHeading from "@/components/layout/SectionHeading";
+import Link from "next/link";
 
-type Theme = {
+export type Theme = {
   card: string;
   ring: string;
   chip: string;
@@ -18,18 +20,23 @@ type Theme = {
   dot: string;
 };
 
-type Step = {
+export type Step = {
   step: string;
   title: string;
   description: string;
-  points: [string, string];
-  time: string;
-  image: string;
+  points?: string[];
+  /** Small duration chip on the illustration. Hidden when omitted. */
+  time?: string;
+  /** Optional call-to-action button under the points. */
+  cta?: { label: string; href: string };
+  image?: string;
   alt: string;
+  /** Illustration shown when there is no `image` (or it fails to load). Defaults to the creator art. */
+  renderArt?: () => ReactNode;
   theme: Theme;
 };
 
-const themes: Record<string, Theme> = {
+export const themes: Record<string, Theme> = {
   violet: {
     card: "from-[#4f93f5] to-[#dbe9ff]",
     ring: "ring-violet-200/70",
@@ -90,74 +97,106 @@ const themes: Record<string, Theme> = {
     check: "bg-indigo-600",
     dot: "bg-indigo-600",
   },
+  rose: {
+    card: "from-[#FFF1F4] to-[#fda4b8]",
+    ring: "ring-rose-200/70",
+    chip: "bg-rose-600 text-white",
+    panel: "from-rose-200/80 via-rose-100/60 to-white",
+    glow: "bg-rose-400/30",
+    num: "text-rose-600/[0.10]",
+    check: "bg-rose-600",
+    dot: "bg-rose-600",
+  },
+  // 7th step theme
+  teal: {
+    card: "from-[#F0FDFA] to-[#5eead4]",
+    ring: "ring-teal-200/70",
+    chip: "bg-teal-600 text-white",
+    panel: "from-teal-200/80 via-teal-100/60 to-white",
+    glow: "bg-teal-400/30",
+    num: "text-teal-600/[0.10]",
+    check: "bg-teal-600",
+    dot: "bg-teal-600",
+  },
 };
 
-const steps: Step[] = [
+const creatorSteps: Step[] = [
   {
     step: "01",
-    title: "Sign up & build your profile",
+    title: "Join as a Creator",
     description:
-      "Create your account, pick your interests and connect your social accounts. It takes less than two minutes.",
-    points: ["Free to join, no hidden fees", "Connect Instagram, YouTube & more"],
-    time: "2 min",
+      "Sign up as a Creator and start promoting opportunities to your own audience.",
+    points: ["Free creator account", "Promote to your own audience"],
+    time: "1 min",
     image: "/images/how-it-works/step-01.webp",
-    alt: "Creator profile card with social icons and a laptop",
+    alt: "Creator account card with a selected check",
     theme: themes.violet,
   },
   {
     step: "02",
-    title: "Get verified as a creator",
+    title: "Create Your Profile",
     description:
-      "A quick profile check tells brands you are real, so you get access to better and higher paying campaigns.",
-    points: ["Verified badge on your profile", "Priority access to top campaigns"],
-    time: "24 hrs",
+      "Set up your account and verify your social channels, website or community.",
+    points: ["Email verified", "Social channels and website linked"],
+    time: "2 min",
     image: "/images/how-it-works/step-02.webp",
-    alt: "Verified creator shield with checklist",
+    alt: "Profile card with verified checks",
     theme: themes.sky,
   },
   {
     step: "03",
-    title: "Discover opportunities",
+    title: "Choose Your Audience Type",
     description:
-      "Browse campaigns, jobs and courses matched to your audience and niche, all in one place.",
-    points: ["Matched to your interests", "New opportunities added daily"],
-    time: "Anytime",
+      "Select the audience you reach so Upclift can match relevant campaigns.",
+    points: ["Students, job seekers, tech professionals", "Course learners and entrepreneurs"],
+    time: "1 min",
     image: "/images/how-it-works/step-03.webp",
-    alt: "Brand collaboration opportunities list",
+    alt: "Audience type chips with Students selected",
     theme: themes.pink,
   },
   {
     step: "04",
-    title: "Apply in one tap",
+    title: "Pick Relevant Campaigns",
     description:
-      "Pick what fits you, send your application and track its status live from your dashboard.",
-    points: ["One-tap applications", "Real-time status updates"],
-    time: "1 min",
+      "Review campaign details and reward before sharing.",
+    points: ["PPC, PPR, PPA and PPE campaigns", "See the reward before you share"],
+    time: "Anytime",
     image: "/images/how-it-works/step-04.webp",
-    alt: "Creator with laptop and application sent badge",
+    alt: "Campaign type cards: PPC, PPR, PPA and PPE",
     theme: themes.emerald,
   },
   {
     step: "05",
-    title: "Share & create content",
+    title: "Share Across Your Platforms",
     description:
-      "Post using your unique link. Every click and every apply is tracked, so you always know what works.",
-    points: ["Unique tracking link", "Live clicks and apply stats"],
+      "Use your unique tracking links across the channels your audience trusts.",
+    points: ["WhatsApp, Telegram and Instagram", "YouTube, LinkedIn and your website"],
     time: "Your pace",
     image: "/images/how-it-works/step-05.webp",
-    alt: "Creator with phone tripod and content performance stats",
+    alt: "Platform tiles for WhatsApp, Telegram, Instagram, YouTube, LinkedIn and website",
     theme: themes.amber,
   },
   {
     step: "06",
-    title: "Earn & withdraw",
+    title: "Track Performance Live",
     description:
-      "Watch your earnings grow with every successful hire and cash out straight to your bank or UPI.",
-    points: ["Transparent earnings report", "Fast payouts to UPI / bank"],
-    time: "Weekly",
+      "Monitor verified clicks, signup and conversions with duplicate-click filtering.",
+    points: ["Verified clicks and signup", "Duplicate-click filtering"],
+    time: "Real time",
     image: "/images/how-it-works/step-06.webp",
-    alt: "Total earnings chart with coins",
+    alt: "Performance chart with rising trend",
     theme: themes.indigo,
+  },
+  {
+    step: "07",
+    title: "Earn & Withdraw Payouts",
+    description:
+      "Earnings move from Pending to Verified to Payable, then Instant or Scheduled Withdrawal.",
+    points: ["Pending, Verified, then Payable", "Instant or scheduled withdrawal"],
+    time: "Your choice",
+    image: "/images/how-it-works/step-07.webp",
+    alt: "Total earnings chart with coins",
+    theme: themes.teal,
   },
 ];
 
@@ -175,7 +214,22 @@ function StepArt({ n, alt }: { n: number; alt: string }) {
   return (
     <svg viewBox="0 0 240 180" role="img" aria-label={alt} className="h-full w-full">
       <ellipse cx="120" cy="168" rx="86" ry="8" fill="#0a5fcf" opacity=".08" />
+
+      {/* 01 — Join as Creator */}
       {n === 0 && (
+        <>
+          <rect x="62" y="22" width="116" height="132" rx="18" fill="#fff" stroke="#2563EB" strokeWidth="2.5" />
+          <circle cx="160" cy="40" r="9" fill="#2563EB" />
+          <path d="M155.5 40l3 3 5-6" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          <circle cx="120" cy="72" r="18" fill="url(#hw-a)" />
+          <path d="M94 114c4-18 48-18 52 0" fill="url(#hw-a)" />
+          <rect x="88" y="124" width="64" height="8" rx="4" fill="#DBE9FF" />
+          <rect x="102" y="138" width="36" height="6" rx="3" fill="#EEF5FF" />
+        </>
+      )}
+
+      {/* 02 — Profile */}
+      {n === 1 && (
         <>
           <rect x="52" y="22" width="136" height="132" rx="18" fill="#fff" stroke="#BCD6FF" strokeWidth="2" />
           <circle cx="120" cy="62" r="22" fill="url(#hw-a)" />
@@ -188,47 +242,71 @@ function StepArt({ n, alt }: { n: number; alt: string }) {
           <circle cx="146" cy="134" r="9" fill="#34D399" />
         </>
       )}
-      {n === 1 && (
-        <>
-          <path d="M120 18l50 18v40c0 34-21 58-50 70-29-12-50-36-50-70V36l50-18z" fill="url(#hw-a)" />
-          <path d="M96 80l17 17 31-33" stroke="#fff" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-          <rect x="30" y="112" width="52" height="30" rx="8" fill="#fff" stroke="#BCD6FF" strokeWidth="2" />
-          <path d="M40 122l4 4 7-8" stroke="#34D399" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-          <rect x="56" y="123" width="18" height="5" rx="2.5" fill="#DBE9FF" />
-          <rect x="158" y="112" width="52" height="30" rx="8" fill="#fff" stroke="#BCD6FF" strokeWidth="2" />
-          <path d="M168 122l4 4 7-8" stroke="#34D399" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-          <rect x="184" y="123" width="18" height="5" rx="2.5" fill="#DBE9FF" />
-        </>
-      )}
+
+      {/* 03 — Audience */}
       {n === 2 && (
         <>
-          {[0, 1, 2].map((i) => (
-            <g key={i} transform={`translate(0 ${i * 44})`}>
-              <rect x="40" y="20" width="160" height="38" rx="12" fill="#fff" stroke="#BCD6FF" strokeWidth="2" />
-              <rect x="50" y="29" width="20" height="20" rx="6" fill={["#0A5FCF", "#2563EB", "#1FD6BF"][i]} />
-              <rect x="80" y="30" width="62" height="6" rx="3" fill="#DBE9FF" />
-              <rect x="80" y="42" width="40" height="5" rx="2.5" fill="#EEF5FF" />
-              <rect x="158" y="31" width="32" height="16" rx="8" fill="#DDF6EC" />
-              <path d="M168 39l4 4 8-8" stroke="#059669" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" fill="none" transform="translate(-3 0)" />
+          {(
+            [
+              [30, 38, 86],
+              [124, 38, 86],
+              [30, 76, 108],
+              [146, 76, 64],
+              [30, 114, 96],
+              [134, 114, 76],
+            ] as const
+          ).map(([x, y, w], i) => (
+            <g key={i}>
+              <rect x={x} y={y} width={w} height="28" rx="14" fill={i === 0 ? "#DBE9FF" : "#fff"} stroke={i === 0 ? "#2563EB" : "#BCD6FF"} strokeWidth="2" />
+              <circle cx={x + 16} cy={y + 14} r="6" fill={i === 0 ? "#2563EB" : "#94A3B8"} />
+              <rect x={x + 28} y={y + 11} width={w - 44} height="6" rx="3" fill={i === 0 ? "#2563EB" : "#DBE9FF"} />
             </g>
           ))}
         </>
       )}
+
+      {/* 04 — Campaigns */}
       {n === 3 && (
         <>
-          <rect x="78" y="14" width="84" height="148" rx="16" fill="#fff" stroke="#BCD6FF" strokeWidth="3" />
-          <rect x="108" y="20" width="24" height="4" rx="2" fill="#DBE9FF" />
-          <rect x="90" y="50" width="60" height="30" rx="10" fill="url(#hw-a)" />
-          <path d="M108 65h24M122 59l6 6-6 6" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-          <rect x="90" y="92" width="60" height="8" rx="4" fill="#DBE9FF" />
-          <rect x="90" y="106" width="40" height="6" rx="3" fill="#EEF5FF" />
-          <circle cx="178" cy="46" r="20" fill="#34D399" />
-          <path d="M168 46l7 7 11-13" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-          <circle cx="58" cy="112" r="13" fill="#1FD6BF" />
-          <path d="M52 112h12M59 107l5 5-5 5" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          {(
+            [
+              ["PPC", "#DBEAFE", "#2563EB"],
+              ["PPR", "#FFE4E6", "#F43F5E"],
+              ["PPA", "#E0F2FE", "#0284C7"],
+              ["PPE", "#FEF3C7", "#F59E0B"],
+            ] as const
+          ).map(([label, bg, fg], i) => (
+            <g key={label} transform={`translate(${14 + i * 56} 0)`}>
+              <rect x="0" y="46" width="48" height="88" rx="12" fill="#fff" stroke="#BCD6FF" strokeWidth="2" />
+              <circle cx="24" cy="80" r="15" fill={bg} />
+              <circle cx="24" cy="80" r="6" fill={fg} />
+              <text x="24" y="116" textAnchor="middle" fontSize="11" fontWeight="700" fill="#0A2150">
+                {label}
+              </text>
+            </g>
+          ))}
         </>
       )}
+
+      {/* 05 — Platforms */}
       {n === 4 && (
+        <>
+          {["#25D366", "#229ED9", "#E1306C", "#FF0000", "#0A66C2", "#2563EB"].map((c, i) => {
+            const x = 40 + (i % 3) * 56;
+            const y = 38 + Math.floor(i / 3) * 58;
+            return (
+              <g key={c}>
+                <rect x={x} y={y} width="48" height="48" rx="11" fill="#fff" stroke="#BCD6FF" strokeWidth="2" />
+                <circle cx={x + 24} cy={y + 19} r="11" fill={c} />
+                <rect x={x + 12} y={y + 36} width="24" height="4" rx="2" fill="#DBE9FF" />
+              </g>
+            );
+          })}
+        </>
+      )}
+
+      {/* 06 — Track performance */}
+      {n === 5 && (
         <>
           <rect x="36" y="22" width="168" height="128" rx="18" fill="#fff" stroke="#BCD6FF" strokeWidth="2" />
           {[44, 62, 52, 80, 70, 96].map((h, i) => (
@@ -239,7 +317,9 @@ function StepArt({ n, alt }: { n: number; alt: string }) {
           <text x="170" y="45" textAnchor="middle" fontSize="12" fontWeight="700" fill="#059669">+32%</text>
         </>
       )}
-      {n === 5 && (
+
+      {/* 07 — Earn & withdraw */}
+      {n === 6 && (
         <>
           <rect x="30" y="30" width="110" height="110" rx="18" fill="#fff" stroke="#BCD6FF" strokeWidth="2" />
           <path d="M44 120l24-20 20 10 28-34 14 6" stroke="#0A5FCF" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" fill="none" />
@@ -255,6 +335,7 @@ function StepArt({ n, alt }: { n: number; alt: string }) {
           <text x="180" y="81" textAnchor="middle" fontSize="24" fontWeight="800" fill="#C2701F">₹</text>
         </>
       )}
+
       <defs>
         <linearGradient id="hw-a" x1="0" y1="0" x2="1" y2="1">
           <stop stopColor="#0A5FCF" />
@@ -267,7 +348,9 @@ function StepArt({ n, alt }: { n: number; alt: string }) {
 
 function StepImage({ item, index }: { item: Step; index: number }) {
   const [failed, setFailed] = useState(false);
-  if (failed) return <StepArt n={index} alt={item.alt} />;
+  if (!item.image || failed) {
+    return item.renderArt ? <>{item.renderArt()}</> : <StepArt n={index} alt={item.alt} />;
+  }
   return (
     <Image
       src={item.image}
@@ -322,12 +405,12 @@ function StepCard({
       ref={cardRef}
       data-step-card
       data-step-index={index}
-      className="sticky w-full"
+      // Stacking sheets only on screens tall and wide enough to show a whole sheet.
+      // Phones and short landscape screens get normal, auto-height sections (nothing is cut off).
+      className="relative w-full [@media(min-width:768px)_and_(min-height:640px)]:sticky [@media(min-width:768px)_and_(min-height:640px)]:h-[100svh] [@media(min-width:768px)_and_(min-height:640px)]:min-h-[560px]"
       style={{
         top: stickyTop(index),
         zIndex: index + 1,
-        height: "100vh",
-        minHeight: 560,
       }}
     >
       <div
@@ -342,21 +425,23 @@ function StepCard({
           <div className="absolute inset-0 opacity-40 [background-image:radial-gradient(rgba(10,61,145,0.14)_1px,transparent_1.5px)] [background-size:22px_22px] [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]" />
         </div>
 
-        <div className="relative mx-auto grid h-full max-w-[1400px] grid-rows-[minmax(0,1fr)_auto] gap-4 px-5 pb-6 pt-20 sm:px-8 sm:pb-8 sm:pt-24 md:grid-cols-2 md:grid-rows-1 md:items-center md:gap-10 md:px-12 lg:gap-20 lg:px-16">
+        <div className="relative mx-auto grid h-full max-w-[1400px] grid-rows-[minmax(0,1fr)_auto] gap-4 px-5 pb-8 pt-12 sm:px-8 sm:pt-14 md:grid-cols-2 md:grid-rows-1 md:items-center md:gap-10 md:px-12 lg:gap-20 lg:px-16 [@media(min-width:768px)_and_(min-height:640px)]:pb-8 [@media(min-width:768px)_and_(min-height:640px)]:pt-24">
           {/* Image */}
-          <div className={`relative h-full min-h-[160px] md:h-[min(100%,560px)] ${imageRight ? "md:order-last" : ""}`}>
+          <div className={`relative h-[240px] sm:h-[300px] [@media(min-width:768px)_and_(min-height:640px)]:h-[min(100%,560px)] ${imageRight ? "md:order-last" : ""}`}>
             <div aria-hidden className="absolute inset-[6%] rounded-full bg-gradient-to-br from-white/90 via-white/50 to-white/0" />
             <div aria-hidden className={`absolute inset-[20%] rounded-full blur-3xl ${t.glow}`} />
             <div className="relative h-full w-full transition-transform duration-500 ease-out hover:scale-[1.03] motion-reduce:transition-none">
               <StepImage item={item} index={index} />
             </div>
 
-            <span className="absolute bottom-2 left-2 inline-flex items-center gap-2 rounded-full bg-white/75 px-4 py-2 text-sm font-semibold text-[#2A2A40] shadow-[0_10px_30px_-10px_rgba(10,45,110,0.35)] backdrop-blur-md sm:bottom-4 sm:left-4">
-              <span className={`flex h-6 w-6 items-center justify-center rounded-full text-white ${t.check}`}>
-                <ClockIcon />
+            {item.time ? (
+              <span className="absolute bottom-2 left-2 inline-flex items-center gap-2 rounded-full bg-white/75 px-4 py-2 text-sm font-semibold text-[#2A2A40] shadow-[0_10px_30px_-10px_rgba(10,45,110,0.35)] backdrop-blur-md sm:bottom-4 sm:left-4">
+                <span className={`flex h-6 w-6 items-center justify-center rounded-full text-white ${t.check}`}>
+                  <ClockIcon />
+                </span>
+                {item.time}
               </span>
-              {item.time}
-            </span>
+            ) : null}
           </div>
 
           {/* Copy */}
@@ -381,7 +466,7 @@ function StepCard({
               </p>
 
               <ul className="mt-5 grid gap-2.5 sm:mt-7 sm:gap-3 lg:max-w-lg">
-                {item.points.map((p) => (
+                {(item.points ?? []).map((p) => (
                   <li
                     key={p}
                     className="flex items-center gap-3 rounded-2xl bg-white/65 px-4 py-3 text-sm font-medium text-[#2A2A40] shadow-[0_8px_24px_-12px_rgba(10,45,110,0.25)] backdrop-blur-sm sm:text-base"
@@ -393,6 +478,18 @@ function StepCard({
                   </li>
                 ))}
               </ul>
+
+              {item.cta ? (
+                <Link
+                  href={item.cta.href}
+                  className="group/cta mt-6 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/80 bg-white/80 px-5 py-2.5 text-sm font-semibold text-[#0A2150] shadow-[0_8px_24px_-12px_rgba(10,45,110,0.35)] backdrop-blur-sm transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 sm:mt-8"
+                >
+                  {item.cta.label}
+                  <svg viewBox="0 0 24 24" className="h-4 w-4 transition-transform duration-200 group-hover/cta:translate-x-0.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M5 12h14M13 6l6 6-6 6" />
+                  </svg>
+                </Link>
+              ) : null}
             </div>
           </div>
         </div>
@@ -405,7 +502,27 @@ function StepCard({
 /*  Section                                                            */
 /* ------------------------------------------------------------------ */
 
-export default function HowItWorks() {
+type SectionProps = {
+  steps: Step[];
+  id?: string;
+  eyebrow: string;
+  /** Heading is `titleLead` + gradient `titleAccent`, e.g. "How it works" / "for Publishers". */
+  titleLead: string;
+  titleAccent: string;
+  description: string;
+  /** Quick pills under the heading. Defaults to step count + generic copy. */
+  stats?: string[];
+};
+
+export function HowItWorksSection({
+  steps,
+  id = "how-it-works",
+  eyebrow,
+  titleLead,
+  titleAccent,
+  description,
+  stats,
+}: SectionProps) {
   const cardEls = useRef<(HTMLElement | null)[]>([]);
   const [active, setActive] = useState(0);
 
@@ -413,7 +530,7 @@ export default function HowItWorks() {
     cardEls.current[index] = el;
   }, []);
 
-  /** Update 01 / 06 from which sticky sheet is currently on top. */
+  /** Update which sticky sheet is currently on top. */
   useEffect(() => {
     let raf = 0;
     const update = () => {
@@ -440,21 +557,53 @@ export default function HowItWorks() {
 
   return (
     // No overflow-y / overflow:hidden on parents — sticky would break
-    <section id="how-it-works" className="relative bg-white pt-16 md:pt-24">
-      <div className="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8">
-        {/* Heading: normal document flow — scrolls away, never sticky */}
-        <div className="mb-8 flex flex-col gap-4 sm:mb-10 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
-          <SectionHeading
-            className="min-w-0 max-w-xl"
-            eyebrow={
-              <span className="inline-flex items-center gap-2">
-                <span className="h-1.5 w-1.5 rounded-full bg-violet-600" />
-                Your path to earning
-              </span>
-            }
-            title="How it Works?"
-            description="Six simple steps turn every useful share into measurable impact and meaningful earnings."
-          />
+    <section id={id} className="relative bg-white pt-16 md:pt-24">
+      <div className="relative mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8">
+        {/* Heading: centered, normal document flow — scrolls away, never sticky */}
+        <div className="relative mx-auto mb-12 flex max-w-3xl flex-col items-center text-center sm:mb-16">
+          {/* soft glow behind heading */}
+          <div aria-hidden className="pointer-events-none absolute left-1/2 top-0 -z-0 h-48 w-[28rem] max-w-full -translate-x-1/2 rounded-full bg-violet-400/20 blur-[90px]" />
+
+          <span className="relative inline-flex items-center gap-2 rounded-full border border-violet-200 bg-violet-50 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-violet-700 shadow-sm sm:text-sm">
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-violet-500 opacity-60 motion-reduce:animate-none" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-violet-600" />
+            </span>
+            {eyebrow}
+          </span>
+
+          <h2 className="relative mt-5 text-4xl font-extrabold leading-[1.1] tracking-tight text-[#0A1F5C] sm:text-5xl lg:text-6xl">
+            {titleLead}{" "}
+            <span className="bg-gradient-to-r from-[#2563EB] to-[#7C3AED] bg-clip-text text-transparent">
+              {titleAccent}
+            </span>
+          </h2>
+
+          <p className="relative mt-4 max-w-2xl text-base leading-7 text-[#5E5E74] sm:text-lg sm:leading-8">
+            {description}
+          </p>
+
+          {/* accent line */}
+          <div aria-hidden className="relative mt-6 flex items-center gap-1.5">
+            <span className="h-1 w-10 rounded-full bg-violet-200" />
+            <span className="h-1 w-16 rounded-full bg-gradient-to-r from-[#2563EB] to-[#7C3AED]" />
+            <span className="h-1 w-10 rounded-full bg-violet-200" />
+          </div>
+
+          {/* quick stats */}
+          <ul className="relative mt-8 flex flex-wrap items-center justify-center gap-3 text-sm font-medium text-[#2A2A40]">
+            {(stats ?? [`${steps.length} simple steps`, "Free to join", "Track every click live"]).map((t) => (
+              <li
+                key={t}
+                className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 shadow-[0_6px_20px_-10px_rgba(10,45,110,0.25)]"
+              >
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-violet-600 text-white">
+                  <CheckIcon />
+                </span>
+                {t}
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
 
@@ -471,5 +620,18 @@ export default function HowItWorks() {
         ))}
       </div>
     </section>
+  );
+}
+
+/** Creator "How it works" (home page and /creators). */
+export default function HowItWorks() {
+  return (
+    <HowItWorksSection
+      steps={creatorSteps}
+      eyebrow="Creator journey"
+      titleLead="How it"
+      titleAccent="works"
+      description="From choosing the right opportunity to getting paid — manage every step with Upclift."
+    />
   );
 }

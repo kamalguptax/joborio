@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1175 310" role="img" aria-labelledby="upclift-title">
+  <title id="upclift-title">Upclift</title>
+  <defs>
+    <linearGradient id="upclift-head" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#008cff"/>
+      <stop offset=".5" stop-color="#0048b7"/>
+      <stop offset="1" stop-color="#001b50"/>
+    </linearGradient>
+    <linearGradient id="upclift-body" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#008cff"/>
+      <stop offset=".5" stop-color="#0048b7"/>
+      <stop offset="1" stop-color="#001b50"/>
+    </linearGradient>
+    <linearGradient id="upclift-arrow" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#0347cf"/>
+      <stop offset=".48" stop-color="#008dce"/>
+      <stop offset="1" stop-color="#00d8bd"/>
+    </linearGradient>
+    <linearGradient id="upclift-swoosh" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#0645d4"/>
+      <stop offset="1" stop-color="#00d1b7"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Icon (body runs under the arrow on purpose: avoids a seam line) -->
+  <circle cx="169" cy="89" r="37" fill="url(#upclift-head)"/>
+  <path fill="url(#upclift-body)" d="M39 102 C81 93 119 112 151 142 C188 140 233 108 279 58 L244 50 L344 4 L365 104 L327 82 C260 178 173 222 80 250 C108 197 104 141 39 102Z"/>
+  <path fill="url(#upclift-arrow)" d="M80 250 C149 186 225 119 279 58 L244 50 L344 4 L365 104 L327 82 C269 164 183 221 80 250Z"/>
+  <path fill="url(#upclift-swoosh)" d="M5 282 C133 254 264 191 320 101 C310 185 259 254 175 286 C111 311 55 310 5 282Z"/>
+
+  <!-- Wordmark -->
+  <g fill="#fff">
+    <!-- u -->
+    <path d="M380 105 Q380 101 385 101 H420 Q425 101 425 106 V174 C425 195 436 207 456 207 C476 207 489 192 489 173 V106 Q489 101 494 101 H524 Q529 101 529 106 V238 Q529 242 524 242 H493 Q489 242 489 238 V225 C477 239 461 245 442 245 C403 245 380 221 380 181Z"/>
+    <!-- p -->
+    <path fill-rule="evenodd" d="M533 106 Q533 101 538 101 H572 Q577 101 577 106 V118 C589 104 606 98 627 98 C669 98 695 130 695 171 C695 214 667 245 626 245 C606 245 590 238 577 224 V277 Q577 282 572 282 H538 Q533 282 533 277Z M577 171 C577 193 591 208 612 208 C634 208 650 193 650 171 C650 150 635 135 613 135 C592 135 577 150 577 171Z"/>
+    <!-- c -->
+    <path transform="translate(7 0)" d="M841 147 H802 Q798 147 795 143 C789 136 780 133 768 133 C747 133 733 149 733 171 C733 193 747 209 768 209 C781 209 791 204 797 196 Q800 192 804 192 H840 Q845 192 843 198 C832 229 805 245 767 245 C722 245 694 214 694 171 C694 129 724 97 768 97 C805 97 832 114 843 141 Q845 147 841 147Z"/>
+    <!-- l -->
+    <rect x="857" y="52" width="43" height="190" rx="5"/>
+    <!-- i -->
+    <rect x="920" y="101" width="43" height="141" rx="5"/>
+    <!-- f -->
+    <path transform="translate(6 0)" d="M980 101 V95 C980 62 999 44 1033 44 H1056 Q1061 44 1061 49 V76 Q1061 81 1056 81 H1049 C1031 81 1022 86 1022 101 H1046 Q1051 101 1051 106 V130 Q1051 135 1046 135 H1022 V237 Q1022 242 1017 242 H985 Q980 242 980 237 V135 H970 Q965 135 965 130 V106 Q965 101 970 101Z"/>
+    <!-- t -->
+    <path transform="translate(8 0)" d="M1072 76 Q1072 71 1077 71 H1109 Q1114 71 1114 76 V101 H1150 Q1155 101 1155 106 V131 Q1155 136 1150 136 H1114 V190 C1114 202 1121 207 1133 207 C1141 207 1148 205 1154 202 Q1158 200 1158 205 V230 Q1158 234 1155 236 C1145 242 1133 245 1119 245 C1087 245 1072 228 1072 194 V136 H1062 Q1057 136 1057 131 V106 Q1057 101 1062 101 H1072Z"/>
+  </g>
+  <circle cx="941.5" cy="71" r="26" fill="#00bdb5"/>
+</svg>

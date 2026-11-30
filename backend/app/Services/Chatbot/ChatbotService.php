@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
  * Site-wide assistant.
  *
  * 1. If CHATBOT_API_KEY is set, asks an OpenAI-compatible chat endpoint
- *    (default: Google Gemini free tier) with a JobOrio-only system prompt.
+ *    (default: Google Gemini free tier) with an Upclift-only system prompt.
  * 2. If there is no key, the provider fails, or the free daily caps are used up,
  *    it answers from the built-in knowledge base below. That path costs nothing
  *    and never breaks the chat.

@@ -134,7 +134,7 @@ export default function PayoutPolicyPage() {
 
       <h2>7. Contact</h2>
       <p>
-        Payout questions: <a href="mailto:hello@joborio.com">hello@joborio.com</a>.
+        Payout questions: <a href="mailto:contact@upclift.com">contact@upclift.com</a>.
       </p>
     </LegalPage>
   );

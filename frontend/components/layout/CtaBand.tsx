@@ -25,7 +25,7 @@ function CheckIcon() {
 function LinkPreview() {
   const stats = [
     { label: "Clicks", value: "2.4k" },
-    { label: "Sign-ups", value: "86" },
+    { label: "signup", value: "86" },
     { label: "Earned", value: "$145" },
   ];
   return (
@@ -49,7 +49,7 @@ function LinkPreview() {
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-700">
               <LinkIcon />
             </span>
-            <span className="truncate text-sm font-semibold">joborio.link/you</span>
+            <span className="truncate text-sm font-semibold">https://upclift.com/p/static/?handle=yourname</span>
           </span>
           <span className="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">Copy</span>
         </div>
