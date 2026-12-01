@@ -33,12 +33,11 @@ export const PREFERENCE_KEYS_BY_CATEGORY: Record<
 };
 
 export const EXPERIENCE_LEVELS = [
-  { id: "entry", label: "Entry" },
-  { id: "junior", label: "Junior" },
-  { id: "mid", label: "Mid" },
-  { id: "senior", label: "Senior" },
-  { id: "lead", label: "Lead" },
-  { id: "executive", label: "Executive" },
+  { id: "fresher", label: "Fresher" },
+  { id: "0_2", label: "0–2 Years" },
+  { id: "2_5", label: "2–5 Years" },
+  { id: "5_10", label: "5–10 Years" },
+  { id: "10_plus", label: "10+ Years" },
 ] as const;
 
 export const WORK_MODES = [

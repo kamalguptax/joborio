@@ -1,28 +1,41 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import IndustryKeywordSelect from "@/components/job-preferences/IndustryKeywordSelect";
+import { MapPin, Building2, Star, Globe2 } from "lucide-react";
 import { toast } from "@/components/ui/Toast";
-import PromoteJobTypes from "@/components/jobs/PromoteJobTypes";
-import { readPromoteJobTypes, savePromoteJobTypes } from "@/lib/jobs/promoteTypes";
+import { fetchJobMasterFilters } from "@/lib/api/jobMasters";
 import {
-  CURRENCIES,
   EXPERIENCE_LEVELS,
-  OPPORTUNITY_CATEGORIES,
-  WORK_MODES,
-  parseChipInput,
-  visiblePreferenceKeys,
-  type OpportunityCategoryId,
 } from "@/lib/jobs/opportunityTypes";
 
 const COUNTRY_OPTIONS = [
-  { code: "US", label: "United States" },
-  { code: "GB", label: "United Kingdom" },
-  { code: "CA", label: "Canada" },
   { code: "IN", label: "India" },
+  { code: "US", label: "USA" },
+  { code: "GB", label: "UK" },
+  { code: "CA", label: "Canada" },
   { code: "AU", label: "Australia" },
   { code: "DE", label: "Germany" },
   { code: "AE", label: "UAE" },
+];
+
+const POPULAR_COUNTRIES = ["IN", "US", "GB", "CA"] as const;
+
+const INDUSTRY_FALLBACK = [
+  "IT",
+  "Education",
+  "Manufacturing",
+  "Healthcare",
+  "Technology",
+  "Finance",
+  "Marketing",
+  "Sales",
+  "Engineering",
+  "E-commerce",
+  "Retail",
+  "Media",
+  "Consulting",
+  "Hospitality",
+  "Logistics",
 ];
 
 export type OpportunityTargeting = {
@@ -78,176 +91,122 @@ type Props = {
   onJobTypesChange?: (types: string[]) => void;
 };
 
-const chip =
-  "rounded-full px-3 py-1.5 text-xs font-semibold transition";
-const chipOn = "bg-indigo-600 text-white";
-const chipOff = "bg-slate-100 text-slate-600 hover:bg-slate-200";
 const field =
-  "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-[#172b63] outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10";
-
-const SALARY_RANGE_MIN = 0;
-const SALARY_RANGE_MAX = 200_000;
-const SALARY_RANGE_STEP = 1_000;
-
-function clampSalary(n: number): number {
-  return Math.min(
-    SALARY_RANGE_MAX,
-    Math.max(SALARY_RANGE_MIN, Math.round(n / SALARY_RANGE_STEP) * SALARY_RANGE_STEP),
-  );
-}
-
-function ChipInput({
-  label,
-  hint,
-  values,
-  onChange,
-  placeholder,
-}: {
-  label: string;
-  hint?: string;
-  values: string[];
-  onChange: (next: string[]) => void;
-  placeholder?: string;
-}) {
-  const [draft, setDraft] = useState("");
-
-  const commit = () => {
-    const next = [...values];
-    for (const item of parseChipInput(draft)) {
-      if (!next.includes(item)) next.push(item);
-    }
-    onChange(next.slice(0, 40));
-    setDraft("");
-  };
-
-  return (
-    <label className="block text-sm font-semibold text-[#0A2150]">
-      {label}
-      {hint ? <span className="ml-1 font-normal text-slate-400">{hint}</span> : null}
-      <div className="mt-2 flex flex-wrap gap-2">
-        {values.map((v) => (
-          <button
-            key={v}
-            type="button"
-            onClick={() => onChange(values.filter((x) => x !== v))}
-            className={`${chip} ${chipOn}`}
-          >
-            {v} ×
-          </button>
-        ))}
-      </div>
-      <input
-        className={field}
-        value={draft}
-        placeholder={placeholder ?? "Type and press Enter"}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === ",") {
-            e.preventDefault();
-            commit();
-          }
-        }}
-        onBlur={commit}
-      />
-    </label>
-  );
-}
+  "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-[#172b63] outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10";
 
 export default function JobPreferencesForm({
   initial,
-  remoteLabel,
   onSave,
   onJobTypesChange,
 }: Props) {
   const [countries, setCountries] = useState<string[]>(initial.countries);
-  const [remoteOnly, setRemoteOnly] = useState(initial.remoteOnly);
-  const [jobTypes, setJobTypes] = useState<string[]>(initial.job_types);
-  const [categories, setCategories] = useState<string[]>(
-    initial.opportunity_categories ?? [],
+  const [countryDraft, setCountryDraft] = useState("");
+  const [regionDraft, setRegionDraft] = useState("");
+  const [industries, setIndustries] = useState<string[]>(
+    initial.opportunity_targeting?.industry ?? [],
   );
-  const [targeting, setTargeting] = useState<OpportunityTargeting>(
-    initial.opportunity_targeting ?? defaultTargeting(),
-  );
-  const [prefs, setPrefs] = useState<OpportunityPreferences>(
-    initial.opportunity_preferences ?? defaultPrefs(),
+  const [industryDraft, setIndustryDraft] = useState("");
+  const [industryOptions, setIndustryOptions] = useState<string[]>(INDUSTRY_FALLBACK);
+  const [showIndustryPicker, setShowIndustryPicker] = useState(false);
+  const [experience, setExperience] = useState<string[]>(
+    initial.opportunity_preferences?.experience?.length
+      ? initial.opportunity_preferences.experience
+      : initial.opportunity_targeting?.audience_type ?? [],
   );
   const [saving, setSaving] = useState(false);
 
-  const visibleKeys = useMemo(
-    () => visiblePreferenceKeys(categories),
-    [categories],
-  );
+  useEffect(() => {
+    setCountries(initial.countries);
+    setIndustries(initial.opportunity_targeting?.industry ?? []);
+    setExperience(
+      initial.opportunity_preferences?.experience?.length
+        ? initial.opportunity_preferences.experience
+        : initial.opportunity_targeting?.audience_type ?? [],
+    );
+    onJobTypesChange?.(initial.job_types);
+  }, [initial, onJobTypesChange]);
 
   useEffect(() => {
-    const stored = (initial.job_types.length
-      ? initial.job_types
-      : readPromoteJobTypes()
-    ).filter((id) => id !== "remote" && id !== "work_from_home");
-    const baseTargeting = initial.opportunity_targeting ?? defaultTargeting();
-    const modes = baseTargeting.work_mode
-      .map((m) => (m === "work_from_home" ? "remote" : m))
-      .filter((m, i, arr) => arr.indexOf(m) === i);
-    const hadRemoteEmployment =
-      initial.job_types.includes("remote") ||
-      initial.job_types.includes("work_from_home");
-    setCountries(initial.countries);
-    setRemoteOnly(
-      initial.remoteOnly || hadRemoteEmployment || modes.includes("remote"),
-    );
-    setJobTypes(stored);
-    setCategories(initial.opportunity_categories ?? []);
-    setTargeting({ ...baseTargeting, work_mode: modes });
-    setPrefs(initial.opportunity_preferences ?? defaultPrefs());
-    onJobTypesChange?.(stored);
-  }, [initial]);
+    let cancelled = false;
+    fetchJobMasterFilters()
+      .then((res) => {
+        if (cancelled) return;
+        const fromApi = (res.category ?? [])
+          .map((row) => String(row.name ?? "").trim())
+          .filter(Boolean);
+        if (fromApi.length) {
+          setIndustryOptions(
+            Array.from(new Set([...INDUSTRY_FALLBACK, ...fromApi])).sort((a, b) =>
+              a.localeCompare(b),
+            ),
+          );
+        }
+      })
+      .catch(() => {
+        /* keep fallback */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-  const toggleCategory = (id: OpportunityCategoryId) => {
-    setCategories((prev) =>
+  const availableIndustries = useMemo(
+    () =>
+      industryOptions.filter(
+        (opt) =>
+          !industries.some((i) => i.toLowerCase() === opt.toLowerCase()),
+      ),
+    [industryOptions, industries],
+  );
+
+  const addCountry = (code: string) => {
+    const next = code.toUpperCase();
+    if (!next) return;
+    setCountries((prev) => (prev.includes(next) ? prev : [...prev, next]));
+    setCountryDraft("");
+  };
+
+  const addIndustry = (raw: string) => {
+    const label = raw.trim();
+    if (!label) return;
+    setIndustries((prev) =>
+      prev.some((i) => i.toLowerCase() === label.toLowerCase())
+        ? prev
+        : [...prev, label].slice(0, 20),
+    );
+    setIndustryDraft("");
+    setShowIndustryPicker(false);
+  };
+
+  const toggleExperience = (id: string) => {
+    setExperience((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     );
   };
 
-  const toggleCountry = (code: string) => {
-    setCountries((prev) =>
-      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code],
-    );
-  };
-
-  const toggleIn = (
-    list: string[],
-    id: string,
-    setter: (next: string[]) => void,
-  ) => {
-    setter(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
-  };
-
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (jobTypes.length === 0 && categories.length === 0) {
-      toast.error("Pick at least one opportunity category or employment type.");
-      return;
-    }
     setSaving(true);
     try {
-      const cleanedModes = targeting.work_mode
-        .map((m) => (m === "work_from_home" ? "remote" : m))
-        .filter((m, i, arr) => arr.indexOf(m) === i);
-      const nextRemote = remoteOnly || cleanedModes.includes("remote");
-      const cleanedJobTypes = jobTypes.filter(
-        (id) => id !== "remote" && id !== "work_from_home",
-      );
+      const targeting = {
+        ...(initial.opportunity_targeting ?? defaultTargeting()),
+        industry: industries,
+        audience_type: experience,
+      };
+      const prefs = {
+        ...(initial.opportunity_preferences ?? defaultPrefs()),
+        experience,
+      };
       await onSave({
-        // Niches UI removed — keep any previously saved ids so we do not wipe them.
         niche_ids: initial.niche_ids,
         countries,
-        remoteOnly: nextRemote,
-        job_types: cleanedJobTypes,
-        opportunity_categories: categories,
-        opportunity_targeting: { ...targeting, work_mode: cleanedModes },
+        remoteOnly: initial.remoteOnly,
+        job_types: initial.job_types,
+        opportunity_categories: initial.opportunity_categories,
+        opportunity_targeting: targeting,
         opportunity_preferences: prefs,
       });
-      savePromoteJobTypes(cleanedJobTypes);
-      toast.success("Opportunity preferences saved.");
+      toast.success("Preferences saved.");
     } catch {
       toast.error("Could not save preferences. Please try again.");
     } finally {
@@ -256,407 +215,231 @@ export default function JobPreferencesForm({
   };
 
   return (
-    <form
-      onSubmit={submit}
-      className="space-y-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm"
-    >
-      <div>
-        <h2 className="font-bold">Opportunity preferences</h2>
-        <p className="mt-1 text-sm text-slate-500">
-          Choose what you promote. Preference filters adapt to your categories —
-          course-only creators won&apos;t see job salary filters, and job-only
-          creators won&apos;t see course duration filters.
-        </p>
-      </div>
+    <form onSubmit={submit} className="space-y-4">
+      {/* Location */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600">
+            <MapPin size={18} strokeWidth={2} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-[15px] font-bold text-[#0A2150]">Location</h3>
+            <p className="mt-0.5 text-sm text-slate-500">
+              Where is this opportunity available?
+            </p>
 
-      {/* 01 Opportunity Categories */}
-      <section>
-        <p className="text-xs font-bold uppercase tracking-wider text-violet-600">
-          01 · Opportunity categories
-        </p>
-        <p className="mt-1 text-sm font-semibold text-[#0A2150]">
-          What do you want to promote?
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {OPPORTUNITY_CATEGORIES.map((cat) => {
-            const on = categories.includes(cat.id);
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => toggleCategory(cat.id)}
-                className={`${chip} ${on ? chipOn : chipOff}`}
-              >
-                {cat.label}
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* 02 Search & Targeting */}
-      <section className="border-t border-slate-100 pt-6">
-        <p className="text-xs font-bold uppercase tracking-wider text-violet-600">
-          02 · Search & targeting
-        </p>
-        <div className="mt-4">
-          <IndustryKeywordSelect
-            industry={targeting.industry}
-            keywords={targeting.keywords}
-            onIndustryChange={(industry) =>
-              setTargeting((t) => ({ ...t, industry }))
-            }
-            onKeywordsChange={(keywords) =>
-              setTargeting((t) => ({ ...t, keywords }))
-            }
-          />
-        </div>
-
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <ChipInput
-            label="Brands / Employer"
-            values={targeting.brands}
-            onChange={(brands) => setTargeting((t) => ({ ...t, brands }))}
-            placeholder="e.g. Google, Coursera"
-          />
-          <label className="block text-sm font-semibold text-[#0A2150]">
-            Currency
-            <select
-              className={field}
-              value={targeting.currency}
-              onChange={(e) =>
-                setTargeting((t) => ({ ...t, currency: e.target.value }))
-              }
-            >
-              {CURRENCIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        <div className="mt-4">
-          <p className="text-sm font-semibold">Audience type · experience level</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {EXPERIENCE_LEVELS.map((lvl) => {
-              const on = targeting.audience_type.includes(lvl.id);
-              return (
-                <button
-                  key={lvl.id}
-                  type="button"
-                  onClick={() =>
-                    toggleIn(targeting.audience_type, lvl.id, (audience_type) =>
-                      setTargeting((t) => ({ ...t, audience_type })),
-                    )
-                  }
-                  className={`${chip} ${on ? chipOn : chipOff}`}
-                >
-                  {lvl.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="mt-4">
-          <p className="text-sm font-semibold">Work mode</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {WORK_MODES.map((mode) => {
-              const on = targeting.work_mode.includes(mode.id);
-              return (
-                <button
-                  key={mode.id}
-                  type="button"
-                  onClick={() =>
-                    toggleIn(targeting.work_mode, mode.id, (work_mode) =>
-                      setTargeting((t) => ({ ...t, work_mode })),
-                    )
-                  }
-                  className={`${chip} ${on ? chipOn : chipOff}`}
-                >
-                  {mode.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="mt-4">
-          <p className="text-sm font-semibold">Country</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {COUNTRY_OPTIONS.map((c) => (
-              <button
-                key={c.code}
-                type="button"
-                onClick={() => toggleCountry(c.code)}
-                className={`${chip} ${
-                  countries.includes(c.code) ? chipOn : chipOff
-                }`}
-              >
-                {c.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 03 Opportunity Preferences — dynamic */}
-      <section className="border-t border-slate-100 pt-6">
-        <p className="text-xs font-bold uppercase tracking-wider text-violet-600">
-          03 · Opportunity preferences
-        </p>
-        {categories.length === 0 ? (
-          <p className="mt-3 text-sm text-slate-500">
-            Select opportunity categories above to unlock matching filters
-            (salary for jobs, duration for courses, and so on).
-          </p>
-        ) : (
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            {visibleKeys.includes("salary") ? (
-              <div className="sm:col-span-2">
-                <div className="flex flex-wrap items-end justify-between gap-2">
-                  <p className="text-sm font-semibold">
-                    Salary range ({targeting.currency})
-                  </p>
-                  <p className="text-xs font-semibold tabular-nums text-violet-700">
-                    {Number(prefs.salary_min ?? SALARY_RANGE_MIN).toLocaleString()}{" "}
-                    –{" "}
-                    {Number(
-                      prefs.salary_max ?? SALARY_RANGE_MAX,
-                    ).toLocaleString()}
-                  </p>
-                </div>
-
-                <div className="relative mt-5 h-6">
-                  <div className="absolute left-0 right-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-slate-200" />
-                  <div
-                    className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-gradient-to-r from-indigo-500 to-violet-600"
-                    style={{
-                      left: `${
-                        ((Number(prefs.salary_min ?? SALARY_RANGE_MIN) -
-                          SALARY_RANGE_MIN) /
-                          (SALARY_RANGE_MAX - SALARY_RANGE_MIN)) *
-                        100
-                      }%`,
-                      right: `${
-                        100 -
-                        ((Number(prefs.salary_max ?? SALARY_RANGE_MAX) -
-                          SALARY_RANGE_MIN) /
-                          (SALARY_RANGE_MAX - SALARY_RANGE_MIN)) *
-                          100
-                      }%`,
-                    }}
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <label className="block text-xs font-semibold text-slate-500">
+                Select Country
+                <div className="relative mt-1.5">
+                  <Globe2
+                    size={16}
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
                   />
-                  <input
-                    type="range"
-                    min={SALARY_RANGE_MIN}
-                    max={SALARY_RANGE_MAX}
-                    step={SALARY_RANGE_STEP}
-                    value={Number(prefs.salary_min ?? SALARY_RANGE_MIN)}
+                  <select
+                    className={`${field} pl-9`}
+                    value={countryDraft}
                     onChange={(e) => {
-                      const next = clampSalary(Number(e.target.value));
-                      setPrefs((p) => {
-                        const max = Number(p.salary_max ?? SALARY_RANGE_MAX);
-                        return {
-                          ...p,
-                          salary_min: next,
-                          salary_max: next > max ? next : p.salary_max ?? SALARY_RANGE_MAX,
-                        };
-                      });
+                      const code = e.target.value;
+                      setCountryDraft(code);
+                      if (code) addCountry(code);
                     }}
-                    className="pointer-events-none absolute inset-0 z-20 w-full appearance-none bg-transparent [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-indigo-600 [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:relative [&::-webkit-slider-thumb]:z-20 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-indigo-600"
-                    aria-label="Salary minimum"
-                  />
-                  <input
-                    type="range"
-                    min={SALARY_RANGE_MIN}
-                    max={SALARY_RANGE_MAX}
-                    step={SALARY_RANGE_STEP}
-                    value={Number(prefs.salary_max ?? SALARY_RANGE_MAX)}
-                    onChange={(e) => {
-                      const next = clampSalary(Number(e.target.value));
-                      setPrefs((p) => {
-                        const min = Number(p.salary_min ?? SALARY_RANGE_MIN);
-                        return {
-                          ...p,
-                          salary_max: next,
-                          salary_min: next < min ? next : p.salary_min ?? SALARY_RANGE_MIN,
-                        };
-                      });
-                    }}
-                    className="pointer-events-none absolute inset-0 z-30 w-full appearance-none bg-transparent [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-violet-600 [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:relative [&::-webkit-slider-thumb]:z-30 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-violet-600"
-                    aria-label="Salary maximum"
-                  />
+                  >
+                    <option value="">Select country</option>
+                    {COUNTRY_OPTIONS.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
+              </label>
 
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  <label className="block text-sm font-semibold">
-                    Salary min ({targeting.currency})
-                    <input
-                      type="number"
-                      min={SALARY_RANGE_MIN}
-                      max={SALARY_RANGE_MAX}
-                      step={SALARY_RANGE_STEP}
-                      className={field}
-                      value={prefs.salary_min ?? ""}
-                      onChange={(e) => {
-                        if (!e.target.value) {
-                          setPrefs((p) => ({ ...p, salary_min: null }));
-                          return;
-                        }
-                        const next = clampSalary(Number(e.target.value));
-                        setPrefs((p) => {
-                          const max = Number(p.salary_max ?? SALARY_RANGE_MAX);
-                          return {
-                            ...p,
-                            salary_min: next,
-                            salary_max:
-                              p.salary_max != null && next > max ? next : p.salary_max,
-                          };
-                        });
-                      }}
-                    />
-                  </label>
-                  <label className="block text-sm font-semibold">
-                    Salary max ({targeting.currency})
-                    <input
-                      type="number"
-                      min={SALARY_RANGE_MIN}
-                      max={SALARY_RANGE_MAX}
-                      step={SALARY_RANGE_STEP}
-                      className={field}
-                      value={prefs.salary_max ?? ""}
-                      onChange={(e) => {
-                        if (!e.target.value) {
-                          setPrefs((p) => ({ ...p, salary_max: null }));
-                          return;
-                        }
-                        const next = clampSalary(Number(e.target.value));
-                        setPrefs((p) => {
-                          const min = Number(p.salary_min ?? SALARY_RANGE_MIN);
-                          return {
-                            ...p,
-                            salary_max: next,
-                            salary_min:
-                              p.salary_min != null && next < min ? next : p.salary_min,
-                          };
-                        });
-                      }}
-                    />
-                  </label>
-                </div>
-                <p className="mt-2 text-[11px] text-slate-400">
-                  Drag the range or type exact amounts (0 –{" "}
-                  {SALARY_RANGE_MAX.toLocaleString()} {targeting.currency}).
-                </p>
-              </div>
-            ) : null}
-
-            {visibleKeys.includes("experience") ? (
-              <div className="sm:col-span-2">
-                <p className="text-sm font-semibold">Experience</p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {EXPERIENCE_LEVELS.map((lvl) => {
-                    const on = prefs.experience.includes(lvl.id);
-                    return (
-                      <button
-                        key={lvl.id}
-                        type="button"
-                        onClick={() =>
-                          toggleIn(prefs.experience, lvl.id, (experience) =>
-                            setPrefs((p) => ({ ...p, experience })),
-                          )
-                        }
-                        className={`${chip} ${on ? chipOn : chipOff}`}
-                      >
-                        {lvl.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : null}
-
-            {visibleKeys.includes("duration") ? (
-              <label className="block text-sm font-semibold sm:col-span-2">
-                Duration
+              <label className="block text-xs font-semibold text-slate-500">
+                Select State / City (Optional)
                 <input
-                  className={field}
-                  placeholder="e.g. 6 weeks, 3 months, weekend"
-                  value={prefs.duration ?? ""}
-                  onChange={(e) =>
-                    setPrefs((p) => ({
-                      ...p,
-                      duration: e.target.value || null,
-                    }))
-                  }
+                  className={`${field} mt-1.5`}
+                  placeholder="State or city"
+                  value={regionDraft}
+                  onChange={(e) => setRegionDraft(e.target.value)}
                 />
               </label>
-            ) : null}
+            </div>
 
-            {visibleKeys.includes("education") ? (
-              <div className="sm:col-span-2">
-                <ChipInput
-                  label="Education"
-                  values={prefs.education}
-                  onChange={(education) =>
-                    setPrefs((p) => ({ ...p, education }))
-                  }
-                  placeholder="e.g. Bachelor, Bootcamp graduate"
-                />
+            {countries.length > 0 ? (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {countries.map((code) => {
+                  const label =
+                    COUNTRY_OPTIONS.find((c) => c.code === code)?.label ?? code;
+                  return (
+                    <button
+                      key={code}
+                      type="button"
+                      onClick={() =>
+                        setCountries((prev) => prev.filter((c) => c !== code))
+                      }
+                      className="rounded-full bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white"
+                    >
+                      {label} ×
+                    </button>
+                  );
+                })}
               </div>
             ) : null}
 
-            {visibleKeys.includes("skills") ? (
-              <div className="sm:col-span-2">
-                <ChipInput
-                  label="Skills"
-                  values={prefs.skills}
-                  onChange={(skills) => setPrefs((p) => ({ ...p, skills }))}
-                  placeholder="e.g. Python, UX writing"
-                />
+            <p className="mt-3 text-xs text-slate-500">
+              Popular:{" "}
+              {POPULAR_COUNTRIES.map((code, i) => {
+                const label =
+                  COUNTRY_OPTIONS.find((c) => c.code === code)?.label ?? code;
+                const on = countries.includes(code);
+                return (
+                  <span key={code}>
+                    {i > 0 ? ", " : null}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        on
+                          ? setCountries((prev) =>
+                              prev.filter((c) => c !== code),
+                            )
+                          : addCountry(code)
+                      }
+                      className={`font-semibold ${
+                        on
+                          ? "text-blue-700 underline"
+                          : "text-blue-600 hover:underline"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  </span>
+                );
+              })}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Industry */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600">
+            <Building2 size={18} strokeWidth={2} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-[15px] font-bold text-[#0A2150]">Industry</h3>
+            <p className="mt-0.5 text-sm text-slate-500">
+              Which industry do you focus on?
+            </p>
+
+            <label className="mt-4 block text-xs font-semibold text-slate-500">
+              Select Industry
+              <select
+                className={`${field} mt-1.5`}
+                value={industryDraft}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setIndustryDraft(v);
+                  if (v) addIndustry(v);
+                }}
+              >
+                <option value="">Select industry</option>
+                {availableIndustries.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <div className="mt-3 flex flex-wrap gap-2">
+              {industries.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() =>
+                    setIndustries((prev) => prev.filter((x) => x !== item))
+                  }
+                  className="rounded-full bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white"
+                >
+                  {item} ×
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setShowIndustryPicker((v) => !v)}
+                className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+              >
+                + Add More
+              </button>
+            </div>
+
+            {showIndustryPicker ? (
+              <div className="mt-3 max-h-40 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2">
+                {availableIndustries.length === 0 ? (
+                  <p className="px-2 py-1 text-xs text-slate-500">
+                    All listed industries are selected.
+                  </p>
+                ) : (
+                  availableIndustries.map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => addIndustry(opt)}
+                      className="block w-full rounded-lg px-2.5 py-1.5 text-left text-sm text-[#0A2150] hover:bg-white"
+                    >
+                      {opt}
+                    </button>
+                  ))
+                )}
               </div>
             ) : null}
           </div>
-        )}
+        </div>
       </section>
 
-      {/* Employment types */}
-      <section className="border-t border-slate-100 pt-6">
-        <p className="text-xs font-bold uppercase tracking-wider text-violet-600">
-          04 · Employment type
-        </p>
-        <div className="mt-4">
-          <PromoteJobTypes
-            legend="Employment type (for job listings)"
-            selected={jobTypes}
-            onToggle={(id) =>
-              setJobTypes((prev) => {
-                const next = prev.includes(id)
-                  ? prev.filter((x) => x !== id)
-                  : [...prev, id];
-                onJobTypesChange?.(next);
-                return next;
-              })
-            }
-          />
+      {/* Experience Level */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600">
+            <Star size={18} strokeWidth={2} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-[15px] font-bold text-[#0A2150]">
+              Experience Level
+            </h3>
+            <p className="mt-0.5 text-sm text-slate-500">
+              Your audience&apos;s experience
+            </p>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              {EXPERIENCE_LEVELS.map((lvl) => {
+                const on = experience.includes(lvl.id);
+                return (
+                  <button
+                    key={lvl.id}
+                    type="button"
+                    onClick={() => toggleExperience(lvl.id)}
+                    className={`rounded-full px-3.5 py-2 text-xs font-semibold transition ${
+                      on
+                        ? "bg-blue-600 text-white"
+                        : "border border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:text-blue-700"
+                    }`}
+                  >
+                    {lvl.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
-        <label className="mt-6 flex items-center gap-2 text-sm font-semibold">
-          <input
-            type="checkbox"
-            checked={remoteOnly}
-            onChange={(e) => setRemoteOnly(e.target.checked)}
-          />
-          {remoteLabel}
-        </label>
       </section>
 
       <button
         type="submit"
         disabled={saving}
-        className="rounded-full bg-gradient-to-r from-blue-600 to-purple-600 px-6 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+        className="rounded-full bg-blue-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-60"
       >
         {saving ? "Saving…" : "Save preferences"}
       </button>

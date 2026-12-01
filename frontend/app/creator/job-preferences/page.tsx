@@ -245,9 +245,8 @@ export default function CreatorJobPreferencesPage() {
       <div className="mb-8">
         <PageHeader title="Preferences" backHref="/creator/profile" backLabel="Profile" />
         <p className="mt-2 max-w-2xl text-slate-500">
-          Industry, keywords, categories, and filters for the opportunities you
-          promote. Campaigns and Post Studio use these same selections after you
-          save.
+          Set location, industry, and experience level for the opportunities you
+          promote. Campaigns use these after you save.
         </p>
       </div>
 
@@ -264,15 +263,15 @@ export default function CreatorJobPreferencesPage() {
       <div className="mt-10">
         <h2 className="text-lg font-bold">Preferred jobs for you</h2>
         <p className="mt-1 text-sm text-slate-500">
-          A few jobs matching your saved industry &amp; keywords. Open Campaigns
-          for the full list.
+          A few jobs matching your saved industry. Open Campaigns for the full
+          list.
         </p>
         <div className="mt-4">
           <PreferredJobsList
             jobs={jobs}
             loading={jobsLoading}
             publicCode={publicCode}
-            emptyHint="Save industry & keywords above to see matching jobs."
+            emptyHint="Save industry above to see matching jobs."
             viewMoreHref="/creator/campaigns"
           />
         </div>

@@ -26,10 +26,16 @@ import {
 } from "@/lib/home/opportunityCards";
 import { companyName } from "@/lib/jobs/companyName";
 import { formatMoney } from "@/lib/money";
-import { jobMatchesPromoteTypes, PROMOTE_JOB_TYPES } from "@/lib/jobs/promoteTypes";
 import ShareLinkButton from "@/components/share/ShareLinkButton";
 import { syndicatedJobPath } from "@/lib/staticExport";
 import PageHeader from "@/components/layout/PageHeader";
+import {
+  emptyFilterState,
+  feedItemHaystack,
+  filtersForTab,
+  matchesCampaignFilters,
+  type CampaignFilterState,
+} from "@/lib/jobs/campaignFilters";
 
 type TabId =
   | "all"
@@ -204,8 +210,15 @@ export default function CreatorCampaignsPage() {
   const [xmlError, setXmlError] = useState<string | null>(null);
   const [xmlFeedNote, setXmlFeedNote] = useState<string | null>(null);
   const [tab, setTab] = useState<TabId>("all");
-  const [jobType, setJobType] = useState<string>("all");
+  const activeFilterFields = useMemo(() => filtersForTab(tab), [tab]);
+  const [filterState, setFilterState] = useState<CampaignFilterState>(() =>
+    emptyFilterState(filtersForTab("all")),
+  );
   const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    setFilterState(emptyFilterState(filtersForTab(tab)));
+  }, [tab]);
   const [xmlPage, setXmlPage] = useState(1);
   const [xmlHasMore, setXmlHasMore] = useState(false);
   const [xmlLoadingMore, setXmlLoadingMore] = useState(false);
@@ -459,12 +472,20 @@ export default function CreatorCampaignsPage() {
   const filteredCampaigns = useMemo(() => {
     const list = campaigns.filter((row) => {
       if (!campaignMatchesTab(row, tab)) return false;
+      const hay = feedItemHaystack([
+        row.program.title,
+        row.program.promotion_type,
+        row.program.pricing_model,
+        String(row.program.description ?? ""),
+      ]);
+      if (!matchesCampaignFilters(hay, activeFilterFields, filterState)) {
+        return false;
+      }
       if (!q) return true;
-      const hay = `${row.program.title} ${row.program.promotion_type ?? ""} ${row.program.pricing_model}`.toLowerCase();
-      return hay.includes(q);
+      return hay.toLowerCase().includes(q);
     });
     return [...list].sort((a, b) => campaignSortTs(b) - campaignSortTs(a));
-  }, [campaigns, tab, q]);
+  }, [campaigns, tab, q, activeFilterFields, filterState]);
 
   const filteredXml = useMemo(() => {
     const titleTerms = prefFilter
@@ -476,20 +497,25 @@ export default function CreatorCampaignsPage() {
       if (titleTerms.length > 0 && !titleMatchesAnyPref(job.title, titleTerms)) {
         return false;
       }
-      if (jobType !== "all") {
-        const hay = [job.title, job.jobtype, job.location, job.location_label, job.description_text]
-          .filter(Boolean)
-          .join(" ");
-        if (!jobMatchesPromoteTypes(hay, [jobType])) return false;
+      const hay = feedItemHaystack([
+        job.title,
+        job.jobtype,
+        job.company,
+        job.location,
+        job.location_label,
+        job.category,
+        job.description_text,
+      ]);
+      if (!matchesCampaignFilters(hay, activeFilterFields, filterState)) {
+        return false;
       }
       if (q) {
-        const hay = `${job.title} ${job.company} ${job.location_label || job.location || ""}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+        if (!hay.toLowerCase().includes(q)) return false;
       }
       return true;
     });
     return [...list].sort((a, b) => xmlSortTs(b) - xmlSortTs(a));
-  }, [xmlJobs, tab, jobType, q, prefFilter, allPrefTerms]);
+  }, [xmlJobs, tab, q, prefFilter, allPrefTerms, activeFilterFields, filterState]);
 
   // Jobs tab = XML jobs only. PPC/PPR/PPA/PPE campaigns use their own tabs.
   const showCampaigns =
@@ -533,13 +559,22 @@ export default function CreatorCampaignsPage() {
   const filteredRows = useMemo(() => {
     return rows.filter(({ listing }) => {
       if (!listingMatchesTab(listing, tab)) return false;
-      if (q) {
-        const hay = `${listing.title} ${listing.company_name ?? ""}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+      const hay = feedItemHaystack([
+        listing.title,
+        listing.company_name,
+        listing.type,
+        listing.category,
+        listing.location_label,
+        listing.is_remote ? "remote" : "",
+        listing.description,
+      ]);
+      if (!matchesCampaignFilters(hay, activeFilterFields, filterState)) {
+        return false;
       }
+      if (q && !hay.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [rows, tab, q]);
+  }, [rows, tab, q, activeFilterFields, filterState]);
 
   const ensureJoined = (programId: number, alreadyJoined: boolean) => {
     if (alreadyJoined) return;
@@ -741,29 +776,38 @@ export default function CreatorCampaignsPage() {
           </p>
         )}
 
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-400">
-            Job type
-            <select
-              value={jobType}
-              onChange={(e) => setJobType(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-[#172b63] outline-none focus:border-purple-400 focus:ring-4 focus:ring-purple-500/10"
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {activeFilterFields.map((field) => (
+            <label
+              key={field.key}
+              className="block text-xs font-semibold text-[#172b63]"
             >
-              <option value="all">All types</option>
-              {PROMOTE_JOB_TYPES.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-400">
+              {field.label}
+              <select
+                value={filterState[field.key] ?? "all"}
+                onChange={(e) =>
+                  setFilterState((prev) => ({
+                    ...prev,
+                    [field.key]: e.target.value,
+                  }))
+                }
+                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-[#172b63] outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10"
+              >
+                {field.options.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.id === "all" ? `All ${field.label.toLowerCase()}` : opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+          <label className="block text-xs font-semibold text-[#172b63] sm:col-span-2 lg:col-span-1 xl:col-span-2">
             Search
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Title, company, campaign…"
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-[#172b63] outline-none placeholder:text-slate-400 focus:border-purple-400 focus:ring-4 focus:ring-purple-500/10"
+              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-[#172b63] outline-none placeholder:text-slate-400 focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10"
             />
           </label>
         </div>
