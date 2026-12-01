@@ -230,11 +230,18 @@ export default function CreatorCampaignsPage() {
   /** "" = all saved preferences (same combined set as Preferences). */
   const [prefFilter, setPrefFilter] = useState<string>("");
   const [prefCounts, setPrefCounts] = useState<Record<string, number>>({});
+  /** Hide numeric chips until every preference count has resolved. */
+  const [prefCountsReady, setPrefCountsReady] = useState(false);
+  /** Hide tab totals until campaigns + listings + first XML page are in. */
+  const [tabCountsReady, setTabCountsReady] = useState(false);
 
   const allPrefTerms = useMemo(
     () => cleanPrefList([...prefIndustry, ...prefKeywords]),
     [prefIndustry, prefKeywords],
   );
+
+  const prefCountCacheKey = (terms: string[]) =>
+    `upclift_pref_counts_v1:${terms.map((t) => t.toLowerCase()).sort().join("|")}`;
 
   const activeXmlTerms = useMemo(() => {
     if (prefFilter) return [prefFilter];
@@ -337,8 +344,24 @@ export default function CreatorCampaignsPage() {
   const refreshPrefCounts = useCallback(async (terms: string[]) => {
     if (terms.length === 0) {
       setPrefCounts({});
-      return;
+      setPrefCountsReady(true);
+      return {};
     }
+
+    // Instant paint from last visit (same preference set), then refresh.
+    try {
+      const cached = sessionStorage.getItem(prefCountCacheKey(terms));
+      if (cached) {
+        const parsed = JSON.parse(cached) as Record<string, number>;
+        if (parsed && typeof parsed === "object") {
+          setPrefCounts(parsed);
+          setPrefCountsReady(true);
+        }
+      }
+    } catch {
+      /* ignore cache */
+    }
+
     const rows = await Promise.all(
       terms.map(async (term) => {
         try {
@@ -349,7 +372,9 @@ export default function CreatorCampaignsPage() {
             auth: true,
             for_creator: false,
           });
-          return [term, Number(res.meta.total ?? 0)] as const;
+          const total =
+            res.meta.total != null ? Number(res.meta.total) : 0;
+          return [term, total] as const;
         } catch {
           return [term, 0] as const;
         }
@@ -358,27 +383,64 @@ export default function CreatorCampaignsPage() {
     const next: Record<string, number> = {};
     for (const [term, total] of rows) next[term] = total;
     setPrefCounts(next);
+    setPrefCountsReady(true);
+    try {
+      sessionStorage.setItem(prefCountCacheKey(terms), JSON.stringify(next));
+    } catch {
+      /* ignore quota */
+    }
+    return next;
   }, []);
 
   useEffect(() => {
-    load();
-    fetchMe()
-      .then((user) => setPublicCode(rememberPublicCode(user)))
-      .catch(() => setPublicCode(null));
+    let cancelled = false;
+    setTabCountsReady(false);
+    setPrefCountsReady(false);
 
-    fetchCreatorJobPreferences()
-      .catch(() => null)
-      .then(async (prefs) => {
-        const industry = cleanPrefList(prefs?.opportunity_targeting?.industry);
-        const keywords = cleanPrefList(prefs?.opportunity_targeting?.keywords);
-        const terms = cleanPrefList([...industry, ...keywords]);
-        setPrefIndustry(industry);
-        setPrefKeywords(keywords);
-        setPrefFilter("");
-        void refreshPrefCounts(terms);
-        setXmlLoading(true);
-        try {
-          const count = await loadXmlPage(1, terms, false);
+    const listingsP = fetchCreatorListings()
+      .then((data) => {
+        if (!cancelled) setRows(data);
+        return data;
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setError("Could not load your listings. Complete onboarding.");
+        }
+        return [] as CreatorListingRow[];
+      });
+
+    const campaignsP = fetchCreatorCampaigns()
+      .then((data) => {
+        if (!cancelled) setCampaigns(data);
+        return data;
+      })
+      .catch(() => {
+        if (!cancelled) setCampaigns([]);
+        return [] as CreatorCampaignRow[];
+      });
+
+    fetchMe()
+      .then((user) => {
+        if (!cancelled) setPublicCode(rememberPublicCode(user));
+      })
+      .catch(() => {
+        if (!cancelled) setPublicCode(null);
+      });
+
+    (async () => {
+      const prefs = await fetchCreatorJobPreferences().catch(() => null);
+      if (cancelled) return;
+
+      const industry = cleanPrefList(prefs?.opportunity_targeting?.industry);
+      const keywords = cleanPrefList(prefs?.opportunity_targeting?.keywords);
+      const terms = cleanPrefList([...industry, ...keywords]);
+
+      // Resolve counts before revealing chips so numbers appear together.
+      const countsP = refreshPrefCounts(terms);
+      setXmlLoading(true);
+      const xmlP = loadXmlPage(1, terms, false)
+        .then((count) => {
+          if (cancelled) return count;
           setXmlFeedNote(
             terms.length > 0
               ? null
@@ -389,16 +451,33 @@ export default function CreatorCampaignsPage() {
               ? null
               : "No XML feed jobs matched. Save industry & keywords in Preferences, then refresh.",
           );
-        } catch {
+          return count;
+        })
+        .catch(() => {
+          if (cancelled) return 0;
           setXmlJobs([]);
           setXmlFeedNote(null);
           setXmlError(
             "Live jobs could not be loaded. Refresh the page and try again.",
           );
-        } finally {
-          setXmlLoading(false);
-        }
-      });
+          return 0;
+        });
+
+      // Show chip labels right away; counts stay "…" until countsP finishes.
+      setPrefIndustry(industry);
+      setPrefKeywords(keywords);
+      setPrefFilter("");
+
+      await Promise.all([countsP, listingsP, campaignsP, xmlP]);
+      if (cancelled) return;
+
+      setXmlLoading(false);
+      setTabCountsReady(true);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [loadXmlPage, refreshPrefCounts]);
 
   const selectPrefFilter = useCallback(
@@ -660,12 +739,11 @@ export default function CreatorCampaignsPage() {
                 : item.id === "all"
                   ? campaigns.length + xmlJobs.length + rows.length
                   : filteredCountPreview(campaigns, xmlJobs, rows, item.id);
-            const countLabel =
-              item.id === "hiring" && xmlHasMore && hiringCount > 0
+            const countLabel = !tabCountsReady
+              ? "…"
+              : item.id === "hiring" && xmlHasMore && hiringCount > 0
                 ? `${hiringCount.toLocaleString()}+`
-                : typeof count === "number"
-                  ? count.toLocaleString()
-                  : String(count);
+                : count.toLocaleString();
             return (
               <button
                 key={item.id}
@@ -720,7 +798,7 @@ export default function CreatorCampaignsPage() {
                     key={`ind-${term}`}
                     type="button"
                     onClick={() => selectPrefFilter(term)}
-                    disabled={xmlLoading}
+                    disabled={xmlLoading || !prefCountsReady}
                     className={`rounded-full px-3 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
                       active
                         ? "bg-emerald-600 text-white"
@@ -729,11 +807,9 @@ export default function CreatorCampaignsPage() {
                     title="Industry from Preferences"
                   >
                     {term}
-                    {count != null ? (
-                      <span className={`ml-1 ${active ? "text-white/80" : "opacity-70"}`}>
-                        ({count.toLocaleString()})
-                      </span>
-                    ) : null}
+                    <span className={`ml-1 ${active ? "text-white/80" : "opacity-70"}`}>
+                      ({prefCountsReady && count != null ? count.toLocaleString() : "…"})
+                    </span>
                   </button>
                 );
               })}
@@ -745,7 +821,7 @@ export default function CreatorCampaignsPage() {
                     key={`kw-${term}`}
                     type="button"
                     onClick={() => selectPrefFilter(term)}
-                    disabled={xmlLoading}
+                    disabled={xmlLoading || !prefCountsReady}
                     className={`rounded-full px-3 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
                       active
                         ? "bg-violet-600 text-white"
@@ -754,11 +830,9 @@ export default function CreatorCampaignsPage() {
                     title="Keyword from Preferences"
                   >
                     {term}
-                    {count != null ? (
-                      <span className={`ml-1 ${active ? "text-white/80" : "opacity-70"}`}>
-                        ({count.toLocaleString()})
-                      </span>
-                    ) : null}
+                    <span className={`ml-1 ${active ? "text-white/80" : "opacity-70"}`}>
+                      ({prefCountsReady && count != null ? count.toLocaleString() : "…"})
+                    </span>
                   </button>
                 );
               })}
