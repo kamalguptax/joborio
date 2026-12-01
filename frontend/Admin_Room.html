@@ -1,0 +1,647 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>JobOrio Control Room</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+/* Layout: fixed sidebar + sticky top bar; one dense control-room overview, with working modules for sub-admins, client API links and client-report matching. */
+:root{--bg:#050506;--s1:#0b0c0f;--s2:#111317;--s3:#181b21;--line:#1e2128;--line2:#2b2f38;--fg:#ecedef;--mut:#9096a1;--dim:#626875;--acc:#ff8a3d;--acc2:#ffb27a;--accbg:#2a170a;--good:#3dd68c;--warn:#f2c94c;--bad:#ff5d6c;--info:#6ea8ff;--fd:'Space Grotesk',system-ui,sans-serif;--fb:'Inter',system-ui,sans-serif;--fm:'JetBrains Mono',ui-monospace,Menlo,monospace;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:13px/1.45 var(--fb);-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:60}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{font-family:var(--fd);margin:0;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+h1{font-size:22px}h2{font-size:15px}h3{font-size:13px}
+a{color:var(--acc2)}
+.side{position:fixed;inset:0 auto 0 0;width:236px;background:var(--s1);border-right:1px solid var(--line);overflow-y:auto;padding:calc(14px + env(safe-area-inset-top,0px)) 10px 20px max(10px,env(safe-area-inset-left,0px));z-index:40}
+.brandrow{display:flex;align-items:center;gap:10px;padding:4px 8px 10px}
+.logo{width:28px;height:28px;border-radius:7px;background:var(--acc);color:#1a0b00;display:grid;place-items:center;font:700 15px var(--fd)}
+.brandrow b{font:600 15px var(--fd)}.brandrow small{display:block;color:var(--dim);font-size:11px}
+.ng{margin:14px 8px 4px;font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}
+.nav a{display:flex;gap:10px;align-items:center;padding:7px 10px;border-radius:6px;color:var(--mut);text-decoration:none;cursor:pointer}
+.nav a:hover{background:var(--s2);color:var(--fg)}
+.nav a.on{background:var(--accbg);color:var(--acc2)}
+.nav svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.main{margin-left:236px;min-width:0}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;background:rgba(5,5,6,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px max(24px,env(safe-area-inset-right,0px)) 10px max(24px,env(safe-area-inset-left,0px))}
+.top h2{margin-right:6px}
+.gs{position:relative;flex:1 1 220px;max-width:380px}
+.gs input{width:100%}
+#gsr{position:absolute;top:34px;left:0;right:0;background:var(--s2);border:1px solid var(--line2);border-radius:8px;z-index:50;max-height:320px;overflow:auto}
+#gsr button{display:flex;gap:8px;width:100%;text-align:left;background:none;border:0;padding:8px 10px;cursor:pointer;border-bottom:1px solid var(--line)}
+#gsr button:hover{background:var(--s3)}
+.content{padding:20px max(24px,env(safe-area-inset-right,0px)) 70px max(24px,env(safe-area-inset-left,0px));max-width:1560px}
+.burger{display:none}
+input,select,textarea{background:var(--s2);border:1px solid var(--line2);border-radius:6px;padding:6px 9px;min-width:0;max-width:100%}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+input[type=checkbox]{accent-color:var(--acc);padding:0}
+textarea{width:100%;min-height:96px;font:12px/1.5 var(--fm);resize:vertical}
+label.f{display:flex;flex-direction:column;gap:4px;color:var(--mut);font-size:11.5px}
+label.f input,label.f select{color:var(--fg);font-size:13px}
+.btn{background:var(--s3);border:1px solid var(--line2);border-radius:6px;padding:6px 11px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--dim)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#1a0b00;font-weight:600}
+.btn.sm{padding:3px 8px;font-size:12px}
+.btn.ghost{background:transparent}
+.btn.armed{background:var(--bad);border-color:var(--bad);color:#210006}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+.mut{color:var(--mut)}.dim{color:var(--dim)}
+.mono{font-family:var(--fm);font-size:12px}
+.sp{margin-top:14px}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.head p{margin:3px 0 0;color:var(--mut)}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.card>h3{margin-bottom:10px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.card>h3 a,.card>h3 button.lnk{font:500 12px var(--fb);color:var(--acc2);cursor:pointer;background:none;border:0;padding:0;text-decoration:none}
+.g{display:grid;gap:12px}
+.gk{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.g21{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.gf{grid-template-columns:minmax(0,340px) minmax(0,1fr)}
+.kpi{background:var(--s1);border:1px solid var(--line);border-radius:8px;padding:11px 12px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:2px;min-width:0}
+.kpi:hover{border-color:var(--line2);background:var(--s2)}
+.kl{color:var(--mut);font-size:11.5px}
+.kv{font:600 22px var(--fd);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.ks{font-size:11px;color:var(--dim)}
+.kpi.sm .kv{font-size:17px}
+.kpi.hero{border-color:#3a2412;background:linear-gradient(180deg,#160d06,var(--s1))}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:500;border:1px solid transparent}
+.pill.good{color:var(--good);background:rgba(61,214,140,.1);border-color:rgba(61,214,140,.25)}
+.pill.warn{color:var(--warn);background:rgba(242,201,76,.1);border-color:rgba(242,201,76,.25)}
+.pill.bad{color:var(--bad);background:rgba(255,93,108,.1);border-color:rgba(255,93,108,.25)}
+.pill.mute{color:var(--mut);background:var(--s3);border-color:var(--line2)}
+.pill.info{color:var(--info);background:rgba(110,168,255,.1);border-color:rgba(110,168,255,.25)}
+.mask{color:var(--dim);font-style:italic}
+.tw{display:flex;flex-direction:column;gap:8px}
+.ttool{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ttool input{flex:1 1 180px;max-width:300px}
+.tcount{color:var(--dim);font-size:12px}
+.tscroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--s1)}
+table{border-collapse:collapse;width:100%;white-space:nowrap}
+th{background:var(--s2);color:var(--mut);text-align:left;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:500;padding:8px 10px;cursor:pointer;user-select:none}
+th.nosort{cursor:default}
+td{padding:7px 10px;border-top:1px solid var(--line)}
+tbody tr:hover{background:var(--s2)}
+tr[data-open]{cursor:pointer}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.pager{display:flex;gap:6px;align-items:center;justify-content:flex-end;color:var(--mut);font-size:12px}
+.hb{display:flex;align-items:center;gap:8px;margin:7px 0}
+.hb .t{width:96px;flex:none;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hb .b{flex:1;height:8px;background:var(--s3);border-radius:4px;overflow:hidden}
+.hb .b i{display:block;height:100%;background:var(--acc)}
+.hb .v{width:70px;text-align:right;font-variant-numeric:tabular-nums}
+.stk{display:flex;height:12px;border-radius:6px;overflow:hidden;gap:2px;margin:6px 0 10px}
+.stk i{display:block;min-width:2px}
+.lg{display:flex;gap:14px;flex-wrap:wrap;color:var(--mut);font-size:12px}
+.lg b{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+.ch{width:100%;height:auto;display:block}
+.ch text{fill:var(--mut);font:10px var(--fm)}
+.q{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;cursor:pointer}
+.q:first-of-type{border-top:0}
+.q .n{font:600 15px var(--fd);min-width:30px;font-variant-numeric:tabular-nums}
+.q .dot{width:7px;height:7px;border-radius:50%;flex:none}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{background:var(--s2);border:1px solid var(--line2);border-radius:99px;padding:3px 10px;cursor:pointer;font-size:12px;color:var(--mut)}
+.chip.on{background:var(--accbg);border-color:#5a3217;color:var(--acc2)}
+.ent{display:flex;gap:8px;flex-wrap:wrap}
+.ent button{background:var(--s1);border:1px solid var(--line);border-radius:8px;padding:6px 11px;cursor:pointer;display:flex;gap:7px;align-items:baseline}
+.ent button:hover{background:var(--s2)}
+.ent b{font:600 14px var(--fd);font-variant-numeric:tabular-nums}.ent span{color:var(--mut);font-size:12px}
+.banner{border:1px solid #5a3217;background:var(--accbg);color:var(--acc2);border-radius:8px;padding:8px 12px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.banner.ok{border-color:rgba(61,214,140,.35);background:rgba(61,214,140,.08);color:var(--good)}
+.drop{border:1.5px dashed var(--line2);border-radius:10px;padding:22px;text-align:center;color:var(--mut);background:var(--s2)}
+.drop.over{border-color:var(--acc);color:var(--acc2)}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.steps span{font-size:12px;color:var(--mut);display:flex;gap:6px;align-items:center}
+.steps i{font:600 11px var(--fd);width:18px;height:18px;border-radius:50%;background:var(--s3);display:grid;place-items:center;font-style:normal;color:var(--acc2)}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(580px,100vw);background:var(--s1);border-left:1px solid var(--line2);z-index:55;overflow-y:auto;padding:calc(16px + env(safe-area-inset-top,0px)) max(18px,env(safe-area-inset-right,0px)) 40px 18px;transform:translateX(102%);transition:transform .18s}
+.drawer.open{transform:none}
+.veil{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:54}
+.kv2{display:grid;grid-template-columns:130px minmax(0,1fr);gap:6px 12px;margin:10px 0}
+.kv2 dt{color:var(--mut)}.kv2 dd{margin:0;overflow-wrap:anywhere}
+.trace{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.trace button{background:var(--s2);border:1px solid var(--line2);border-radius:6px;padding:3px 8px;cursor:pointer;font-size:12px}
+.trace button:hover{border-color:var(--acc)}
+.trace em{color:var(--dim);font-style:normal}
+.modal{position:fixed;inset:0;z-index:70;display:grid;place-items:center;background:rgba(0,0,0,.65);padding:16px}
+.modal>div{background:var(--s1);border:1px solid var(--line2);border-radius:10px;padding:16px;width:min(560px,100%)}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--s3);border:1px solid var(--line2);border-radius:8px;padding:9px 14px;z-index:80;max-width:92vw}
+.secret{font:12px var(--fm);background:var(--s2);border:1px solid var(--line2);border-radius:6px;padding:7px 9px;overflow-wrap:anywhere}
+.apic{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--s1);margin-bottom:10px;min-width:0}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.mx{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.mx td{padding:5px 10px}
+@media(max-width:1000px){.g21,.g3,.g2,.gf{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){.side{transform:translateX(-100%);transition:transform .18s}.side.open{transform:none}.main{margin-left:0}.burger{display:inline-flex}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<aside class="side" id="side"><div class="brandrow"><div class="logo">J</div><div><b>JobOrio</b><small>Control room</small></div></div><nav class="nav" id="nav"></nav></aside>
+<div class="main">
+  <header class="top">
+    <button class="btn burger" data-act="burger" aria-label="Open menu">Menu</button>
+    <h2 id="ptitle">Overview</h2>
+    <div class="gs"><input id="gs" placeholder="Search click ID, conversion ID, link, partner, brand…" autocomplete="off"><div id="gsr" hidden></div></div>
+    <span class="grow"></span>
+    <select id="rangeSel" aria-label="Date range"></select>
+    <span id="customBox" class="row" hidden><input type="date" id="dFrom" aria-label="From"><input type="date" id="dTo" aria-label="To"></span>
+    <span class="dim mono" id="tzLbl"></span>
+    <select id="userSel" aria-label="View as"></select>
+  </header>
+  <main class="content" id="view"></main>
+</div>
+<div id="veil" class="veil" hidden></div>
+<aside class="drawer" id="drawer" aria-live="polite"></aside>
+<div id="modalHost"></div>
+<div id="toast" hidden></div>
+
+<script>
+/* ============ helpers ============ */
+const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=(s,r=document)=>r.querySelector(s);
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const usd=(n,d=2)=>'$'+Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const R=rng(20261125);
+const pick=a=>a[Math.floor(R()*a.length)];
+const TODAY=(()=>{const d=new Date();d.setHours(0,0,0,0);return d})();
+const dayDate=n=>{const d=new Date(TODAY);d.setDate(d.getDate()-n);return d};
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const dlabel=n=>dayDate(n).toLocaleDateString('en-GB',{day:'2-digit',month:'short'});
+const CFG={commission:.25,memberShare:.30,minPayout:10,tz:'Asia/Kolkata',attrDays:30,domain:'track.joborio.com'};
+const nowStr=()=>new Date().toLocaleString('en-GB',{timeZone:CFG.tz,day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+const PM={active:'good',approved:'good',verified:'good',paid:'good',resolved:'good',healthy:'good',pending:'warn',review:'warn',paused:'warn',invited:'warn',open:'warn',investigating:'warn',payable:'warn',hold:'warn',failing:'bad',rejected:'bad',suspended:'bad',failed:'bad',disabled:'mute',completed:'mute',closed:'mute',draft:'mute'};
+const LBL={review:'Under review'};
+const pill=s=>`<span class="pill ${PM[s]||'mute'}">${E(LBL[s]||String(s).charAt(0).toUpperCase()+String(s).slice(1))}</span>`;
+const maskEmail=e=>e.replace(/^(.{2}).*(@.*)$/,'$1•••$2');
+const ICON={overview:'<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>',brands:'<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-4h4v4"/>',campaigns:'<path d="M3 11v3a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6"/>',distribution:'<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.3 11l7.4-4M8.3 13l7.4 4"/>',creators:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',publishers:'<circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-3.5 3.5-5.5 7-5.5s7 2 7 5.5M16 14.5c3 0 6 1.5 6 4.5"/>',portals:'<rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M8 21h8M12 17v4"/>',tracking:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',conversions:'<path d="M4 12l5 5L20 6"/>',clientapi:'<path d="M8 8l-5 4 5 4M16 8l5 4-5 4M14 5l-4 14"/>',import:'<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',earnings:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/>',ledger:'<path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/>',reports:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',quality:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',subadmins:'<circle cx="10" cy="8" r="4"/><path d="M2 21c0-4 3.5-6 8-6M17 14v7M13.5 17.5h7"/>',platform:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',audit:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/>'};
+
+/* ============ data ============ */
+const brands=[
+{id:'BR-1001',name:'Nimbus Careers',country:'India',industry:'Recruitment',mgr:'Meera Iyer',status:'active',wallet:4200,contact:'Rohan Gupta',site:'nimbuscareers.in'},
+{id:'BR-1002',name:'Skillforge Academy',country:'India',industry:'Education',mgr:'Meera Iyer',status:'active',wallet:6800,contact:'Neha Bansal',site:'skillforge.in'},
+{id:'BR-1003',name:'PromptLoop AI',country:'United States',industry:'AI Tools',mgr:'Arjun Rao',status:'active',wallet:9100,contact:'Chris Dalton',site:'promptloop.ai'},
+{id:'BR-1004',name:'CodeSprint Bootcamp',country:'United Kingdom',industry:'Bootcamps',mgr:'Meera Iyer',status:'active',wallet:3000,contact:'Imogen Reed',site:'codesprint.co.uk'},
+{id:'BR-1005',name:'Taskly',country:'Singapore',industry:'SaaS',mgr:'Unassigned',status:'pending',wallet:0,contact:'Wei Tan',site:'taskly.sg'}];
+const campaigns=[
+{id:'CP-2001',brand:'BR-1001',name:'Graduate Hiring Drive',cat:'Jobs',model:'PPA',price:1.8,budget:6000,status:'active',country:'India',start:80,endAgo:0},
+{id:'CP-2002',brand:'BR-1001',name:'Remote Support Roles',cat:'Jobs',model:'PPL',price:2.4,budget:4000,status:'active',country:'India',start:60,endAgo:0},
+{id:'CP-2003',brand:'BR-1002',name:'Data Analytics Cohort',cat:'Courses',model:'PPR',price:3,budget:9000,status:'active',country:'India',start:88,endAgo:0},
+{id:'CP-2004',brand:'BR-1002',name:'Python Weekend Batch',cat:'Courses',model:'PPR',price:2.2,budget:3500,status:'paused',country:'India',start:70,endAgo:0},
+{id:'CP-2005',brand:'BR-1003',name:'Free Trial Signup',cat:'AI Tools',model:'CPA',price:4.5,budget:8000,status:'active',country:'United States',start:75,endAgo:0},
+{id:'CP-2006',brand:'BR-1004',name:'Winter Bootcamp Leads',cat:'Bootcamps',model:'PPL',price:6,budget:10000,status:'active',country:'United Kingdom',start:50,endAgo:0},
+{id:'CP-2007',brand:'BR-1005',name:'Pro Launch Offer',cat:'SaaS',model:'CPA',price:5,budget:5000,status:'review',country:'Singapore',start:0,endAgo:0},
+{id:'CP-2008',brand:'BR-1002',name:'Hack Challenge 2026',cat:'Hackathons',model:'PPR',price:1.5,budget:2500,status:'completed',country:'India',start:85,endAgo:30}];
+const creators=[
+{id:'CR-3001',name:'Aarav Mehta',country:'India',channel:'YouTube',aud:'Career guidance',kyc:'verified',status:'active',reg:'2025-03-12'},
+{id:'CR-3002',name:'Priya Nair',country:'India',channel:'Instagram',aud:'Freshers',kyc:'verified',status:'active',reg:'2025-05-02'},
+{id:'CR-3003',name:'Daniel Ortiz',country:'United States',channel:'TikTok',aud:'Tech careers',kyc:'verified',status:'active',reg:'2025-07-19'},
+{id:'CR-3004',name:'Riya Kapoor',country:'India',channel:'Telegram',aud:'Job alerts',kyc:'verified',status:'active',reg:'2025-08-30'},
+{id:'CR-3005',name:'Omar Haddad',country:'UAE',channel:'YouTube',aud:'Upskilling',kyc:'pending',status:'active',reg:'2026-01-14'},
+{id:'CR-3006',name:'Lena Fischer',country:'Germany',channel:'X',aud:'Startups',kyc:'pending',status:'pending',reg:'2026-11-20'}];
+const pubs=[
+{id:'PB-4001',name:'CareerCircle Network',country:'India',type:'Community network',kyc:'verified',status:'active'},
+{id:'PB-4002',name:'SkillBridge Media',country:'India',type:'Media publisher',kyc:'verified',status:'active'},
+{id:'PB-4003',name:'TechTribe Collective',country:'United States',type:'Community network',kyc:'verified',status:'active'}];
+const comms=[{id:'CM-01',pub:'PB-4001',name:'Fresher Jobs India'},{id:'CM-02',pub:'PB-4001',name:'Off-campus Drives'},{id:'CM-03',pub:'PB-4002',name:'Upskill Telegram'},{id:'CM-04',pub:'PB-4003',name:'Dev Careers US'}];
+const members=[
+{id:'NM-5001',pub:'PB-4001',comm:'CM-01',name:'Kavya Sharma',country:'India',channel:'Telegram',status:'active'},
+{id:'NM-5002',pub:'PB-4001',comm:'CM-01',name:'Rahul Verma',country:'India',channel:'WhatsApp',status:'active'},
+{id:'NM-5003',pub:'PB-4001',comm:'CM-02',name:'Isha Patel',country:'India',channel:'Instagram',status:'active'},
+{id:'NM-5004',pub:'PB-4001',comm:'CM-02',name:'Manav Singh',country:'India',channel:'Telegram',status:'active'},
+{id:'NM-5005',pub:'PB-4002',comm:'CM-03',name:'Tanvi Joshi',country:'India',channel:'Telegram',status:'active'},
+{id:'NM-5006',pub:'PB-4002',comm:'CM-03',name:'Karan Malhotra',country:'India',channel:'YouTube',status:'active'},
+{id:'NM-5007',pub:'PB-4002',comm:'CM-03',name:'Ananya Das',country:'India',channel:'Instagram',status:'active'},
+{id:'NM-5008',pub:'PB-4003',comm:'CM-04',name:'Jake Turner',country:'United States',channel:'Discord',status:'active'},
+{id:'NM-5009',pub:'PB-4003',comm:'CM-04',name:'Mia Chen',country:'United States',channel:'LinkedIn',status:'active'},
+{id:'NM-5010',pub:'PB-4003',comm:'CM-04',name:'Sam Rivera',country:'United States',channel:'X',status:'active'}];
+const byId=a=>Object.fromEntries(a.map(x=>[x.id,x]));
+const bById=byId(brands),cpById=byId(campaigns),cById=byId(creators),pById=byId(pubs),mById=byId(members),cmById=byId(comms);
+const pname=r=>r.t==='creator'?cById[r.id].name:r.t==='publisher'?pById[r.id].name:mById[r.id].name;
+const pchan=r=>r.t==='creator'?cById[r.id].channel:r.t==='member'?mById[r.id].channel:'Network';
+const owner=l=>l.ref.t==='creator'?{t:'creator',id:l.ref.id}:{t:'publisher',id:l.ref.t==='member'?mById[l.ref.id].pub:l.ref.id};
+
+/* links */
+const links=[];let lkN=7001;
+const poolRefs=[...creators.filter(c=>c.status==='active').map(c=>({t:'creator',id:c.id})),...pubs.map(p=>({t:'publisher',id:p.id})),...members.map(m=>({t:'member',id:m.id}))];
+const codeGen=()=>Math.floor(R()*1e9).toString(36).padStart(6,'0').slice(0,6);
+function mkLink(camp,ref,clicks){const id='LK-'+(lkN++);const ch=pchan(ref);const c=cpById[camp];
+ return{id,camp,ref,channel:ch,code:codeGen(),clicks:clicks,uniq:Math.round(clicks*(0.74+R()*0.12)),status:c.status==='paused'?'paused':'active',created:Math.max(0,c.start-Math.floor(R()*8)),utm:{source:ch.toLowerCase(),medium:ref.t==='creator'?'social':'community',campaign:c.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')},sub1:'s'+Math.floor(R()*9000+1000),dev:[70+Math.floor(R()*8),0,0]}}
+campaigns.forEach(c=>{if(c.status==='review')return;const sh=[...poolRefs].sort(()=>R()-.5).slice(0,4+Math.floor(R()*3));sh.forEach(ref=>links.push(mkLink(c.id,ref,Math.round(200+R()*1400))))});
+links.forEach(l=>{l.dev[1]=Math.round((100-l.dev[0])*.8);l.dev[2]=100-l.dev[0]-l.dev[1]});
+const lById=byId(links);
+const TOTALCL=links.reduce((s,l)=>s+l.clicks,0),AVGUQ=links.reduce((s,l)=>s+l.uniq,0)/TOTALCL;
+const W=(()=>{const a=Array.from({length:90},(_,d)=>{const dow=dayDate(d).getDay();return(1+.22*Math.sin(d/6)+(dow===0||dow===6?-.2:.06)+R()*.25)*(1-d/400)});const s=a.reduce((x,y)=>x+y,0);return a.map(x=>x/s)})();
+
+/* conversions */
+const conv=[];let cvN=100001;const usedCk=new Set();
+const REASONS=['Duplicate registration','Invalid phone','Ineligible location','Incomplete application','Existing customer','Suspicious activity'];
+links.forEach(l=>{const c=cpById[l.camp];const n=Math.round(l.clicks*(0.008+R()*0.018));const span=Math.max(1,Math.min(90,c.start)-c.endAgo);
+ for(let i=0;i<n;i++){let ck;do{ck='CK-'+Math.floor(R()*1e9).toString(36).toUpperCase().padStart(6,'0')}while(usedCk.has(ck));usedCk.add(ck);
+  const d=Math.min(89,c.endAgo+Math.floor(R()*span));const r=R();let st;
+  if(d>25)st=r<.69?'approved':r<.95?'rejected':'pending';else st=r<.4?'approved':r<.55?'rejected':'pending';
+  const cv={id:'CV-'+(cvN++),click:ck,link:l.id,camp:l.camp,brand:c.brand,event:c.model==='PPR'?'registration':c.model==='PPA'?'application':c.model==='PPL'?'qualified_lead':'signup',d,status:st,reason:st==='rejected'?pick(REASONS):'',sub1:l.sub1+'-'+Math.floor(R()*900+100),email:'user'+Math.floor(R()*90000+10000)+'@'+pick(['gmail.com','outlook.com','yahoo.com']),country:c.country,rule:st==='approved'?{c:CFG.commission,m:CFG.memberShare}:null,paid:st==='approved'&&d>35,src:'tracking',upd:null};
+  conv.push(cv)}});
+conv.sort((a,b)=>a.d-b.d||a.id.localeCompare(b.id));
+const cvById=()=>Object.fromEntries(conv.map(c=>[c.id,c]));
+let CVI=cvById();
+const adjustments=[];const payouts=[];
+const monthKey=d=>{const x=dayDate(d);return x.getFullYear()+String(x.getMonth()+1).padStart(2,'0')};
+const payRef=(cv)=>{const o=owner(lById[cv.link]);return 'PAY-'+monthKey(cv.d)+'-'+o.id.slice(-4)};
+(function seedPayouts(){const g={};conv.forEach(cv=>{if(!cv.paid)return;const o=owner(lById[cv.link]);const k=payRef(cv);g[k]=g[k]||{id:k,owner:o,amount:0,d:cv.d};g[k].amount+=earn(cv).pool;g[k].d=Math.min(g[k].d,cv.d)});Object.values(g).forEach(p=>payouts.push(p))})();
+function earn(cv){const c=cpById[cv.camp];const rule=cv.rule||{c:CFG.commission,m:CFG.memberShare};const adv=c.price,jo=adv*rule.c,pool=adv-jo;const mem=lById[cv.link].ref.t==='member'?pool*rule.m:0;return{adv,jo,pool,mem,own:pool-mem}}
+
+const fraud=[
+{id:'FR-901',link:links[3].id,score:86,signals:'Click spike, repeated device',status:'open',date:2,note:''},
+{id:'FR-902',link:links[9].id,score:72,signals:'Geo mismatch',status:'investigating',date:5,note:'Asked partner for traffic source'},
+{id:'FR-903',link:links[14].id,score:64,signals:'High conversion rate',status:'open',date:7,note:''},
+{id:'FR-904',link:links[20].id,score:41,signals:'Missing attribution IDs',status:'resolved',date:12,note:'Tracking template fixed'},
+{id:'FR-905',link:links[25].id,score:58,signals:'Duplicate clicks',status:'resolved',date:18,note:'No violation found'}];
+const complaints=[
+{id:'CC-301',brand:'BR-1001',camp:'CP-2001',cat:'Expired opportunity',priority:'High',status:'open',date:3},
+{id:'CC-302',brand:'BR-1002',camp:'CP-2003',cat:'Incorrect course price',priority:'Medium',status:'investigating',date:6},
+{id:'CC-303',brand:'BR-1003',camp:'CP-2005',cat:'Missing disclaimer',priority:'Low',status:'resolved',date:15},
+{id:'CC-304',brand:'BR-1004',camp:'CP-2006',cat:'Broken link',priority:'High',status:'open',date:1}];
+let AUD=[{w:'Meera Iyer',a:'Approved campaign',t:'CP-2006',at:'24 Nov 2026, 11:08'},{w:'Arjun Rao',a:'Approved payout',t:'PAY-202610-3001',at:'23 Nov 2026, 17:40'},{w:'You',a:'Changed commission rule',t:'Default 25% (effective for new approvals)',at:'20 Nov 2026, 09:12'},{w:'Meera Iyer',a:'Assigned partners',t:'CP-2005 → 5 partners',at:'19 Nov 2026, 15:31'}];
+function log(a,t){AUD.unshift({w:cur().name,a,t,at:nowStr()})}
+let apis=[
+{id:'API-01',name:'Nimbus postback',brand:'BR-1001',type:'Postback (S2S)',status:'active',token:'nb3k9x2f',keyLast:'a91f',ok:1284,fail:3,last:'4 min ago',err:'',field:'Click ID',appr:'approved, valid',sched:'Real time'},
+{id:'API-02',name:'Skillforge daily report',brand:'BR-1002',type:'Report URL (pull)',status:'active',token:'sf7q2m1d',keyLast:'7c20',ok:61,fail:0,last:'Today 06:00',err:'',field:'Click ID',appr:'approved, qualified',sched:'Daily 06:00',url:'https://reports.skillforge.in/joborio/daily.csv',fmt:'CSV'},
+{id:'API-03',name:'PromptLoop webhook',brand:'BR-1003',type:'Webhook (HMAC)',status:'failing',token:'pl9w4t8z',keyLast:'e4b8',ok:212,fail:41,last:'2 hours ago',err:'401 signature mismatch',field:'Click ID',appr:'approved, trial_started',sched:'Real time'}];
+let evlog=[{at:'Today 14:02',api:'API-01',dir:'Inbound',code:200,msg:'Click matched, status approved'},{at:'Today 12:40',api:'API-03',dir:'Inbound',code:401,msg:'Signature mismatch'},{at:'Today 06:00',api:'API-02',dir:'Pull',code:200,msg:'148 rows read'},{at:'Yesterday 21:15',api:'API-01',dir:'Inbound',code:200,msg:'Click matched, status rejected'}];
+let imports=[];
+
+/* users and permissions */
+const MODS=['Brands','Campaigns','Distribution','Partners','Tracking','Conversions','Client API','Data Import','Earnings','Reports','Fraud & Complaints','Sub-Admins','Config','Audit'];
+const LV=['No access','View','Edit','Full'];
+const TPL={'Operations':{Brands:2,Campaigns:3,Distribution:3,Partners:2,Tracking:2,Conversions:2,'Client API':1,'Data Import':2,Earnings:1,Reports:2,'Fraud & Complaints':2,Audit:1},
+'Finance':{Brands:1,Campaigns:1,Partners:1,Tracking:1,Conversions:1,'Data Import':1,Earnings:3,Reports:3,Audit:1},
+'Support & Compliance':{Brands:1,Campaigns:1,Partners:1,Tracking:1,Conversions:1,Reports:1,'Fraud & Complaints':3},
+'Data Analyst':{Campaigns:1,Partners:1,Tracking:3,Conversions:3,'Client API':3,'Data Import':3,Reports:2},
+'Custom':{}};
+const TPLFLAGS={'Operations':{see:false,exp:true},'Finance':{see:true,exp:true},'Support & Compliance':{see:false,exp:false},'Data Analyst':{see:false,exp:true},'Custom':{see:false,exp:false}};
+const admin={id:'ADM-0',name:'You',role:'Super Admin',perms:Object.fromEntries(MODS.map(m=>[m,3])),see:true,exp:true,tfa:true,status:'active',last:'Now'};
+let subs=[
+{id:'SA-01',name:'Meera Iyer',email:'meera@joborio.com',role:'Operations',perms:{...TPL.Operations},see:false,exp:true,tfa:true,status:'active',last:'Today 14:11',scope:'All brands'},
+{id:'SA-02',name:'Arjun Rao',email:'arjun@joborio.com',role:'Finance',perms:{...TPL.Finance},see:true,exp:true,tfa:true,status:'active',last:'Today 10:26',scope:'All brands'},
+{id:'SA-03',name:'Sana Qureshi',email:'sana@joborio.com',role:'Support & Compliance',perms:{...TPL['Support & Compliance']},see:false,exp:false,tfa:true,status:'active',last:'Yesterday',scope:'All brands'},
+{id:'SA-04',name:'Kabir Shah',email:'kabir@joborio.com',role:'Data Analyst',perms:{...TPL['Data Analyst']},see:false,exp:true,tfa:false,status:'invited',last:'Not yet',scope:'BR-1002'}];
+const S={page:'overview',range:'30d',from:ymd(dayDate(13)),to:ymd(TODAY),user:'ADM-0',dcamp:'CP-2003',dmatch:false,portal:{mode:'creator',id:'CR-3001'},invite:null,reveal:null,rep:'conversions',cfilter:'all'};
+const cur=()=>S.user==='ADM-0'?admin:(subs.find(s=>s.id===S.user)||admin);
+const lvl=m=>m?(cur().perms[m]||0):1;
+const canSee=()=>cur().see;
+const dis=(m,min)=>lvl(m)>=min?'':' disabled title="Your role is view-only here"';
+const joM=v=>canSee()?usd(v):'<span class="mask">hidden</span>';
+const inScope=b=>{const s=cur().scope;return !s||s==='All brands'||s===b};
+
+/* ============ aggregation ============ */
+function agg(cs){const o={n:cs.length,approved:0,rejected:0,pending:0,adv:0,jo:0,pool:0,paid:0,unpaid:0};cs.forEach(c=>{o[c.status]++;if(c.status==='approved'){const e=earn(c);o.adv+=e.adv;o.jo+=e.jo;o.pool+=e.pool;if(c.paid)o.paid+=e.pool;else o.unpaid+=e.pool}});o.q=o.approved+o.rejected?o.approved/(o.approved+o.rejected)*100:0;return o}
+const cvOfLinks=ids=>{const s=new Set(ids);return conv.filter(c=>s.has(c.link))};
+const linksOf=(t,id)=>links.filter(l=>t==='creator'?(l.ref.t==='creator'&&l.ref.id===id):t==='publisher'?((l.ref.t==='publisher'&&l.ref.id===id)||(l.ref.t==='member'&&mById[l.ref.id].pub===id)):(l.ref.t==='member'&&l.ref.id===id));
+function pstat(t,id){const ls=linksOf(t,id);const cs=cvOfLinks(ls.map(l=>l.id));const a=agg(cs);a.clicks=ls.reduce((s,l)=>s+l.clicks,0);a.uniq=ls.reduce((s,l)=>s+l.uniq,0);a.links=ls.length;a.mem=cs.filter(c=>c.status==='approved').reduce((s,c)=>s+earn(c).mem,0);a.upd=cs.filter(c=>c.upd).length;return a}
+function rangeOf(){const k=S.range,t=TODAY,dim=(x,y)=>Math.round((x-y)/864e5);let a=29,b=0;
+ if(k==='today'){a=0;b=0}else if(k==='yesterday'){a=1;b=1}else if(k==='7d'){a=6}else if(k==='30d'){a=29}else if(k==='month'){a=t.getDate()-1}
+ else if(k==='lastmonth'){const s=new Date(t.getFullYear(),t.getMonth()-1,1),e=new Date(t.getFullYear(),t.getMonth(),0);a=dim(t,s);b=dim(t,e)}
+ else if(k==='quarter'){a=dim(t,new Date(t.getFullYear(),Math.floor(t.getMonth()/3)*3,1))}
+ else if(k==='year'){a=dim(t,new Date(t.getFullYear(),0,1))}
+ else if(k==='custom'){const f=dim(t,new Date(S.from+'T00:00:00')),e=dim(t,new Date(S.to+'T00:00:00'));a=Math.max(f,e);b=Math.max(0,Math.min(f,e))}
+ return[Math.max(a,b),Math.max(0,Math.min(a,b))]}
+function stats(){const[a,b]=rangeOf();const cs=conv.filter(c=>c.d<=a&&c.d>=b);const ag=agg(cs);let w=0;for(let d=b;d<=Math.min(a,89);d++)w+=W[d];const clicks=TOTALCL*w;
+ const days=[];for(let d=Math.min(a,89);d>=b;d--){days.push({d,l:dlabel(d),clicks:TOTALCL*W[d],conv:0})}
+ const idx={};days.forEach(x=>idx[x.d]=x);cs.forEach(c=>{if(idx[c.d])idx[c.d].conv++});return{a,b,cs,ag,clicks,uniq:clicks*AVGUQ,days}}
+
+/* ============ table engine ============ */
+const TB={},SEL={};
+function tableHTML(cfg){const st=TB[cfg.id]?.st||{q:'',sort:null,dir:1,page:0,f:{}};TB[cfg.id]={cfg,st};
+ return `<div class="tw"><div class="ttool"><input class="tsearch" data-t="${cfg.id}" placeholder="Search ${cfg.noun||'records'}…" value="${E(st.q)}" aria-label="Search">${(cfg.filters||[]).map((f,i)=>`<select class="tfilter" data-t="${cfg.id}" data-i="${i}" aria-label="${E(f.name)}"><option value="">${E(f.name)}: all</option>${f.opts.map(o=>`<option ${st.f[i]===o?'selected':''}>${E(o)}</option>`).join('')}</select>`).join('')}<span class="grow"></span><span class="tcount" id="tc-${cfg.id}"></span>${cfg.noCsv?'':`<button class="btn sm" data-act="csv" data-t="${cfg.id}"${cur().exp?'':' disabled title="Export is not enabled for your role"'}>Copy CSV</button>`}</div><div class="tscroll" id="tb-${cfg.id}"></div></div>`}
+function viewRows(id){const{cfg,st}=TB[id];let rows=cfg.rows();(cfg.filters||[]).forEach((f,i)=>{if(st.f[i])rows=rows.filter(r=>f.fn(r,st.f[i]))});
+ if(st.q){const q=st.q.toLowerCase();rows=rows.filter(r=>cfg.cols.some(c=>String(c.v(r)??'').toLowerCase().includes(q)))}
+ if(st.sort!=null){const c=cfg.cols[st.sort];rows=[...rows].sort((a,b)=>{const x=c.s?c.s(a):c.v(a),y=c.s?c.s(b):c.v(b);return(typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),undefined,{numeric:true}))*st.dir})}
+ return rows}
+function drawBody(id){const host=$('#tb-'+id);if(!host||!TB[id])return;const{cfg,st}=TB[id];const rows=viewRows(id);const size=cfg.size||12;const pages=Math.max(1,Math.ceil(rows.length/size));st.page=Math.min(st.page,pages-1);const part=rows.slice(st.page*size,st.page*size+size);
+ const sel=cfg.sel?(SEL[id]=SEL[id]||new Set()):null;
+ host.innerHTML=`<table><thead><tr>${sel?`<th class="nosort"><input type="checkbox" data-selall="${id}" aria-label="Select page"></th>`:''}${cfg.cols.map((c,i)=>`<th data-sort="${id}:${i}" class="${c.n?'num':''}">${E(c.t)}${st.sort===i?(st.dir>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>${part.length?part.map(r=>`<tr ${cfg.open?`data-open="${E(cfg.open(r))}"`:''}>${sel?`<td><input type="checkbox" data-sel="${id}:${E(cfg.key(r))}" ${sel.has(cfg.key(r))?'checked':''} aria-label="Select row"></td>`:''}${cfg.cols.map(c=>`<td class="${c.n?'num ':''}${c.m?'mono':''}">${c.h?c.h(r):E(c.v(r))}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${cfg.cols.length+(sel?1:0)}" class="dim" style="padding:22px;text-align:center">No records match these filters.</td></tr>`}</tbody></table>`+(pages>1?`</div><div class="pager" style="padding:8px 10px;border-top:1px solid var(--line)"><span>Page ${st.page+1} of ${pages}</span><button class="btn sm" data-pg="${id}:-1" ${st.page?'':'disabled'}>Prev</button><button class="btn sm" data-pg="${id}:1" ${st.page<pages-1?'':'disabled'}>Next</button>`:'');
+ const tc=$('#tc-'+id);if(tc)tc.textContent=fmt(rows.length)+' records';}
+const csvOf=(cfg,rows)=>{const q=v=>{v=String(v??'');return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};return[cfg.cols.map(c=>q(c.t)).join(','),...rows.map(r=>cfg.cols.map(c=>q(c.v(r))).join(','))].join('\n')};
+
+/* ============ ui utils ============ */
+let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,3200)}
+function openModal(h){$('#modalHost').innerHTML=`<div class="modal" data-act="closeModal"><div>${h}<div class="row sp" style="justify-content:flex-end"><button class="btn" data-act="closeModal2">Close</button></div></div></div>`}
+async function copyText(t,msg){try{await navigator.clipboard.writeText(t);toast(msg)}catch(e){openModal(`<h3>Copy this text</h3><textarea id="cpy" readonly>${E(t)}</textarea>`);setTimeout(()=>{const a=$('#cpy');if(a){a.focus();a.select()}},30)}}
+function openDrawer(h){$('#drawer').innerHTML=`<div class="row" style="justify-content:flex-end"><button class="btn sm" data-act="closeDrawer">Close</button></div>`+h;$('#drawer').classList.add('open');$('#veil').hidden=false}
+function closeDrawer(){$('#drawer').classList.remove('open');$('#veil').hidden=true}
+const go=p=>{location.hash=p};
+const hbar=(rows,fmtv)=>{const m=Math.max(...rows.map(r=>r[1]),1);return rows.map(r=>`<div class="hb"><span class="t" title="${E(r[0])}">${E(r[0])}</span><span class="b"><i style="width:${r[1]/m*100}%"></i></span><span class="v">${(fmtv||fmt)(r[1])}</span></div>`).join('')};
+const kpi=(l,v,s,g,c)=>`<button class="kpi ${c||''}" data-go="${g}"><span class="kl">${l}</span><span class="kv">${v}</span><span class="ks">${s||'&nbsp;'}</span></button>`;
+const pnLink=(t,id,n)=>`<a href="javascript:void(0)" data-open="${t}:${id}">${E(n)}</a>`;
+
+/* ============ drawers ============ */
+function tracePath(cv){const l=lById[cv.link],c=cpById[cv.camp],b=bById[c.brand];const ch=[['brand:'+b.id,b.name],['campaign:'+c.id,c.id]];
+ if(l.ref.t==='member'){const m=mById[l.ref.id];ch.push(['publisher:'+m.pub,pById[m.pub].name],['comm:'+m.comm,cmById[m.comm].name],['member:'+m.id,m.name])}else if(l.ref.t==='publisher')ch.push(['publisher:'+l.ref.id,pById[l.ref.id].name]);else ch.push(['creator:'+l.ref.id,cById[l.ref.id].name]);
+ ch.push(['link:'+l.id,l.id],['click:'+cv.click,cv.click],['conv:'+cv.id,cv.id]);
+ if(cv.status==='approved')ch.push(['earn','Earning '+usd(earn(cv).pool)],[cv.paid?'pay':'unpaid',cv.paid?payRef(cv):'Not paid yet']);
+ return `<div class="trace">${ch.map((x,i)=>`${i?'<em>→</em>':''}<button data-open="${x[0]}">${E(x[1])}</button>`).join('')}</div>`}
+function drawConv(id){const cv=CVI[id];if(!cv)return;const l=lById[cv.link],c=cpById[cv.camp],e=earn(cv);
+ openDrawer(`<h2>${cv.id} ${pill(cv.status)}</h2><p class="mut">Full path from brand to payment</p>${tracePath(cv)}
+ <dl class="kv2"><dt>Click ID</dt><dd class="mono">${cv.click}</dd><dt>Campaign</dt><dd>${E(bById[c.brand].name)} · ${E(c.name)}</dd><dt>Event</dt><dd>${cv.event}</dd><dt>Date</dt><dd>${ymd(dayDate(cv.d))}</dd><dt>Country</dt><dd>${cv.country}</dd><dt>Sub ID</dt><dd class="mono">${cv.sub1}</dd><dt>Lead email</dt><dd class="mono">${maskEmail(cv.email)}</dd><dt>Source</dt><dd>${cv.src==='client-report'?`<span class="pill info">Client report</span> ${E(cv.upd?.file||'')}`:'Tracking pixel / postback'}</dd>${cv.reason?`<dt>Reason</dt><dd>${E(cv.reason)}</dd>`:''}${cv.upd?`<dt>Updated</dt><dd>${cv.upd.from} → ${cv.status} · ${E(cv.upd.at)}</dd>`:''}</dl>
+ ${cv.status==='approved'?`<h3>Earning split (terms recorded at approval: ${Math.round(cv.rule.c*100)}% / ${Math.round((1-cv.rule.c)*100)}%)</h3><dl class="kv2"><dt>Advertiser pays</dt><dd>${usd(e.adv)}</dd><dt>JobOrio commission</dt><dd>${joM(e.jo)}</dd><dt>Creator-side pool</dt><dd>${usd(e.pool)}</dd>${e.mem?`<dt>Member allocation</dt><dd>${usd(e.mem)}</dd><dt>Publisher keeps</dt><dd>${usd(e.own)}</dd>`:''}<dt>Payment</dt><dd>${cv.paid?payRef(cv):'Not paid yet'}</dd></dl>`:''}`)}
+function drawLink(id){const l=lById[id];if(!l)return;const c=cpById[l.camp],b=bById[c.brand],cs=conv.filter(x=>x.link===id),a=agg(cs);const url=`https://${CFG.domain}/r/${l.code}`;
+ openDrawer(`<h2>${l.id} ${pill(l.status)}</h2><p class="mut">${E(b.name)} · ${E(c.name)}</p>
+ <div class="secret">${url}</div><div class="row sp"><button class="btn sm" data-act="copy" data-v="${E(url)}">Copy link</button><button class="btn sm" data-act="linkToggle" data-id="${id}"${dis('Tracking',2)}>${l.status==='active'?'Pause link':'Activate link'}</button></div>
+ <dl class="kv2"><dt>Partner</dt><dd>${pnLink(l.ref.t,l.ref.id,pname(l.ref))} <span class="dim">(${l.ref.t})</span></dd><dt>Channel</dt><dd>${l.channel}</dd><dt>UTM</dt><dd class="mono">source=${l.utm.source}<br>medium=${l.utm.medium}<br>campaign=${l.utm.campaign}</dd><dt>Sub ID 1</dt><dd class="mono">${l.sub1}</dd><dt>Destination</dt><dd class="mono">https://${b.site}/lp/${l.utm.campaign}</dd><dt>Created</dt><dd>${ymd(dayDate(l.created))}</dd></dl>
+ <div class="g gk"><div class="kpi sm"><span class="kl">Clicks</span><span class="kv">${fmt(l.clicks)}</span></div><div class="kpi sm"><span class="kl">Unique</span><span class="kv">${fmt(l.uniq)}</span></div><div class="kpi sm"><span class="kl">Conversions</span><span class="kv">${a.n}</span></div><div class="kpi sm"><span class="kl">Approved</span><span class="kv">${a.approved}</span></div></div>
+ <h3 class="sp">Devices</h3>${hbar([['Mobile',l.dev[0]],['Desktop',l.dev[1]],['Tablet',l.dev[2]]],v=>v+'%')}
+ <h3 class="sp">Money on this link</h3><dl class="kv2"><dt>Approved value</dt><dd>${usd(a.adv)}</dd><dt>JobOrio commission</dt><dd>${joM(a.jo)}</dd><dt>Partner pool</dt><dd>${usd(a.pool)}</dd><dt>Paid / unpaid</dt><dd>${usd(a.paid)} / ${usd(a.unpaid)}</dd></dl>
+ <h3 class="sp">Recent conversions</h3>${cs.slice(0,8).map(x=>`<div class="q" data-open="conv:${x.id}"><span class="mono">${x.id}</span><span class="grow dim mono">${x.click}</span>${pill(x.status)}</div>`).join('')||'<p class="dim">No conversions yet.</p>'}`)}
+function drawPartner(t,id){const o=t==='creator'?cById[id]:t==='publisher'?pById[id]:mById[id];if(!o)return;const s=pstat(t,id);const ls=linksOf(t,id);
+ openDrawer(`<h2>${E(o.name)} ${pill(o.status)}</h2><p class="mut mono">${o.id} · ${E(o.country)}${o.channel?' · '+o.channel:''}</p>
+ <div class="g gk"><div class="kpi sm"><span class="kl">Clicks</span><span class="kv">${fmt(s.clicks)}</span></div><div class="kpi sm"><span class="kl">Conversions</span><span class="kv">${s.n}</span></div><div class="kpi sm"><span class="kl">Approved</span><span class="kv">${s.approved}</span></div><div class="kpi sm"><span class="kl">Quality</span><span class="kv">${s.q.toFixed(0)}%</span></div></div>
+ ${t!=='member'?`<dl class="kv2"><dt>Approved earnings</dt><dd>${usd(s.pool)}</dd><dt>Paid</dt><dd>${usd(s.paid)}</dd><dt>Payable now</dt><dd>${usd(s.unpaid)}</dd>${t==='publisher'?`<dt>Member allocations</dt><dd>${usd(s.mem)}</dd>`:''}<dt>KYC</dt><dd>${pill(o.kyc||'verified')}</dd></dl>`:''}
+ ${s.upd?`<div class="banner ok">${s.upd} conversions updated from a client report</div>`:''}
+ ${t==='publisher'?`<h3>Network</h3>${members.filter(m=>m.pub===id).map(m=>`<div class="q" data-open="member:${m.id}"><span>${E(m.name)}</span><span class="grow dim">${cmById[m.comm].name}</span><span class="mono">${fmt(pstat('member',m.id).clicks)} clicks</span></div>`).join('')}`:''}
+ <h3 class="sp">Tracking links</h3>${ls.map(l=>`<div class="q" data-open="link:${l.id}"><span class="mono">${l.id}</span><span class="grow dim">${E(cpById[l.camp].name)}</span>${pill(l.status)}</div>`).join('')||'<p class="dim">No links assigned.</p>'}
+ ${t==='creator'&&o.status==='pending'?`<div class="row sp"><button class="btn pri" data-act="crApprove" data-id="${id}"${dis('Partners',2)}>Approve creator</button></div>`:''}`)}
+function drawCampaign(id){const c=cpById[id],b=bById[c.brand];const ls=links.filter(l=>l.camp===id),a=agg(cvOfLinks(ls.map(l=>l.id)));const spent=a.adv;
+ openDrawer(`<h2>${E(c.name)} ${pill(c.status)}</h2><p class="mut">${E(b.name)} · <span class="mono">${c.id}</span></p>
+ <dl class="kv2"><dt>Category</dt><dd>${c.cat}</dd><dt>Pricing</dt><dd>${c.model} · ${usd(c.price)} per result</dd><dt>Country</dt><dd>${c.country}</dd><dt>Budget</dt><dd>${usd(c.budget,0)} · spent ${usd(spent,0)} (${(spent/c.budget*100).toFixed(1)}%)</dd><dt>Commission terms</dt><dd>${canSee()?Math.round(CFG.commission*100)+'% JobOrio / '+Math.round((1-CFG.commission)*100)+'% creator-side (current default)':'<span class="mask">hidden</span>'}</dd><dt>Partners assigned</dt><dd>${ls.length}</dd><dt>Approved / rejected</dt><dd>${a.approved} / ${a.rejected}</dd></dl>
+ <div class="row"><button class="btn" data-go="distribution" data-dc="${c.id}">Open distribution</button>${c.status==='review'?`<button class="btn pri" data-act="campStatus" data-id="${id}" data-v="active"${dis('Campaigns',3)}>Approve campaign</button>`:''}${c.status==='active'?`<button class="btn" data-act="campStatus" data-id="${id}" data-v="paused"${dis('Campaigns',2)}>Pause</button>`:''}${c.status==='paused'?`<button class="btn" data-act="campStatus" data-id="${id}" data-v="active"${dis('Campaigns',2)}>Resume</button>`:''}</div>`)}
+function drawBrand(id){const b=bById[id];const cs=campaigns.filter(c=>c.brand===id);const a=agg(conv.filter(c=>c.brand===id));
+ openDrawer(`<h2>${E(b.name)} ${pill(b.status)}</h2><p class="mut mono">${b.id} · ${b.site}</p><dl class="kv2"><dt>Country</dt><dd>${b.country}</dd><dt>Industry</dt><dd>${b.industry}</dd><dt>Contact</dt><dd>${b.contact}</dd><dt>Account manager</dt><dd>${b.mgr}</dd><dt>Wallet</dt><dd>${usd(b.wallet,0)}</dd><dt>Approved spend</dt><dd>${usd(a.adv)}</dd><dt>Quality</dt><dd>${a.q.toFixed(0)}% approved</dd></dl><h3>Campaigns</h3>${cs.map(c=>`<div class="q" data-open="campaign:${c.id}"><span>${E(c.name)}</span><span class="grow"></span>${pill(c.status)}</div>`).join('')}${b.status==='pending'?`<div class="row sp"><button class="btn pri" data-act="brandApprove" data-id="${id}"${dis('Brands',3)}>Verify and approve brand</button></div>`:''}`)}
+function openSpec(s){const[t,id]=[s.slice(0,s.indexOf(':')),s.slice(s.indexOf(':')+1)];
+ if(t==='conv')drawConv(id);else if(t==='link')drawLink(id);else if(t==='creator'||t==='publisher'||t==='member')drawPartner(t,id);else if(t==='campaign')drawCampaign(id);else if(t==='brand')drawBrand(id);
+ else if(t==='comm'){const m=comms.find(x=>x.id===id);openDrawer(`<h2>${E(m.name)}</h2><p class="mut">Community ${m.id} · ${E(pById[m.pub].name)}</p>${members.filter(x=>x.comm===id).map(x=>`<div class="q" data-open="member:${x.id}"><span>${E(x.name)}</span><span class="grow dim">${x.channel}</span></div>`).join('')}`)}
+ else if(t==='click'){const cv=conv.find(x=>x.click===id);if(cv)drawConv(cv.id)}}
+
+/* ============ table configs ============ */
+const T={};
+T.brands=()=>({id:'brands',noun:'brands',rows:()=>brands.filter(b=>inScope(b.id)),open:r=>'brand:'+r.id,filters:[{name:'Status',opts:['active','pending'],fn:(r,v)=>r.status===v}],cols:[
+{t:'Brand ID',v:r=>r.id,m:1},{t:'Company',v:r=>r.name},{t:'Country',v:r=>r.country},{t:'Industry',v:r=>r.industry},{t:'Account manager',v:r=>r.mgr},{t:'Campaigns',v:r=>campaigns.filter(c=>c.brand===r.id).length,n:1},{t:'Active',v:r=>campaigns.filter(c=>c.brand===r.id&&c.status==='active').length,n:1},{t:'Approved results',v:r=>agg(conv.filter(c=>c.brand===r.id)).approved,n:1},{t:'Campaign spend',v:r=>agg(conv.filter(c=>c.brand===r.id)).adv.toFixed(2),n:1,h:r=>usd(agg(conv.filter(c=>c.brand===r.id)).adv)},{t:'Wallet',v:r=>r.wallet,n:1,h:r=>usd(r.wallet,0)},{t:'Status',v:r=>r.status,h:r=>pill(r.status)}]});
+T.campaigns=()=>({id:'campaigns',noun:'campaigns',rows:()=>campaigns.filter(c=>inScope(c.brand)),open:r=>'campaign:'+r.id,filters:[{name:'Status',opts:['active','paused','review','completed'],fn:(r,v)=>r.status===v},{name:'Category',opts:[...new Set(campaigns.map(c=>c.cat))],fn:(r,v)=>r.cat===v}],cols:[
+{t:'ID',v:r=>r.id,m:1},{t:'Campaign',v:r=>r.name},{t:'Brand',v:r=>bById[r.brand].name},{t:'Category',v:r=>r.cat},{t:'Model',v:r=>r.model},{t:'Price',v:r=>r.price,n:1,h:r=>usd(r.price)},{t:'Budget',v:r=>r.budget,n:1,h:r=>usd(r.budget,0)},{t:'Spent',v:r=>agg(cvOfLinks(links.filter(l=>l.camp===r.id).map(l=>l.id))).adv.toFixed(2),n:1,h:r=>{const s=agg(cvOfLinks(links.filter(l=>l.camp===r.id).map(l=>l.id))).adv;return usd(s,0)+' <span class="dim">('+(s/r.budget*100).toFixed(0)+'%)</span>'}},{t:'Partners',v:r=>links.filter(l=>l.camp===r.id).length,n:1},{t:'Status',v:r=>r.status,h:r=>pill(r.status)}]});
+const crRow=c=>({...c,s:pstat('creator',c.id)});
+T.creators=()=>({id:'creators',noun:'creators',rows:()=>creators.map(crRow),open:r=>'creator:'+r.id,filters:[{name:'Status',opts:['active','pending'],fn:(r,v)=>r.status===v}],cols:[
+{t:'ID',v:r=>r.id,m:1},{t:'Name',v:r=>r.name},{t:'Country',v:r=>r.country},{t:'Channel',v:r=>r.channel},{t:'KYC',v:r=>r.kyc,h:r=>pill(r.kyc)},{t:'Links',v:r=>r.s.links,n:1},{t:'Clicks',v:r=>r.s.clicks,n:1,h:r=>fmt(r.s.clicks)},{t:'Conversions',v:r=>r.s.n,n:1},{t:'Approved',v:r=>r.s.approved,n:1},{t:'Quality',v:r=>r.s.q.toFixed(0)+'%',n:1,s:r=>r.s.q},{t:'Earned',v:r=>r.s.pool.toFixed(2),n:1,h:r=>usd(r.s.pool),s:r=>r.s.pool},{t:'Updated by client report',v:r=>r.s.upd,n:1,h:r=>r.s.upd?`<span class="pill info">${r.s.upd}</span>`:'<span class="dim">0</span>'},{t:'Status',v:r=>r.status,h:r=>pill(r.status)}]});
+T.publishers=()=>({id:'publishers',noun:'publishers',rows:()=>pubs.map(p=>({...p,s:pstat('publisher',p.id),mem:members.filter(m=>m.pub===p.id).length})),open:r=>'publisher:'+r.id,cols:[
+{t:'ID',v:r=>r.id,m:1},{t:'Network',v:r=>r.name},{t:'Country',v:r=>r.country},{t:'Type',v:r=>r.type},{t:'Members',v:r=>r.mem,n:1},{t:'Links',v:r=>r.s.links,n:1},{t:'Clicks',v:r=>r.s.clicks,n:1,h:r=>fmt(r.s.clicks)},{t:'Conversions',v:r=>r.s.n,n:1},{t:'Approved',v:r=>r.s.approved,n:1},{t:'Earned',v:r=>r.s.pool.toFixed(2),n:1,h:r=>usd(r.s.pool),s:r=>r.s.pool},{t:'Payable',v:r=>r.s.unpaid.toFixed(2),n:1,h:r=>usd(r.s.unpaid),s:r=>r.s.unpaid},{t:'Updated by client report',v:r=>r.s.upd,n:1,h:r=>r.s.upd?`<span class="pill info">${r.s.upd}</span>`:'<span class="dim">0</span>'},{t:'Status',v:r=>r.status,h:r=>pill(r.status)}]});
+T.members=()=>({id:'members',noun:'members',rows:()=>members.map(m=>({...m,s:pstat('member',m.id)})),open:r=>'member:'+r.id,cols:[{t:'ID',v:r=>r.id,m:1},{t:'Name',v:r=>r.name},{t:'Network',v:r=>pById[r.pub].name},{t:'Community',v:r=>cmById[r.comm].name},{t:'Channel',v:r=>r.channel},{t:'Clicks',v:r=>r.s.clicks,n:1,h:r=>fmt(r.s.clicks)},{t:'Conversions',v:r=>r.s.n,n:1},{t:'Approved',v:r=>r.s.approved,n:1},{t:'Status',v:r=>r.status,h:r=>pill(r.status)}]});
+T.tracking=()=>({id:'tracking',noun:'tracking links',rows:()=>links.map(l=>({...l,a:agg(conv.filter(c=>c.link===l.id))})),open:r=>'link:'+r.id,filters:[{name:'Status',opts:['active','paused'],fn:(r,v)=>r.status===v},{name:'Campaign',opts:campaigns.map(c=>c.id),fn:(r,v)=>r.camp===v}],cols:[
+{t:'Link ID',v:r=>r.id,m:1},{t:'Campaign',v:r=>cpById[r.camp].name},{t:'Brand',v:r=>bById[cpById[r.camp].brand].name},{t:'Partner',v:r=>pname(r.ref)},{t:'Type',v:r=>r.ref.t},{t:'Channel',v:r=>r.channel},{t:'Short URL',v:r=>CFG.domain+'/r/'+r.code,m:1},{t:'Clicks',v:r=>r.clicks,n:1,h:r=>fmt(r.clicks)},{t:'Unique',v:r=>r.uniq,n:1,h:r=>fmt(r.uniq)},{t:'Conv.',v:r=>r.a.n,n:1},{t:'Approved',v:r=>r.a.approved,n:1},{t:'Rejected',v:r=>r.a.rejected,n:1},{t:'Conv. rate',v:r=>(r.a.n/r.clicks*100).toFixed(2)+'%',n:1,s:r=>r.a.n/r.clicks},{t:'Status',v:r=>r.status,h:r=>pill(r.status)}]});
+T.conversions=()=>({id:'conversions',noun:'conversions',size:15,sel:true,key:r=>r.id,rows:()=>conv.filter(c=>inScope(c.brand)),open:r=>'conv:'+r.id,filters:[{name:'Status',opts:['pending','approved','rejected'],fn:(r,v)=>r.status===v},{name:'Campaign',opts:campaigns.map(c=>c.id),fn:(r,v)=>r.camp===v},{name:'Source',opts:['tracking','client-report'],fn:(r,v)=>r.src===v}],cols:[
+{t:'Conversion',v:r=>r.id,m:1},{t:'Click ID',v:r=>r.click,m:1},{t:'Brand',v:r=>bById[r.brand].name},{t:'Campaign',v:r=>r.camp,m:1},{t:'Partner',v:r=>pname(lById[r.link].ref)},{t:'Event',v:r=>r.event},{t:'Date',v:r=>ymd(dayDate(r.d)),s:r=>-r.d},{t:'Amount',v:r=>cpById[r.camp].price,n:1,h:r=>usd(cpById[r.camp].price)},{t:'Status',v:r=>r.status,h:r=>pill(r.status)+(r.src==='client-report'?' <span class="pill info">client</span>':'')+(r.paid?' <span class="pill mute">paid</span>':'')},{t:'Reason',v:r=>r.reason}]});
+T.partnerEarn=()=>({id:'partnerEarn',noun:'partners',noCsv:false,rows:()=>[...creators.filter(c=>c.status==='active').map(c=>({t:'creator',id:c.id,name:c.name,kyc:c.kyc,s:pstat('creator',c.id)})),...pubs.map(p=>({t:'publisher',id:p.id,name:p.name,kyc:p.kyc,s:pstat('publisher',p.id)}))],open:r=>r.t+':'+r.id,cols:[
+{t:'Payee',v:r=>r.id,m:1},{t:'Name',v:r=>r.name},{t:'Type',v:r=>r.t},{t:'Approved earnings',v:r=>r.s.pool.toFixed(2),n:1,h:r=>usd(r.s.pool),s:r=>r.s.pool},{t:'Paid',v:r=>r.s.paid.toFixed(2),n:1,h:r=>usd(r.s.paid),s:r=>r.s.paid},{t:'Payable',v:r=>r.s.unpaid.toFixed(2),n:1,h:r=>usd(r.s.unpaid),s:r=>r.s.unpaid},{t:'Payout status',v:r=>payState(r),h:r=>pill(payState(r))},{t:'Action',v:r=>'',h:r=>payState(r)==='payable'?`<button class="btn sm pri" data-arm data-act="pay" data-t="${r.t}" data-id="${r.id}"${dis('Earnings',3)}>Approve payout</button>`:'<span class="dim">—</span>'}]});
+const payState=r=>r.kyc!=='verified'?'hold':r.s.unpaid>=CFG.minPayout?'payable':r.s.unpaid>0?'pending':'paid';
+T.campEarn=()=>({id:'campEarn',noun:'campaigns',rows:()=>campaigns.filter(c=>c.status!=='review').map(c=>({...c,a:agg(cvOfLinks(links.filter(l=>l.camp===c.id).map(l=>l.id)))})),open:r=>'campaign:'+r.id,cols:[
+{t:'Campaign',v:r=>r.id,m:1},{t:'Name',v:r=>r.name},{t:'Budget',v:r=>r.budget,n:1,h:r=>usd(r.budget,0)},{t:'Spent (approved)',v:r=>r.a.adv.toFixed(2),n:1,h:r=>usd(r.a.adv),s:r=>r.a.adv},{t:'Budget used',v:r=>(r.a.adv/r.budget*100).toFixed(1)+'%',n:1,s:r=>r.a.adv/r.budget},{t:'Pending value',v:r=>(r.a.pending*r.price).toFixed(2),n:1,h:r=>usd(r.a.pending*r.price),s:r=>r.a.pending*r.price},{t:'Rejected value',v:r=>(r.a.rejected*r.price).toFixed(2),n:1,h:r=>usd(r.a.rejected*r.price),s:r=>r.a.rejected*r.price},{t:'JobOrio commission',v:r=>canSee()?r.a.jo.toFixed(2):'',n:1,h:r=>joM(r.a.jo),s:r=>r.a.jo},{t:'Creator-side pool',v:r=>r.a.pool.toFixed(2),n:1,h:r=>usd(r.a.pool),s:r=>r.a.pool},{t:'Remaining budget',v:r=>(r.budget-r.a.adv).toFixed(2),n:1,h:r=>usd(r.budget-r.a.adv,0),s:r=>r.budget-r.a.adv}]});
+function ledgerRows(){const o=[];conv.forEach(cv=>{if(cv.status!=='approved')return;const e=earn(cv),l=lById[cv.link],ow=owner(l);const dt=ymd(dayDate(cv.d));
+ o.push({d:cv.d,date:dt,type:'Advertiser billable',ref:cv.id,party:bById[cv.brand].name,amt:e.adv,k:'adv'},{d:cv.d,date:dt,type:'JobOrio commission',ref:cv.id,party:'JobOrio',amt:e.jo,k:'jo'},{d:cv.d,date:dt,type:'Partner earning',ref:cv.id,party:ow.t==='creator'?cById[ow.id].name:pById[ow.id].name,amt:e.pool,k:'pool'})});
+ payouts.forEach(p=>o.push({d:p.d,date:ymd(dayDate(p.d)),type:'Payout completed',ref:p.id,party:p.owner.t==='creator'?cById[p.owner.id].name:pById[p.owner.id].name,amt:-p.amount,k:'pay'}));
+ adjustments.forEach(a=>o.push({d:a.d,date:ymd(dayDate(a.d)),type:'Reversal',ref:a.cv,party:a.party,amt:-a.amt,k:'rev',note:a.note}));
+ return o.sort((x,y)=>x.d-y.d)}
+T.ledger=()=>({id:'ledger',noun:'ledger entries',size:15,rows:ledgerRows,cols:[{t:'Date',v:r=>r.date,s:r=>-r.d},{t:'Entry type',v:r=>r.type},{t:'Reference',v:r=>r.ref,m:1},{t:'Party',v:r=>r.party},{t:'Amount',v:r=>r.k==='jo'&&!canSee()?'':r.amt.toFixed(2),n:1,h:r=>r.k==='jo'?joM(r.amt):(r.amt<0?'<span style="color:var(--bad)">−'+usd(-r.amt)+'</span>':usd(r.amt)),s:r=>r.amt}]});
+T.fraud=()=>({id:'fraud',noun:'alerts',rows:()=>fraud,open:r=>'link:'+r.link,cols:[{t:'Alert',v:r=>r.id,m:1},{t:'Link',v:r=>r.link,m:1},{t:'Campaign',v:r=>cpById[lById[r.link].camp].name},{t:'Risk score',v:r=>r.score,n:1,h:r=>`<span style="color:${r.score>70?'var(--bad)':r.score>55?'var(--warn)':'var(--mut)'}">${r.score}</span>`},{t:'Signals',v:r=>r.signals},{t:'Date',v:r=>ymd(dayDate(r.date))},{t:'Note',v:r=>r.note},{t:'Status',v:r=>r.status,h:r=>pill(r.status)},{t:'Action',v:r=>'',h:r=>r.status==='resolved'?'<span class="dim">—</span>':`<button class="btn sm" data-act="cyc" data-k="fraud" data-id="${r.id}"${dis('Fraud & Complaints',2)}>${r.status==='open'?'Start investigation':'Mark resolved'}</button>`}]});
+T.complaints=()=>({id:'complaints',noun:'complaints',rows:()=>complaints.filter(c=>inScope(c.brand)),cols:[{t:'Complaint',v:r=>r.id,m:1},{t:'Brand',v:r=>bById[r.brand].name},{t:'Campaign',v:r=>r.camp,m:1},{t:'Issue',v:r=>r.cat},{t:'Priority',v:r=>r.priority},{t:'Reported',v:r=>ymd(dayDate(r.date))},{t:'Status',v:r=>r.status,h:r=>pill(r.status)},{t:'Action',v:r=>'',h:r=>r.status==='resolved'?'<span class="dim">—</span>':`<button class="btn sm" data-act="cyc" data-k="complaints" data-id="${r.id}"${dis('Fraud & Complaints',2)}>${r.status==='open'?'Start investigation':'Mark resolved'}</button>`}]});
+T.audit=()=>({id:'audit',noun:'audit entries',rows:()=>AUD,cols:[{t:'When',v:r=>r.at},{t:'Who',v:r=>r.w},{t:'Action',v:r=>r.a},{t:'Target',v:r=>r.t}]});
+
+/* ============ pages ============ */
+const head=(t,p,right)=>`<div class="head"><div><h1>${t}</h1>${p?`<p>${p}</p>`:''}</div><div class="row">${right||''}</div></div>`;
+function lineChart(days){const Wd=720,H=240,pl=48,pr=44,pt=14,pb=26;const nice=(v,n)=>{const x=Math.max(v,1)/n;const p=Math.pow(10,Math.floor(Math.log10(x)));const m=x/p;const s=(m<=1?1:m<=2?2:m<=5?5:10)*p;return Math.max(1,s)*n};
+ const mc=nice(Math.max(...days.map(d=>d.clicks)),4),mv=nice(Math.max(...days.map(d=>d.conv),1),4);const n=days.length;const X=i=>pl+(n>1?i/(n-1):.5)*(Wd-pl-pr),Yc=v=>H-pb-(v/mc)*(H-pb-pt),Yv=v=>H-pb-(v/mv)*(H-pb-pt);
+ let g='';for(let i=0;i<=4;i++){const y=H-pb-i/4*(H-pb-pt);g+=`<line x1="${pl}" x2="${Wd-pr}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${pl-6}" y="${y+3}" text-anchor="end">${fmt(mc*i/4)}</text><text x="${Wd-pr+6}" y="${y+3}" style="fill:var(--acc2)">${fmt(mv*i/4)}</text>`}
+ const pc=days.map((d,i)=>`${X(i).toFixed(1)},${Yc(d.clicks).toFixed(1)}`).join(' '),pv=days.map((d,i)=>`${X(i).toFixed(1)},${Yv(d.conv).toFixed(1)}`).join(' ');
+ const area=n>1?`<polygon points="${pl},${H-pb} ${pc} ${X(n-1)},${H-pb}" fill="var(--info)" opacity=".13"/>`:'';
+ const lab=[0,Math.floor((n-1)/2),n-1].filter((v,i,a)=>a.indexOf(v)===i).map(i=>`<text x="${X(i)}" y="${H-8}" text-anchor="${i===0&&n>1?'start':i===n-1&&n>1?'end':'middle'}">${days[i].l}</text>`).join('');
+ const last=days[n-1];return`<svg class="ch" viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Clicks and conversions per day">${g}${area}<polyline points="${pc}" fill="none" stroke="var(--info)" stroke-width="1.6"/><polyline points="${pv}" fill="none" stroke="var(--acc)" stroke-width="1.8"/><circle cx="${X(n-1)}" cy="${Yv(last.conv)}" r="3.5" fill="var(--acc)"/><circle cx="${X(n-1)}" cy="${Yc(last.clicks)}" r="3" fill="var(--info)"/>${lab}</svg>`}
+PAGES={};
+PAGES.overview={t:'Overview',mod:'',f(){const st=stats(),ag=st.ag,cs=st.cs;const rangeTxt=$('#rangeSel').selectedOptions[0].textContent;const pend25=conv.filter(c=>c.status==='pending').length;
+ const cats={};cs.forEach(c=>{const k=cpById[c.camp].cat;cats[k]=cats[k]||[];cats[k].push(c)});const catRows=Object.entries(cats).map(([k,v])=>[k,agg(v).adv]).sort((a,b)=>b[1]-a[1]);
+ const pp={};cs.filter(c=>c.status==='approved').forEach(c=>{const o=owner(lById[c.link]);const k=o.t+':'+o.id;pp[k]=(pp[k]||0)+earn(c).pool});const top=Object.entries(pp).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([k,v])=>{const[t,id]=k.split(':');return[t==='creator'?cById[id].name:pById[id].name,v]});
+ const payReady=[...creators,...pubs].filter(x=>x.status==='active').map(x=>({t:x.id.startsWith('CR')?'creator':'publisher',id:x.id,kyc:x.kyc,s:pstat(x.id.startsWith('CR')?'creator':'publisher',x.id)})).filter(r=>payState(r)==='payable').length;
+ const openFr=fraud.filter(f=>f.status!=='resolved').length,openCc=complaints.filter(c=>c.status!=='resolved').length,failing=apis.filter(a=>a.status==='failing').length;
+ const total=ag.n||1;const seg=(k,c)=>`<i style="width:${ag[k]/total*100}%;background:${c}" title="${k} ${ag[k]}"></i>`;
+ const att=[['Brand approvals waiting',brands.filter(b=>b.status==='pending').length,'brands','var(--warn)'],['Campaigns under review',campaigns.filter(c=>c.status==='review').length,'campaigns','var(--warn)'],['Creators waiting for approval',creators.filter(c=>c.status==='pending').length,'creators','var(--warn)'],['Conversions awaiting a decision',pend25,'import','var(--acc)'],['Payouts ready to approve',payReady,'earnings','var(--good)'],['Open fraud alerts',openFr,'quality','var(--bad)'],['Open content complaints',openCc,'quality','var(--bad)'],['Client API links failing',failing,'clientapi','var(--bad)']];
+ return `${head('Operations overview',`${rangeTxt} · reporting timezone ${CFG.tz.replace('_',' ')}`,`<button class="btn" data-go="import">Match a client report</button><button class="btn" data-go="clientapi">Add client API link</button><button class="btn pri" data-go="subadmins">Add sub-admin</button>`)}
+ <div class="g gk">${kpi('Clicks',fmt(st.clicks),'all tracked links','tracking','hero')}${kpi('Unique clicks',fmt(st.uniq),(AVGUQ*100).toFixed(0)+'% of clicks','tracking')}${kpi('Raw conversions',fmt(ag.n),'before validation','conversions')}${kpi('Approved',fmt(ag.approved),ag.q.toFixed(0)+'% quality','conversions')}${kpi('Advertiser billable',usd(ag.adv,0),'approved only','earnings','hero')}${kpi('JobOrio commission',canSee()?usd(ag.jo,0):'<span class="mask">hidden</span>',Math.round(CFG.commission*100)+'% default','earnings')}</div>
+ <div class="g gk sp">${kpi('Pending',fmt(ag.pending),'awaiting decision','conversions','sm')}${kpi('Rejected',fmt(ag.rejected),'with reasons','conversions','sm')}${kpi('Creator-side pool',usd(ag.pool,0),Math.round((1-CFG.commission)*100)+'% default','earnings','sm')}${kpi('Pending payouts',usd(ag.unpaid,0),'approved, not paid','earnings','sm')}${kpi('Completed payouts',usd(ag.paid,0),'in this range','earnings','sm')}${kpi('Cost per approved',ag.approved?usd(ag.adv/ag.approved):'—','advertiser side','reports','sm')}</div>
+ <div class="g g21 sp"><div class="card"><h3>Clicks and conversions <span class="lg"><span><b style="background:var(--info)"></b>Clicks (left)</span><span><b style="background:var(--acc)"></b>Conversions (right)</span></span></h3>${lineChart(st.days)}${st.a>89?'<p class="dim">Chart covers the 90 days of data in this prototype.</p>':''}</div>
+ <div class="card"><h3>Conversion status<a data-go="conversions" href="javascript:void(0)">Open</a></h3><div class="stk">${seg('approved','var(--good)')}${seg('pending','var(--warn)')}${seg('rejected','var(--bad)')}</div><div class="lg"><span><b style="background:var(--good)"></b>Approved ${ag.approved}</span><span><b style="background:var(--warn)"></b>Pending ${ag.pending}</span><span><b style="background:var(--bad)"></b>Rejected ${ag.rejected}</span></div>
+ <h3 class="sp">Billable by category</h3>${hbar(catRows,v=>usd(v,0))||'<p class="dim">No approved results in this range.</p>'}</div></div>
+ <div class="g g3 sp"><div class="card"><h3>Needs attention</h3>${att.map(a=>`<button class="q" data-go="${a[2]}"><span class="dot" style="background:${a[1]?a[3]:'var(--line2)'}"></span><span class="n">${a[1]}</span><span class="grow">${a[0]}</span><span class="dim">›</span></button>`).join('')}</div>
+ <div class="card"><h3>Top earners in range<a href="javascript:void(0)" data-go="earnings">All</a></h3>${hbar(top,v=>usd(v,0))||'<p class="dim">No approved earnings in this range.</p>'}
+ <h3 class="sp">Who gets what</h3><div class="stk"><i style="width:${CFG.commission*100}%;background:var(--acc)"></i><i style="flex:1;background:var(--info)"></i></div><div class="lg"><span><b style="background:var(--acc)"></b>JobOrio ${canSee()?Math.round(CFG.commission*100)+'%':'hidden'}</span><span><b style="background:var(--info)"></b>Creator-side ${canSee()?Math.round((1-CFG.commission)*100)+'%':'—'} (publisher and members come out of this)</span></div></div>
+ <div class="card"><h3>Client data feeds<a href="javascript:void(0)" data-go="clientapi">Manage</a></h3>${apis.map(a=>`<button class="q" data-go="clientapi"><span class="dot" style="background:${a.status==='failing'?'var(--bad)':a.status==='active'?'var(--good)':'var(--dim)'}"></span><span class="grow">${E(a.name)}<br><span class="dim">${a.type} · last ${a.last}</span></span>${pill(a.status)}</button>`).join('')}
+ <h3 class="sp">Latest client report</h3>${imports[0]?`<p class="mut" style="margin:0">${E(imports[0].file)}: ${imports[0].changed} conversions updated, ${imports[0].unmatched} not found. ${E(imports[0].at)}</p>`:'<p class="dim" style="margin:0">No client report matched yet. Upload one on Data Import.</p>'}</div></div>
+ <div class="card sp"><h3>Everything in the network</h3><div class="ent">${[['Brands',brands.length,'brands'],['Campaigns',campaigns.length,'campaigns'],['Creators',creators.length,'creators'],['Publishers',pubs.length,'publishers'],['Network members',members.length,'publishers'],['Communities',comms.length,'publishers'],['Tracking links',links.length,'tracking'],['Sub-admins',subs.length,'subadmins'],['API links',apis.length,'clientapi'],['Audit entries',AUD.length,'audit']].map(e=>`<button data-go="${e[2]}"><b>${e[1]}</b><span>${e[0]}</span></button>`).join('')}</div></div>`}};
+const listPage=(t,sub,mod,key,extra)=>({t,mod,f(){return head(t,sub)+(extra?extra():'')+tableHTML(T[key]())}});
+PAGES.brands=listPage('Brands','Click a brand for profile, campaigns, results and approval.','Brands','brands');
+PAGES.campaigns=listPage('Campaigns','One campaign record for the whole business. Click a row for terms, budget and status actions.','Campaigns','campaigns');
+PAGES.creators={t:'Creators',mod:'Partners',f(){return head('Creators','Numbers here include conversions updated from client reports.')+impBanner()+tableHTML(T.creators())}};
+PAGES.publishers={t:'Publishers',mod:'Partners',f(){return head('Publishers and network','Publisher totals include their network members. Member financials stay hidden in the member portal.')+impBanner()+tableHTML(T.publishers())+'<h2 class="sp" style="margin:18px 0 8px">Network members</h2>'+tableHTML(T.members())}};
+PAGES.tracking=listPage('Tracking links','Every link has its own click and conversion history. Click a link for UTM values, devices and money.','Tracking','tracking');
+function impBanner(){const i=imports[0];return i?`<div class="banner ok">Last client report applied: <b>${E(i.file)}</b> · ${i.changed} conversions updated · ${E(i.at)} <button class="btn sm" data-go="portals">See it in the partner portals</button></div>`:''}
+PAGES.conversions={t:'Conversions',mod:'Conversions',f(){const n=(SEL.conversions||new Set()).size;return head('Conversions','Verification, approval and billing are separate steps. Every decision is written to the audit log.',`<span class="dim" id="selN">${n} selected</span><select id="bulkReason" aria-label="Reason">${['Duplicate registration','Invalid phone','Ineligible location','Incomplete application','Existing customer','Suspicious activity'].map(r=>`<option>${r}</option>`).join('')}</select><button class="btn" data-act="bulk" data-v="rejected"${dis('Conversions',2)}>Reject selected</button><button class="btn pri" data-act="bulk" data-v="approved"${dis('Conversions',2)}>Approve selected</button>`)+tableHTML(T.conversions())}};
+PAGES.earnings={t:'Earnings & payouts',mod:'Earnings',f(){const a=agg(conv);const ready=[...creators.filter(c=>c.status==='active').map(c=>({t:'creator',id:c.id,kyc:c.kyc,s:pstat('creator',c.id)})),...pubs.map(p=>({t:'publisher',id:p.id,kyc:p.kyc,s:pstat('publisher',p.id)}))].filter(r=>payState(r)==='payable').reduce((s,r)=>s+r.s.unpaid,0);
+ return head('Earnings and payouts',`Minimum payout ${usd(CFG.minPayout,0)}. Payouts mark the underlying conversions as paid, so a later reversal is flagged.`)+`<div class="g gk">${kpi('Advertiser billable',usd(a.adv,0),'all approved','earnings')}${kpi('JobOrio commission',canSee()?usd(a.jo,0):'<span class="mask">hidden</span>','','ledger')}${kpi('Creator-side pool',usd(a.pool,0),'','earnings')}${kpi('Paid out',usd(a.paid,0),'','ledger')}${kpi('Ready to pay',usd(ready,0),'meets minimum, KYC verified','earnings','hero')}</div><h2 class="sp" style="margin:16px 0 8px">Partner payables</h2>${tableHTML(T.partnerEarn())}<h2 style="margin:18px 0 8px">Campaign financial summary</h2>${tableHTML(T.campEarn())}`}};
+PAGES.ledger=listPage('Financial ledger','Built from approved conversions, payouts and reversals. Corrections are new entries, never edits.','Earnings','ledger');
+PAGES.quality={t:'Fraud & complaints',mod:'Fraud & Complaints',f(){return head('Fraud monitoring and content complaints','Risk signals are indicators, not proof. Nothing is rejected automatically from one signal.')+'<h2 style="margin:0 0 8px">Fraud alerts</h2>'+tableHTML(T.fraud())+'<h2 style="margin:18px 0 8px">Content complaints</h2>'+tableHTML(T.complaints())}};
+PAGES.audit=listPage('Audit log','Every approval, payout, import, permission and setting change.','Audit','audit');
+PAGES.reports={t:'Reports',mod:'Reports',f(){const R2={brands:'Brand master',campaigns:'Campaign master',tracking:'Tracking links',conversions:'Conversions',creators:'Creator master',publishers:'Publisher master',members:'Network members',partnerEarn:'Partner earnings and payables',campEarn:'Campaign financials',ledger:'Financial ledger',fraud:'Fraud alerts',complaints:'Content complaints',audit:'Audit trail'};
+ const k=S.rep in R2?S.rep:'conversions';return head('Reports','Pick a report, filter and sort it, then copy every filtered record as CSV. Excel and PDF files are generated by the backend in the live build.',`<select id="repSel" aria-label="Report">${Object.entries(R2).map(([id,n])=>`<option value="${id}" ${id===k?'selected':''}>${n}</option>`).join('')}</select>`)+tableHTML(T[k]())}};
+
+/* distribution */
+PAGES.distribution={t:'Campaign distribution',mod:'Distribution',f(){const c=cpById[S.dcamp];const asg=new Set(links.filter(l=>l.camp===c.id).map(l=>l.ref.t+':'+l.ref.id));
+ const pool=[...creators.filter(x=>x.status==='active').map(x=>({t:'creator',id:x.id,name:x.name,country:x.country,channel:x.channel})),...pubs.map(x=>({t:'publisher',id:x.id,name:x.name,country:x.country,channel:'Network'})),...members.map(x=>({t:'member',id:x.id,name:x.name,country:x.country,channel:x.channel}))].filter(p=>!S.dmatch||p.country===c.country);
+ return head('Campaign distribution','JobOrio picks the partners. Brands never see this screen.',`<select id="dcSel" aria-label="Campaign">${campaigns.filter(x=>x.status!=='review').map(x=>`<option value="${x.id}" ${x.id===c.id?'selected':''}>${x.id} · ${E(x.name)}</option>`).join('')}</select><label class="row"><input type="checkbox" id="dMatch" ${S.dmatch?'checked':''}> Only partners in ${E(c.country)}</label><button class="btn pri" data-act="assign"${dis('Distribution',2)}>Assign selected</button>`)+
+ `<div class="card" style="margin-bottom:12px"><div class="row"><span><b>${E(bById[c.brand].name)}</b> · ${c.cat} · ${c.model} ${usd(c.price)}</span><span class="grow"></span><span>Budget ${usd(c.budget,0)}</span>${pill(c.status)}<span class="dim">${asg.size} partners assigned</span></div></div>
+ <div class="tscroll"><table><thead><tr><th class="nosort"></th><th class="nosort">Partner</th><th class="nosort">Type</th><th class="nosort">Country</th><th class="nosort">Channel</th><th class="nosort num">Quality</th><th class="nosort num">Clicks (all campaigns)</th><th class="nosort">Assignment</th></tr></thead><tbody>${pool.map(p=>{const s=pstat(p.t,p.id),k=p.t+':'+p.id,a=asg.has(k);return`<tr><td><input type="checkbox" data-dist="${k}" ${a?'disabled checked':''} aria-label="Select ${E(p.name)}"></td><td>${pnLink(p.t,p.id,p.name)}</td><td>${p.t}</td><td>${p.country}</td><td>${p.channel}</td><td class="num">${s.approved+s.rejected?s.q.toFixed(0)+'%':'—'}</td><td class="num">${fmt(s.clicks)}</td><td>${a?'<span class="pill good">Assigned</span>':'<span class="dim">Not assigned</span>'}</td></tr>`}).join('')}</tbody></table></div>`}};
+
+/* portals preview */
+PAGES.portals={t:'Partner portals',mod:'Partners',f(){const p=S.portal;const opts={creator:creators.filter(c=>c.status==='active'),publisher:pubs,member:members};
+ if(!opts[p.mode].find(x=>x.id===p.id))p.id=opts[p.mode][0].id;const o=opts[p.mode].find(x=>x.id===p.id);const s=pstat(p.mode,p.id);const cs=cvOfLinks(linksOf(p.mode,p.id).map(l=>l.id));const upd=cs.filter(c=>c.upd);
+ const rows=cs.slice(0,12);const money=p.mode!=='member';
+ return head('Partner portals','What each partner sees. Client report matches show up here immediately.',`<div class="chips">${['creator','publisher','member'].map(m=>`<button class="chip ${p.mode===m?'on':''}" data-pm="${m}">${m==='member'?'Network member':m[0].toUpperCase()+m.slice(1)} portal</button>`).join('')}</div><select id="pSel" aria-label="Partner">${opts[p.mode].map(x=>`<option value="${x.id}" ${x.id===p.id?'selected':''}>${E(x.name)}</option>`).join('')}</select>`)+
+ `<div class="card"><div class="row"><h2>${E(o.name)}</h2><span class="dim mono">${o.id}</span><span class="grow"></span><span class="dim">${p.mode==='creator'?'Creator portal':p.mode==='publisher'?'Publisher portal':'Network member portal'}</span></div>
+ ${upd.length?`<div class="banner ok sp">${upd.length} conversions on your links were updated from a client report (${E(upd[0].upd.file)}).</div>`:''}
+ <div class="g gk sp">${kpi('Clicks',fmt(s.clicks),'','portals','sm')}${kpi('Unique clicks',fmt(s.uniq),'','portals','sm')}${kpi('Conversions',s.n,'','portals','sm')}${kpi('Approved',s.approved,s.q.toFixed(0)+'% quality','portals','sm')}${kpi('Pending',s.pending,'','portals','sm')}${money?kpi('My earnings',usd(s.pool),'approved','portals','sm')+kpi('Payable now',usd(s.unpaid),'','portals','sm'):''}</div>
+ ${p.mode==='publisher'?`<div class="g g2 sp"><div class="card"><h3>Your allocation</h3><dl class="kv2"><dt>Network pool</dt><dd>${usd(s.pool)}</dd><dt>Member allocations</dt><dd>${usd(s.mem)}</dd><dt>You keep</dt><dd>${usd(s.pool-s.mem)}</dd><dt>JobOrio commission</dt><dd class="mask">not shown to publishers</dd></dl></div><div class="card"><h3>Network members</h3>${members.filter(m=>m.pub===p.id).map(m=>{const ms=pstat('member',m.id);return`<div class="q"><span>${E(m.name)}</span><span class="grow dim">${m.channel}</span><span class="mono">${fmt(ms.clicks)} clk · ${ms.approved} appr</span></div>`}).join('')}</div></div>`:''}
+ ${p.mode==='member'?`<div class="banner sp" style="background:var(--s2);border-color:var(--line2);color:var(--mut)">Prices, commissions, earnings and payouts are not shown to network members.</div>`:''}
+ <h3 class="sp">Latest conversions</h3><div class="tscroll"><table><thead><tr><th class="nosort">Conversion</th><th class="nosort">Date</th><th class="nosort">Event</th>${money?'<th class="nosort num">Reward</th>':''}<th class="nosort">Status</th><th class="nosort">Source</th></tr></thead><tbody>${rows.map(c=>`<tr><td class="mono">${c.id}</td><td>${ymd(dayDate(c.d))}</td><td>${c.event}</td>${money?`<td class="num">${c.status==='approved'?usd(p.mode==='publisher'?earn(c).pool:earn(c).pool):'—'}</td>`:''}<td>${pill(c.status)}</td><td>${c.upd?'<span class="pill info">Client report</span>':'<span class="dim">Tracking</span>'}</td></tr>`).join('')}</tbody></table></div></div>`}};
+
+/* sub-admins */
+const matrixHTML=p=>MODS.map(m=>`<tr><td>${m}</td><td><select data-mod="${E(m)}" aria-label="${E(m)} access">${LV.map((l,i)=>`<option value="${i}" ${(p[m]||0)===i?'selected':''}>${l}</option>`).join('')}</select></td></tr>`).join('');
+PAGES.subadmins={t:'Sub-admins',mod:'Sub-Admins',f(){const inv=S.invite;
+ return head('Sub-admins','Give each team member exactly the modules they run. Use “View as” in the top bar to see the portal through their permissions.')+
+ (inv?`<div class="banner ok">Invite created for <b>${E(inv.name)}</b>. Send this link; it works once. <span class="secret" style="color:var(--fg)">${E(inv.url)}</span><button class="btn sm" data-act="copy" data-v="${E(inv.url)}">Copy invite</button></div>`:'')+
+ `<div class="g gf"><div class="card"><h3>Create sub-admin</h3><div class="g" style="gap:10px"><label class="f">Full name<input id="sa-name" placeholder="e.g. Neha Kulkarni"></label><label class="f">Work email<input id="sa-email" type="email" placeholder="name@joborio.com"></label><label class="f">Role template<select id="sa-role">${Object.keys(TPL).map(r=>`<option>${r}</option>`).join('')}</select></label><label class="f">Brand scope<select id="sa-scope"><option>All brands</option>${brands.map(b=>`<option value="${b.id}">${E(b.name)}</option>`).join('')}</select></label>
+ <div class="mx"><table><tbody id="matrix">${matrixHTML(TPL.Operations)}</tbody></table></div>
+ <label class="row"><input type="checkbox" id="sa-see"> Can see JobOrio commission and margins</label><label class="row"><input type="checkbox" id="sa-exp" checked> Can export data</label><label class="row"><input type="checkbox" id="sa-tfa" checked> Require two-factor sign-in</label>
+ <button class="btn pri" data-act="mkSub"${dis('Sub-Admins',3)}>Create and get invite link</button></div></div>
+ <div class="card"><h3>Team (${subs.length+1})</h3><div class="tscroll"><table><thead><tr><th class="nosort">Name</th><th class="nosort">Role</th><th class="nosort">Access</th><th class="nosort">Commission</th><th class="nosort">2FA</th><th class="nosort">Status</th><th class="nosort">Last active</th><th class="nosort">Actions</th></tr></thead><tbody>
+ <tr><td><b>You</b><br><span class="dim">Owner</span></td><td>Super Admin</td><td>All modules, full</td><td>Visible</td><td>On</td><td>${pill('active')}</td><td>Now</td><td>—</td></tr>
+ ${subs.map(u=>{const n=Object.values(u.perms).filter(v=>v>0).length;return`<tr><td><b>${E(u.name)}</b><br><span class="dim">${E(u.email)}</span></td><td>${E(u.role)}</td><td>${n} of ${MODS.length} modules<br><span class="dim">${E(u.scope==='All brands'?'All brands':bById[u.scope]?.name||u.scope)}</span></td><td>${u.see?'Visible':'<span class="mask">hidden</span>'}</td><td>${u.tfa?'On':'<span class="pill warn">Off</span>'}</td><td>${pill(u.status)}</td><td>${E(u.last)}</td><td><div class="row"><button class="btn sm" data-act="viewAs" data-id="${u.id}">View as</button><button class="btn sm" data-act="subToggle" data-id="${u.id}"${dis('Sub-Admins',3)}>${u.status==='suspended'?'Reactivate':'Suspend'}</button><button class="btn sm" data-arm data-act="subDel" data-id="${u.id}"${dis('Sub-Admins',3)}>Remove</button></div></td></tr>`}).join('')}</tbody></table></div>
+ <h3 class="sp">Who can see what</h3><div class="tscroll"><table><thead><tr><th class="nosort">Module</th>${subs.map(u=>`<th class="nosort">${E(u.name.split(' ')[0])}</th>`).join('')}</tr></thead><tbody>${MODS.map(m=>`<tr><td>${m}</td>${subs.map(u=>`<td>${LV[u.perms[m]||0]}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div></div>`}};
+
+/* client API links */
+const apiBase=()=>'https://'+CFG.domain;
+const apiEndpoint=a=>a.type.startsWith('Postback')?`${apiBase()}/v1/postback/${a.token}?click_id={click_id}&event={event}&status={status}&payout={payout}`:a.type.startsWith('Webhook')?`${apiBase()}/v1/webhooks/${a.token}`:a.type.startsWith('Report')?(a.url||''):`${apiBase()}/v1/upload/${a.token}`;
+PAGES.clientapi={t:'Client API links',mod:'Client API',f(){const rv=S.reveal;const ok=apis.reduce((s,a)=>s+a.ok,0),fl=apis.reduce((s,a)=>s+a.fail,0);
+ return head('Client API links','Give each brand one link. Their system posts results to us, or we pull their report on a schedule. Matched results flow to creators and publishers.')+
+ (rv?`<div class="banner"><div><b>Save these now.</b> They are shown once and cannot be read again.<div class="secret sp">API key: ${E(rv.key)}</div><div class="secret" style="margin-top:6px">Signing secret: ${E(rv.secret)}</div></div><button class="btn sm" data-act="copy" data-v="${E('API key: '+rv.key+'\nSigning secret: '+rv.secret)}">Copy both</button><button class="btn sm" data-act="dismissReveal">I saved them</button></div>`:'')+
+ `<div class="g gk" style="margin-bottom:12px">${kpi('Links',apis.length,apis.filter(a=>a.status==='active').length+' active','clientapi','sm')}${kpi('Successful calls',fmt(ok),'all time','clientapi','sm')}${kpi('Failed calls',fmt(fl),'check the event log','clientapi','sm')}</div>
+ <div class="g gf"><div class="card"><h3>New client link</h3><div class="g" style="gap:10px"><label class="f">Link name<input id="ap-name" placeholder="e.g. Taskly daily leads"></label><label class="f">Brand<select id="ap-brand">${brands.filter(b=>b.status==='active').map(b=>`<option value="${b.id}">${E(b.name)}</option>`).join('')}</select></label><label class="f">How does the client send data?<select id="ap-type"><option>Postback (S2S)</option><option>Webhook (HMAC)</option><option>Report URL (pull)</option><option>Raw file drop</option></select></label>
+ <label class="f" id="ap-urlbox" hidden>Client report URL (CSV, XML, JSON, Excel or Google Sheet)<input id="ap-url" placeholder="https://client.com/reports/leads.csv"></label>
+ <label class="f">Match results using<select id="ap-field"><option>Click ID</option><option>Conversion ID</option><option>Sub ID</option><option>Email</option></select></label><label class="f">Status values that mean approved<input id="ap-appr" value="approved, valid, qualified"></label><label class="f">Schedule<select id="ap-sched"><option>Real time</option><option>Hourly</option><option>Daily 06:00</option></select></label>
+ <button class="btn pri" data-act="mkApi"${dis('Client API',2)}>Create link</button></div></div>
+ <div>${apis.map(a=>`<div class="apic"><div class="row"><b>${E(a.name)}</b>${pill(a.status)}<span class="pill mute">${a.type}</span><span class="grow"></span><span class="dim">${E(bById[a.brand].name)}</span></div>
+ <div class="secret sp">${E(apiEndpoint(a))}</div>
+ <div class="row sp dim"><span>Key jo_live_••••${a.keyLast}</span><span>Match: ${a.field}</span><span>Approved = ${E(a.appr)}</span><span>${a.sched}</span></div>
+ <div class="row dim"><span>${fmt(a.ok)} ok</span><span style="color:${a.fail?'var(--bad)':'inherit'}">${a.fail} failed</span><span>Last call ${a.last}</span>${a.err?`<span style="color:var(--bad)">${E(a.err)}</span>`:''}</div>
+ <div class="row sp"><button class="btn sm" data-act="copy" data-v="${E(apiEndpoint(a))}">Copy endpoint</button><button class="btn sm" data-act="apiTest" data-id="${a.id}">Send test event</button>${a.type.startsWith('Report')?`<button class="btn sm pri" data-act="apiFetch" data-id="${a.id}">Fetch report now</button>`:''}<button class="btn sm" data-arm data-act="apiRotate" data-id="${a.id}"${dis('Client API',2)}>Rotate secret</button><button class="btn sm" data-act="apiToggle" data-id="${a.id}"${dis('Client API',2)}>${a.status==='disabled'?'Enable':'Disable'}</button><button class="btn sm" data-arm data-act="apiDel" data-id="${a.id}"${dis('Client API',3)}>Delete</button></div></div>`).join('')}
+ <p class="dim">Prototype note: test events and “Fetch report now” are simulated here. In the live build the server calls the client URL on schedule and verifies signed webhooks (HMAC-SHA256, timestamp, replay protection).</p></div></div>
+ <h2 style="margin:18px 0 8px">Event log</h2><div class="tscroll"><table><thead><tr><th class="nosort">When</th><th class="nosort">Link</th><th class="nosort">Direction</th><th class="nosort">Code</th><th class="nosort">Message</th></tr></thead><tbody>${evlog.slice(0,12).map(e=>`<tr><td>${E(e.at)}</td><td class="mono">${e.api}</td><td>${e.dir}</td><td><span class="pill ${e.code<300?'good':'bad'}">${e.code}</span></td><td>${E(e.msg)}</td></tr>`).join('')}</tbody></table></div>`}};
+
+/* platform config */
+PAGES.platform={t:'Platform settings',mod:'Config',f(){const legacy=conv.filter(c=>c.rule&&c.rule.c!==CFG.commission).length;const ro=lvl('Config')>=3;
+ return head('Platform settings','Changes apply to new approvals only. Conversions already approved keep the terms recorded when they were approved.')+`<div class="card" style="max-width:720px"><div class="fgrid"><label class="f">JobOrio commission (%)<input id="cf-c" type="number" min="0" max="60" value="${CFG.commission*100}" ${ro?'':'disabled'}></label><label class="f">Creator-side pool (%)<input id="cf-p" value="${Math.round((1-CFG.commission)*100)}" disabled></label><label class="f">Member share of pool (%)<input id="cf-m" type="number" min="0" max="90" value="${CFG.memberShare*100}" ${ro?'':'disabled'}></label><label class="f">Minimum payout (USD)<input id="cf-min" type="number" min="1" value="${CFG.minPayout}" ${ro?'':'disabled'}></label><label class="f">Attribution window (days)<input id="cf-w" type="number" min="1" value="${CFG.attrDays}" ${ro?'':'disabled'}></label><label class="f">Tracking domain<input id="cf-d" value="${E(CFG.domain)}" ${ro?'':'disabled'}></label><label class="f">Reporting timezone<select id="cf-tz" ${ro?'':'disabled'}>${['Asia/Kolkata','UTC','Europe/London','America/New_York','Asia/Singapore'].map(z=>`<option ${z===CFG.tz?'selected':''}>${z}</option>`).join('')}</select></label></div>
+ <div class="row sp"><button class="btn pri" data-act="saveCfg"${ro?'':' disabled title="Only Full access can change settings"'}>Save settings</button><span class="dim">${legacy?legacy+' earlier approvals keep their original split.':'All approvals use the current split.'}</span></div></div>`}};
+
+/* data import: the matching engine */
+let IMP=null;
+const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
+const APPR=/approv|valid|qualif|accept|confirm|success|paid|sale|verified|genuine|\bok\b|good/i,REJ=/reject|invalid|declin|fraud|dupl|cancel|fail|void|\bbot\b|refus|denied|spam|bad|\bnot\s|unapprov|unqualif|disqual/i;
+const normStatus=s=>{s=String(s??'').trim();if(REJ.test(s))return'rejected';if(APPR.test(s))return'approved';return'pending'};
+function parseCSV(t){const first=t.split('\n')[0];const d=[',','\t',';','|'].map(c=>[c,first.split(c).length]).sort((a,b)=>b[1]-a[1])[0][0];const rows=[];let row=[],f='',q=false;
+ for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===d){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);f='';if(row.some(x=>x.trim()!==''))rows.push(row);row=[]}else f+=c}
+ row.push(f);if(row.some(x=>x.trim()!==''))rows.push(row);if(rows.length<2)throw new Error('That file needs a header row and at least one data row.');const h=rows[0].map(x=>x.trim());return rows.slice(1).map(r=>Object.fromEntries(h.map((k,i)=>[k||'col'+(i+1),(r[i]??'').trim()])))}
+function parseXML(t){const doc=new DOMParser().parseFromString(t,'application/xml');if(doc.querySelector('parsererror'))throw new Error('That XML could not be read. Check that every tag is closed.');
+ if(doc.documentElement.localName==='Workbook'){const ws=doc.getElementsByTagName('Worksheet')[0],rs=[...ws.getElementsByTagName('Row')].map(r=>[...r.getElementsByTagName('Cell')].map(c=>(c.getElementsByTagName('Data')[0]?.textContent||'').trim()));const h=rs[0];return rs.slice(1).map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]||''])))}
+ const cnt={};doc.querySelectorAll('*').forEach(e=>{cnt[e.tagName]=(cnt[e.tagName]||0)+1});let best=null;Object.entries(cnt).forEach(([k,v])=>{if(v>1&&(!best||v>best[1])){const e=doc.getElementsByTagName(k)[0];if(e.children.length||e.attributes.length)best=[k,v]}});
+ if(!best)throw new Error('No repeating records found in that XML.');return[...doc.getElementsByTagName(best[0])].map(e=>{const o={};[...e.attributes].forEach(a=>o[a.name]=a.value);[...e.children].forEach(c=>{if(!c.children.length)o[c.tagName]=c.textContent.trim()});return o})}
+function parseJSON(t){let j=JSON.parse(t);if(!Array.isArray(j)){const k=Object.keys(j).find(k=>Array.isArray(j[k]));if(!k)throw new Error('No list of records found in that JSON.');j=j[k]}return j.map(o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,typeof v==='object'?JSON.stringify(v):String(v)])))}
+function autoMap(h){const g=ns=>{for(const n of ns){const x=h.find(y=>norm(y)===n);if(x)return x}for(const n of ns){const x=h.find(y=>norm(y).includes(n));if(x)return x}return''};
+ const cands=[['click',['clickid','transactionref','transactionid','clickref','cid','txid']],['conv',['conversionid','leadid','orderid','referenceid']],['sub1',['subid','sub1','affsub']],['email',['email','useremail']]];let keyCol='',keyField='click';for(const[f,ns]of cands){const x=g(ns);if(x){keyCol=x;keyField=f;break}}
+ return{keyCol,keyField,status:g(['leadstatus','status','validation','decision','result','state']),amount:g(['payout','amount','revenue','commission','value']),reason:g(['reason','rejectionreason','remarks','comment','note'])}}
+function setRows(rows,name,fmtName,src){if(!rows||!rows.length){toast('No records found in that file.');return}const hs=[];rows.slice(0,50).forEach(r=>Object.keys(r).forEach(k=>{if(!hs.includes(k))hs.push(k)}));
+ IMP={rows,headers:hs,name,fmt:fmtName,src:src||'Uploaded file',map:autoMap(hs),res:null,filter:'all',applied:null};runMatch();render()}
+function loadFile(f){const ext=(f.name.split('.').pop()||'').toLowerCase();
+ if(['xlsx','xls','xlsm'].includes(ext)){if(!window.XLSX){toast('The Excel reader did not load. Save the sheet as CSV and upload that.');return}const fr=new FileReader();fr.onload=e=>{try{const wb=XLSX.read(e.target.result,{type:'array'});setRows(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:'',raw:false}),f.name,'Excel')}catch(err){toast('Could not read that Excel file.')}};fr.readAsArrayBuffer(f)}
+ else{const fr=new FileReader();fr.onload=e=>ingest(e.target.result,f.name);fr.readAsText(f)}}
+function ingest(t,name,src){t=t.replace(/^﻿/,'');const s=t.trim();if(!s){toast('Nothing to read yet. Paste or upload a report.');return}try{let rows,f;if(s[0]==='<'){rows=parseXML(s);f='XML'}else if(s[0]==='['||s[0]==='{'){rows=parseJSON(s);f='JSON'}else{rows=parseCSV(s);f='CSV'}setRows(rows,name,f,src)}catch(e){toast(e.message||'Could not read that report.')}}
+function runMatch(){if(!IMP)return;const{rows,map}=IMP;const fn={click:c=>c.click,conv:c=>c.id,sub1:c=>c.sub1,email:c=>c.email}[map.keyField];const idx=new Map();conv.forEach(c=>idx.set(String(fn(c)).toLowerCase(),c));const seen=new Set();
+ IMP.res=rows.map((r,i)=>{const raw=String(r[map.keyCol]??'').trim(),k=raw.toLowerCase();const o={i:i+1,key:raw,raw:map.status?r[map.status]:'',client:map.status?normStatus(r[map.status]):'pending',amount:map.amount?parseFloat(String(r[map.amount]).replace(/[^0-9.\-]/g,'')):NaN,reason:map.reason?r[map.reason]:'',cv:null,kind:'',note:''};
+  if(!k){o.kind='notfound';o.note='Blank match value';return o}if(seen.has(k)){o.kind='dup';o.note='Repeated in file; first row used';return o}seen.add(k);const cv=idx.get(k);if(!cv){o.kind='notfound';o.note='No conversion with this '+({click:'click ID',conv:'conversion ID',sub1:'sub ID',email:'email'}[map.keyField]);return o}
+  o.cv=cv;if(!isNaN(o.amount)&&Math.abs(o.amount-cpById[cv.camp].price)>0.005)o.note='Client amount '+usd(o.amount)+' differs from campaign price '+usd(cpById[cv.camp].price);
+  if(o.client==='pending'||o.client===cv.status){o.kind='same';return o}if(cv.paid){o.kind='locked';o.note='Already paid out; needs a manual reversal';return o}o.kind='change';return o})}
+const KINDS={change:'Will change',same:'No change',notfound:'Not found',dup:'Duplicate row',locked:'Locked (paid)'};
+function impSummary(){const c={};IMP.res.forEach(r=>c[r.kind]=(c[r.kind]||0)+1);return c}
+function ownerEffect(){const eff={};IMP.res.filter(r=>r.kind==='change').forEach(r=>{const o=owner(lById[r.cv.link]);const k=o.t+':'+o.id;eff[k]=eff[k]||{t:o.t,id:o.id,n:0,delta:0};eff[k].n++;const e=earn({...r.cv,rule:r.cv.rule||{c:CFG.commission,m:CFG.memberShare}}).pool;eff[k].delta+=r.client==='approved'?e:(r.cv.status==='approved'?-e:0)});return Object.values(eff)}
+function impResult(){if(!IMP||!IMP.res)return'';const sm=impSummary(),f=IMP.filter;const rows=IMP.res.filter(r=>f==='all'||r.kind===f);const ch=sm.change||0;
+ return `<div class="g gk"><div class="kpi sm"><span class="kl">Rows in file</span><span class="kv">${IMP.res.length}</span></div><div class="kpi sm"><span class="kl">Matched</span><span class="kv">${IMP.res.filter(r=>r.cv).length}</span></div><div class="kpi sm hero"><span class="kl">Will change</span><span class="kv">${ch}</span></div><div class="kpi sm"><span class="kl">No change</span><span class="kv">${sm.same||0}</span></div><div class="kpi sm"><span class="kl">Not found</span><span class="kv">${sm.notfound||0}</span></div><div class="kpi sm"><span class="kl">Duplicates</span><span class="kv">${sm.dup||0}</span></div><div class="kpi sm"><span class="kl">Locked (paid)</span><span class="kv">${sm.locked||0}</span></div></div>
+ <div class="row sp"><div class="chips">${['all','change','same','notfound','dup','locked'].map(k=>`<button class="chip ${f===k?'on':''}" data-ifilter="${k}">${k==='all'?'All rows':KINDS[k]}</button>`).join('')}</div><span class="grow"></span>${IMP.applied?'<span class="pill good">Applied</span>':`<button class="btn pri" data-arm data-act="applyImp" ${ch&&lvl('Data Import')>=2?'':'disabled'}${lvl('Data Import')>=2?'':' title="Your role is view-only here"'}>Apply ${ch} changes</button>`}</div>
+ <div class="tscroll sp"><table><thead><tr><th class="nosort">Row</th><th class="nosort">Match value</th><th class="nosort">Conversion</th><th class="nosort">Campaign</th><th class="nosort">Partner</th><th class="nosort">Our status</th><th class="nosort">Client says</th><th class="nosort">Result</th><th class="nosort">Note</th></tr></thead><tbody>${rows.slice(0,150).map(r=>`<tr><td>${r.i}</td><td class="mono">${E(r.key)}</td><td class="mono">${r.cv?r.cv.id:'—'}</td><td>${r.cv?r.cv.camp:'—'}</td><td>${r.cv?E(pname(lById[r.cv.link].ref)):'—'}</td><td>${r.cv?pill(r.cv.status):'—'}</td><td>${E(r.raw)||'—'} <span class="dim">→ ${r.client}</span></td><td><span class="pill ${r.kind==='change'?'warn':r.kind==='same'?'mute':r.kind==='locked'?'bad':r.kind==='dup'?'info':'bad'}">${KINDS[r.kind]}</span></td><td class="dim">${E(r.note)}</td></tr>`).join('')||'<tr><td colspan="9" class="dim" style="padding:18px;text-align:center">No rows in this group.</td></tr>'}</tbody></table></div>${rows.length>150?`<p class="dim">Showing first 150 of ${rows.length} rows.</p>`:''}
+ ${IMP.applied?`<div class="card sp"><h3>Now reflected in the portals</h3>${IMP.applied.eff.map(e=>`<div class="q" data-open="${e.t}:${e.id}"><span>${E(e.t==='creator'?cById[e.id].name:pById[e.id].name)}</span><span class="pill mute">${e.t}</span><span class="grow dim">${e.n} conversions</span><span style="color:${e.delta>=0?'var(--good)':'var(--bad)'}">${e.delta>=0?'+':'−'}${usd(Math.abs(e.delta))} earnings</span></div>`).join('')||'<p class="dim">No earnings changed.</p>'}<div class="row sp"><button class="btn" data-go="creators">Creators</button><button class="btn" data-go="publishers">Publishers</button><button class="btn pri" data-go="portals">Partner portal preview</button></div></div>`:''}`}
+function sampleReport(brand,fmtName){let p=conv.filter(c=>c.status==='pending'&&!c.paid&&(!brand||c.brand===brand));if(p.length<10)p=[...p,...conv.filter(c=>c.status==='pending'&&!c.paid&&!p.includes(c))];p=p.slice(0,16);
+ const approvedOne=conv.find(c=>c.status==='approved'&&!c.paid),paidOne=conv.find(c=>c.paid);const vals=['Approved','Valid','Rejected - duplicate','Invalid phone','Approved','Pending','Qualified','Not qualified','Approved','Approved','Rejected - ineligible','Valid','Approved','Pending','Qualified','Approved'];
+ const rows=p.map((c,i)=>({transaction_ref:c.click,lead_status:vals[i%vals.length],payout:cpById[c.camp].price.toFixed(2),remarks:/Reject|Invalid|Not/.test(vals[i%vals.length])?vals[i%vals.length].replace('Rejected - ',''):''}));
+ if(approvedOne)rows.push({transaction_ref:approvedOne.click,lead_status:'Approved',payout:cpById[approvedOne.camp].price.toFixed(2),remarks:''});if(paidOne)rows.push({transaction_ref:paidOne.click,lead_status:'Rejected',payout:'0.00',remarks:'Late cancellation'});
+ rows.push({transaction_ref:'CK-NOTFOUND1',lead_status:'Approved',payout:'2.00',remarks:''},{transaction_ref:'CK-NOTFOUND2',lead_status:'Rejected',payout:'0',remarks:'Unknown lead'});if(rows[0])rows.push({...rows[0]});
+ if(fmtName==='xml')return '<?xml version="1.0"?>\n<report>\n'+rows.map(r=>`  <lead>\n    <transaction_ref>${E(r.transaction_ref)}</transaction_ref>\n    <lead_status>${E(r.lead_status)}</lead_status>\n    <payout>${r.payout}</payout>\n    <remarks>${E(r.remarks)}</remarks>\n  </lead>`).join('\n')+'\n</report>';
+ return 'transaction_ref,lead_status,payout,remarks\n'+rows.map(r=>[r.transaction_ref,r.lead_status,r.payout,r.remarks].join(',')).join('\n')}
+PAGES.import={t:'Data import and matching',mod:'Data Import',f(){const m=IMP?.map;
+ return head('Client data import and matching','Upload a client’s raw report (CSV, Excel, XML or JSON). We match each row to our conversions, show what will change, and push approved results to creators and publishers.')+
+ `<div class="steps"><span><i>1</i>Add report</span><span><i>2</i>Check column match</span><span><i>3</i>Review results</span><span><i>4</i>Apply to partners</span></div>
+ <div class="g g2"><div class="card"><h3>1 · Add the client report</h3><div class="drop" id="drop"><p style="margin:0 0 10px">Drop a file here, or choose one</p><input type="file" id="impFile" accept=".csv,.xml,.xlsx,.xls,.xlsm,.json,.txt,.tsv"></div><p class="mut sp" style="margin-bottom:6px">or paste raw data</p><textarea id="impPaste" placeholder="transaction_ref,lead_status,payout&#10;CK-8F2A91,Approved,1.80"></textarea><div class="row sp"><button class="btn" data-act="readPaste">Read pasted data</button><span class="grow"></span><span class="dim">Try a sample:</span><button class="btn sm" data-act="sample" data-v="csv">CSV</button><button class="btn sm" data-act="sample" data-v="xml">XML</button></div></div>
+ <div class="card"><h3>2 · Match columns</h3>${IMP?`<p class="mut" style="margin-top:0"><b>${E(IMP.name)}</b> · ${IMP.fmt} · ${IMP.rows.length} rows · ${E(IMP.src)}</p><div class="fgrid"><label class="f">Their column that identifies the lead<select id="mp-keyCol">${IMP.headers.map(h=>`<option ${h===m.keyCol?'selected':''}>${E(h)}</option>`).join('')}</select></label><label class="f">Matches our<select id="mp-keyField">${[['click','Click ID'],['conv','Conversion ID'],['sub1','Sub ID'],['email','Lead email']].map(o=>`<option value="${o[0]}" ${o[0]===m.keyField?'selected':''}>${o[1]}</option>`).join('')}</select></label><label class="f">Their status column<select id="mp-status"><option value="">(none)</option>${IMP.headers.map(h=>`<option ${h===m.status?'selected':''}>${E(h)}</option>`).join('')}</select></label><label class="f">Their amount column<select id="mp-amount"><option value="">(none)</option>${IMP.headers.map(h=>`<option ${h===m.amount?'selected':''}>${E(h)}</option>`).join('')}</select></label><label class="f">Their reason column<select id="mp-reason"><option value="">(none)</option>${IMP.headers.map(h=>`<option ${h===m.reason?'selected':''}>${E(h)}</option>`).join('')}</select></label></div><p class="dim sp" style="margin-bottom:0">Statuses such as “Valid”, “Qualified” or “Sale” count as approved. “Invalid”, “Duplicate” or “Not qualified” count as rejected. Anything else stays pending.</p>`:'<p class="dim">Add a report to see its columns here. We detect the click ID, status, amount and reason columns automatically.</p>'}</div></div>
+ <div class="card sp"><h3>3 · Match results</h3><div id="impres">${IMP?impResult():'<p class="dim" style="margin:0">Results appear here after you add a report.</p>'}</div></div>
+ ${imports.length?`<h2 style="margin:18px 0 8px">Import history</h2><div class="tscroll"><table><thead><tr><th class="nosort">When</th><th class="nosort">File</th><th class="nosort">By</th><th class="nosort num">Rows</th><th class="nosort num">Updated</th><th class="nosort num">Not found</th></tr></thead><tbody>${imports.map(i=>`<tr><td>${E(i.at)}</td><td>${E(i.file)}</td><td>${E(i.by)}</td><td class="num">${i.rows}</td><td class="num">${i.changed}</td><td class="num">${i.unmatched}</td></tr>`).join('')}</tbody></table></div>`:''}`}};
+
+/* ============ render ============ */
+const NAV=[['Command',[['overview','Overview']]],['Business',[['brands','Brands'],['campaigns','Campaigns'],['distribution','Distribution']]],['Partners',[['creators','Creators'],['publishers','Publishers'],['portals','Partner portals']]],['Tracking and data',[['tracking','Tracking links'],['conversions','Conversions'],['clientapi','Client API links'],['import','Data import']]],['Money',[['earnings','Earnings & payouts'],['ledger','Ledger']]],['Control',[['reports','Reports'],['quality','Fraud & complaints'],['subadmins','Sub-admins'],['platform','Platform settings'],['audit','Audit log']]]];
+function renderNav(){$('#nav').innerHTML=NAV.map(([g,items])=>{const vis=items.filter(([id])=>lvl(PAGES[id].mod)>0||!PAGES[id].mod);return vis.length?`<div class="ng">${g}</div>`+vis.map(([id,l])=>`<a data-go="${id}" class="${S.page===id?'on':''}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[id]||ICON.overview}</svg>${l}</a>`).join(''):''}).join('')}
+function renderUsers(){$('#userSel').innerHTML=`<option value="ADM-0">View as: You (Super Admin)</option>`+subs.filter(s=>s.status==='active').map(s=>`<option value="${s.id}" ${s.id===S.user?'selected':''}>View as: ${E(s.name)} · ${E(s.role)}</option>`).join('');$('#userSel').value=S.user}
+function render(){const p=PAGES[S.page]||PAGES.overview;if(p.mod&&lvl(p.mod)<1){S.page='overview';return render()}
+ renderNav();renderUsers();$('#ptitle').textContent=p.t;$('#tzLbl').textContent=CFG.tz.replace('_',' ')+' · '+nowStr().split(', ').slice(-1)[0];
+ const who=cur();const bn=who.id!=='ADM-0'?`<div class="banner">Viewing as <b>${E(who.name)}</b> (${E(who.role)}). Pages, actions and commission figures follow their permissions. <button class="btn sm" data-act="viewAs" data-id="ADM-0">Return to Super Admin</button></div>`:'';
+ $('#view').innerHTML=bn+p.f();Object.keys(TB).forEach(drawBody);bindDrop();$('#side').classList.remove('open')}
+function bindDrop(){const d=$('#drop');if(!d)return;['dragover','dragenter'].forEach(e=>d.addEventListener(e,ev=>{ev.preventDefault();d.classList.add('over')}));['dragleave','drop'].forEach(e=>d.addEventListener(e,ev=>{ev.preventDefault();d.classList.remove('over')}));d.addEventListener('drop',ev=>{const f=ev.dataTransfer.files[0];if(f)loadFile(f)})}
+function sync(){const h=location.hash.slice(1);S.page=PAGES[h]?h:'overview';render()}
+
+/* ============ actions ============ */
+const ACT={
+burger(){$('#side').classList.toggle('open')},
+closeDrawer(){closeDrawer()},closeModal(el,ev){if(ev.target===el)$('#modalHost').innerHTML=''},closeModal2(){$('#modalHost').innerHTML=''},
+copy(el){copyText(el.dataset.v,'Copied')},
+csv(el){const id=el.dataset.t;copyText(csvOf(TB[id].cfg,viewRows(id)),'Copied '+fmt(viewRows(id).length)+' rows as CSV (all filtered rows, not just this page)')},
+cyc(el){const arr=el.dataset.k==='fraud'?fraud:complaints;const r=arr.find(x=>x.id===el.dataset.id);r.status=r.status==='open'?'investigating':'resolved';log('Moved '+r.id+' to '+r.status,r.id);toast(r.id+' is now '+r.status);render()},
+linkToggle(el){const l=lById[el.dataset.id];l.status=l.status==='active'?'paused':'active';log((l.status==='paused'?'Paused':'Activated')+' link',l.id);toast(l.id+' is '+l.status);drawLink(l.id);render()},
+crApprove(el){const c=cById[el.dataset.id];c.status='active';log('Approved creator',c.id);toast(c.name+' approved');closeDrawer();render()},
+brandApprove(el){const b=bById[el.dataset.id];b.status='active';b.mgr=b.mgr==='Unassigned'?'Meera Iyer':b.mgr;log('Verified and approved brand',b.id);toast(b.name+' approved');closeDrawer();render()},
+campStatus(el){const c=cpById[el.dataset.id];c.status=el.dataset.v;links.filter(l=>l.camp===c.id).forEach(l=>l.status=c.status==='paused'?'paused':'active');log('Set campaign '+c.status,c.id);toast(c.name+' is now '+c.status);closeDrawer();render()},
+assign(){const picks=[...document.querySelectorAll('[data-dist]:checked:not(:disabled)')].map(x=>x.dataset.dist);if(!picks.length){toast('Tick at least one partner first');return}picks.forEach(k=>{const[t,id]=k.split(':');const l=mkLink(S.dcamp,{t,id},0);l.uniq=0;l.dev=[70,24,6];links.push(l);lById[l.id]=l});log('Assigned partners',S.dcamp+' → '+picks.length+' partners');toast(picks.length+' partners assigned. Tracking links created.');render()},
+bulk(el){const ids=[...(SEL.conversions||[])];if(!ids.length){toast('Select conversions in the table first');return}const v=el.dataset.v,reason=$('#bulkReason').value;let n=0;ids.forEach(id=>{const c=CVI[id];if(!c||c.paid||c.status===v)return;const prev=c.status;c.status=v;c.rule=v==='approved'?(c.rule||{c:CFG.commission,m:CFG.memberShare}):c.rule;c.reason=v==='rejected'?reason:'';n++;if(prev==='approved'&&v==='rejected')adjustments.push({d:c.d,cv:c.id,party:pname(lById[c.link].ref),amt:earn(c).pool,note:reason})});SEL.conversions=new Set();log('Bulk '+v+' conversions',n+' records'+(v==='rejected'?' · '+reason:''));toast(n+' conversions '+v+(n<ids.length?' ('+(ids.length-n)+' skipped: paid or unchanged)':''));render()},
+pay(el){const t=el.dataset.t,id=el.dataset.id;const cs=cvOfLinks(linksOf(t,id).map(l=>l.id)).filter(c=>c.status==='approved'&&!c.paid);const amt=cs.reduce((s,c)=>s+earn(c).pool,0);cs.forEach(c=>c.paid=true);const ref='PAY-'+monthKey(0)+'-'+id.slice(-4)+'-'+Math.floor(R()*90+10);payouts.push({id:ref,owner:{t,id},amount:amt,d:0});log('Approved payout',ref+' · '+usd(amt));toast('Payout '+ref+' approved for '+usd(amt));render()},
+mkSub(){const name=$('#sa-name').value.trim(),email=$('#sa-email').value.trim();if(!name){toast('Enter the sub-admin’s name');return}if(!/^\S+@\S+\.\S+$/.test(email)){toast('Enter a valid work email');return}if(subs.some(s=>s.email.toLowerCase()===email.toLowerCase())){toast('That email already has an account');return}
+ const perms={};document.querySelectorAll('#matrix select').forEach(s=>{if(+s.value)perms[s.dataset.mod]=+s.value});const u={id:'SA-0'+(subs.length+1+Math.floor(R()*8)),name,email,role:$('#sa-role').value,perms,see:$('#sa-see').checked,exp:$('#sa-exp').checked,tfa:$('#sa-tfa').checked,status:'invited',last:'Not yet',scope:$('#sa-scope').value};subs.push(u);S.invite={name,url:'https://admin.joborio.com/invite/'+Math.floor(R()*1e12).toString(36)+Math.floor(R()*1e12).toString(36)};log('Created sub-admin',name+' · '+u.role);toast(name+' added');render()},
+viewAs(el){S.user=el.dataset.id;toast(S.user==='ADM-0'?'Back to Super Admin':'Now viewing as '+cur().name);render()},
+subToggle(el){const u=subs.find(s=>s.id===el.dataset.id);u.status=u.status==='suspended'?'active':'suspended';if(u.status==='suspended'&&S.user===u.id)S.user='ADM-0';log(u.status==='suspended'?'Suspended sub-admin':'Reactivated sub-admin',u.name);toast(u.name+' is '+u.status);render()},
+subDel(el){const u=subs.find(s=>s.id===el.dataset.id);subs=subs.filter(s=>s!==u);if(S.user===u.id)S.user='ADM-0';log('Removed sub-admin',u.name);toast(u.name+' removed');render()},
+dismissReveal(){S.reveal=null;render()},
+mkApi(){const name=$('#ap-name').value.trim();if(!name){toast('Give the link a name');return}const type=$('#ap-type').value,url=$('#ap-url').value.trim();if(type.startsWith('Report')&&!/^https?:\/\//.test(url)){toast('Enter the client’s report URL (starting with https://)');return}
+ const rnd=n=>Array.from({length:n},()=>'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(R()*36)]).join('');const key=rnd(24),sec=rnd(32);const a={id:'API-0'+(apis.length+1),name,brand:$('#ap-brand').value,type,status:'active',token:rnd(8),keyLast:key.slice(-4),ok:0,fail:0,last:'Never',err:'',field:$('#ap-field').value,appr:$('#ap-appr').value,sched:$('#ap-sched').value,url:type.startsWith('Report')?url:'',fmt:'Auto-detect'};apis.push(a);S.reveal={key:'jo_live_'+key,secret:'whsec_'+sec};log('Created client API link',a.id+' · '+name);toast('Link created');render()},
+apiTest(el){const a=apis.find(x=>x.id===el.dataset.id);const ok=a.status!=='disabled'&&a.status!=='failing';const p=conv.find(c=>c.brand===a.brand&&c.status==='pending');const code=ok?200:a.status==='disabled'?403:401;const msg=ok?(p?'Test event matched click '+p.click:'Test event accepted'):a.status==='disabled'?'Link is disabled':'Signature mismatch: check the signing secret';evlog.unshift({at:'Just now',api:a.id,dir:'Test',code,msg});if(ok){a.ok++;a.last='Just now'}else{a.fail++;a.err=code+' '+msg}log('Sent test event',a.id+' → '+code);toast(code+' · '+msg);render()},
+apiFetch(el){const a=apis.find(x=>x.id===el.dataset.id);evlog.unshift({at:'Just now',api:a.id,dir:'Pull',code:200,msg:'Report fetched (simulated)'});a.ok++;a.last='Just now';const txt=sampleReport(a.brand,'csv');log('Fetched client report',a.id);ingest(txt,a.name+' (fetched).csv','Client link: '+a.name+' (simulated fetch)');go('import')},
+apiRotate(el){const a=apis.find(x=>x.id===el.dataset.id);const rnd=n=>Array.from({length:n},()=>'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(R()*36)]).join('');const key=rnd(24);a.keyLast=key.slice(-4);S.reveal={key:'jo_live_'+key,secret:'whsec_'+rnd(32)};if(a.status==='failing'){a.status='active';a.err=''}log('Rotated API secret',a.id);toast('New credentials created. The old ones stop working.');render()},
+apiToggle(el){const a=apis.find(x=>x.id===el.dataset.id);a.status=a.status==='disabled'?'active':'disabled';log(a.status==='disabled'?'Disabled API link':'Enabled API link',a.id);render()},
+apiDel(el){apis=apis.filter(x=>x.id!==el.dataset.id);log('Deleted API link',el.dataset.id);toast('Link deleted');render()},
+saveCfg(){const c=+$('#cf-c').value,m=+$('#cf-m').value,mn=+$('#cf-min').value;if(!(c>=0&&c<=60)||!(m>=0&&m<=90)||!(mn>=1)){toast('Check the values: commission 0–60%, member share 0–90%, minimum payout at least 1');return}CFG.commission=c/100;CFG.memberShare=m/100;CFG.minPayout=mn;CFG.attrDays=+$('#cf-w').value||30;CFG.domain=$('#cf-d').value.trim()||CFG.domain;CFG.tz=$('#cf-tz').value;log('Changed platform settings','Commission '+c+'%, member share '+m+'%, minimum payout $'+mn+' (new approvals only)');toast('Saved. Applies to new approvals only.');render()},
+sample(el){ingest(sampleReport(null,el.dataset.v),'client-report-sample.'+el.dataset.v,'Built-in sample from your pending conversions')},
+readPaste(){ingest($('#impPaste').value,'pasted-data.txt','Pasted text')},
+applyImp(){if(!IMP||IMP.applied)return;const eff=ownerEffect();let n=0;IMP.res.filter(r=>r.kind==='change').forEach(r=>{const c=r.cv,prev=c.status;c.status=r.client;c.src='client-report';c.upd={file:IMP.name,at:nowStr(),from:prev};if(r.client==='approved'){c.rule=c.rule||{c:CFG.commission,m:CFG.memberShare};c.reason=''}else{c.reason=r.reason||'Rejected in client report';if(prev==='approved')adjustments.push({d:c.d,cv:c.id,party:pname(lById[c.link].ref),amt:earn(c).pool,note:'Client report reversal'})}n++});
+ const sm=impSummary();imports.unshift({at:nowStr(),file:IMP.name,by:cur().name,rows:IMP.res.length,changed:n,unmatched:(sm.notfound||0)});IMP.applied={eff};log('Applied client report',IMP.name+' · '+n+' conversions updated');toast(n+' conversions updated. Creator and publisher figures are refreshed.');render()}
+};
+document.addEventListener('click',ev=>{const t=ev.target;
+ if(t.closest('a[href^="javascript"]'))ev.preventDefault();
+ let el=t.closest('[data-act]');if(el){const n=el.dataset.act;if(el.hasAttribute('data-arm')&&!el.classList.contains('armed')){el.classList.add('armed');el.dataset.old=el.textContent;el.textContent='Click again to confirm';setTimeout(()=>{if(el.isConnected){el.classList.remove('armed');el.textContent=el.dataset.old}},3500);return}if(ACT[n]){ACT[n](el,ev);return}}
+ el=t.closest('[data-sort]');if(el){const[id,i]=el.dataset.sort.split(':');const st=TB[id].st;if(st.sort===+i)st.dir*=-1;else{st.sort=+i;st.dir=1}drawBody(id);return}
+ el=t.closest('[data-pg]');if(el){const[id,d]=el.dataset.pg.split(':');TB[id].st.page+=+d;drawBody(id);return}
+ el=t.closest('[data-ifilter]');if(el){IMP.filter=el.dataset.ifilter;$('#impres').innerHTML=impResult();return}
+ el=t.closest('[data-pm]');if(el){S.portal.mode=el.dataset.pm;render();return}
+ el=t.closest('[data-go]');if(el){if(el.dataset.dc)S.dcamp=el.dataset.dc;closeDrawer();$('#gsr').hidden=true;if(location.hash.slice(1)===el.dataset.go)sync();else go(el.dataset.go);return}
+ if(t.closest('input,select,textarea,button,a[href]:not([data-open])'))return;
+ el=t.closest('[data-open]');if(el){$('#gsr').hidden=true;openSpec(el.dataset.open);return}
+ if(t.id==='veil')closeDrawer();if(!t.closest('.gs'))$('#gsr').hidden=true});
+document.addEventListener('click',ev=>{const el=ev.target.closest('a[data-open],button[data-open]');if(el){$('#gsr').hidden=true;openSpec(el.dataset.open)}});
+document.addEventListener('input',ev=>{const t=ev.target;if(t.classList.contains('tsearch')){TB[t.dataset.t].st.q=t.value;TB[t.dataset.t].st.page=0;drawBody(t.dataset.t)}
+ if(t.id==='gs')globalSearch(t.value)});
+document.addEventListener('change',ev=>{const t=ev.target;
+ if(t.classList.contains('tfilter')){const s=TB[t.dataset.t].st;s.f[t.dataset.i]=t.value;s.page=0;drawBody(t.dataset.t);return}
+ if(t.dataset.sel){const[id,k]=[t.dataset.sel.slice(0,t.dataset.sel.indexOf(':')),t.dataset.sel.slice(t.dataset.sel.indexOf(':')+1)];(SEL[id]=SEL[id]||new Set())[t.checked?'add':'delete'](k);const n=$('#selN');if(n)n.textContent=SEL[id].size+' selected';return}
+ if(t.dataset.selall){const id=t.dataset.selall,s=(SEL[id]=SEL[id]||new Set());document.querySelectorAll(`[data-sel^="${id}:"]`).forEach(x=>{x.checked=t.checked;const k=x.dataset.sel.slice(id.length+1);s[t.checked?'add':'delete'](k)});const n=$('#selN');if(n)n.textContent=s.size+' selected';return}
+ if(t.id==='rangeSel'){S.range=t.value;$('#customBox').hidden=t.value!=='custom';render();return}
+ if(t.id==='dFrom'||t.id==='dTo'){S[t.id==='dFrom'?'from':'to']=t.value;render();return}
+ if(t.id==='userSel'){S.user=t.value;toast(S.user==='ADM-0'?'Back to Super Admin':'Now viewing as '+cur().name);render();return}
+ if(t.id==='repSel'){S.rep=t.value;render();return}
+ if(t.id==='dcSel'){S.dcamp=t.value;render();return}
+ if(t.id==='dMatch'){S.dmatch=t.checked;render();return}
+ if(t.id==='pSel'){S.portal.id=t.value;render();return}
+ if(t.id==='impFile'){if(t.files[0])loadFile(t.files[0]);return}
+ if(t.id==='sa-role'){const r=t.value;$('#matrix').innerHTML=matrixHTML(TPL[r]);$('#sa-see').checked=TPLFLAGS[r].see;$('#sa-exp').checked=TPLFLAGS[r].exp;return}
+ if(t.id==='ap-type'){$('#ap-urlbox').hidden=!t.value.startsWith('Report');return}
+ if(t.id.startsWith('mp-')&&IMP){IMP.map[t.id.slice(3)]=t.value;IMP.applied=null;runMatch();$('#impres').innerHTML=impResult();return}});
+function globalSearch(q){const box=$('#gsr');q=q.trim().toLowerCase();if(q.length<2){box.hidden=true;return}const out=[];
+ conv.forEach(c=>{if(out.length<8&&(c.id.toLowerCase().includes(q)||c.click.toLowerCase().includes(q)||c.sub1.toLowerCase().includes(q)||c.email.toLowerCase().includes(q)))out.push(['conv:'+c.id,c.id,'Conversion · '+c.click+' · '+c.status])});
+ links.forEach(l=>{if(out.length<12&&(l.id.toLowerCase().includes(q)||l.code.includes(q)))out.push(['link:'+l.id,l.id,'Tracking link · '+pname(l.ref)])});
+ [...creators.map(x=>['creator',x]),...pubs.map(x=>['publisher',x]),...members.map(x=>['member',x])].forEach(([t,x])=>{if(out.length<14&&(x.id.toLowerCase().includes(q)||x.name.toLowerCase().includes(q)))out.push([t+':'+x.id,x.name,t+' · '+x.id])});
+ brands.forEach(b=>{if(out.length<16&&(b.id.toLowerCase().includes(q)||b.name.toLowerCase().includes(q)))out.push(['brand:'+b.id,b.name,'Brand · '+b.id])});
+ campaigns.forEach(c=>{if(out.length<18&&(c.id.toLowerCase().includes(q)||c.name.toLowerCase().includes(q)))out.push(['campaign:'+c.id,c.name,'Campaign · '+c.id])});
+ box.innerHTML=out.length?out.map(o=>`<button data-open="${E(o[0])}"><span class="mono">${E(o[1])}</span><span class="dim">${E(o[2])}</span></button>`).join(''):'<div class="dim" style="padding:10px">Nothing found for that search.</div>';box.hidden=false}
+/* init */
+$('#rangeSel').innerHTML=[['today','Today'],['yesterday','Yesterday'],['7d','Last 7 days'],['30d','Last 30 days'],['month','This month'],['lastmonth','Last month'],['quarter','This quarter'],['year','This year'],['custom','Custom range']].map(([v,l])=>`<option value="${v}" ${v===S.range?'selected':''}>${l}</option>`).join('');
+$('#dFrom').value=S.from;$('#dTo').value=S.to;
+window.addEventListener('hashchange',sync);sync();
+</script>
+
+</body></html>

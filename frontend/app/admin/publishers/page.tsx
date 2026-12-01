@@ -19,6 +19,8 @@ import {
 import { TableSkeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
 import { adminPath } from "@/lib/adminNav";
+import AdminDetailDrawer from "@/components/admin/AdminDetailDrawer";
+import AdminPublisherDetail from "@/components/admin/details/AdminPublisherDetail";
 
 function money(n: number | null | undefined) {
   return new Intl.NumberFormat("en-US", {
@@ -36,6 +38,7 @@ export default function AdminPublishersPage() {
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const [selected, setSelected] = useState<AdminPublisherRow | null>(null);
 
   const load = (nextStatus = status, nextSearch = query) => {
     setLoading(true);
@@ -79,7 +82,7 @@ export default function AdminPublishersPage() {
     <>
       <AdminPageHeader
         title="Publishers"
-        description="All publisher network accounts, wallet balances, and community counts."
+        description="Click a publisher for the Control Room detail drawer — network, wallet, communities."
         actions={
           <Link
             href={adminPath("/admin/communities")}
@@ -151,9 +154,13 @@ export default function AdminPublishersPage() {
             </thead>
             <tbody>
               {rows.map((p) => (
-                <tr key={p.id} className="border-t border-zinc-800/80">
+                <tr
+                  key={p.id}
+                  className="cursor-pointer border-t border-zinc-800/80 hover:bg-[#111317]"
+                  onClick={() => setSelected(p)}
+                >
                   <td className="px-4 py-3">
-                    <p className="font-semibold text-zinc-100">
+                    <p className="font-semibold text-[#ffb27a]">
                       {p.display_name}{" "}
                       <span className="font-medium text-zinc-500">
                         @{p.username}
@@ -192,7 +199,10 @@ export default function AdminPublishersPage() {
                       {money(p.lifetime_net_usd)} lifetime · {money(p.paid_usd)} paid
                     </p>
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td
+                    className="px-4 py-3 text-right"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     {p.status !== "activated" && p.status !== "rejected" ? (
                       <AdminButton
                         type="button"
@@ -201,14 +211,14 @@ export default function AdminPublishersPage() {
                       >
                         {busyId === p.id ? "Activating…" : "Activate"}
                       </AdminButton>
-                    ) : p.status === "activated" ? (
-                      <span className="text-xs font-semibold text-emerald-400">
-                        Active
-                      </span>
                     ) : (
-                      <span className="text-xs font-semibold text-red-400">
-                        Rejected
-                      </span>
+                      <button
+                        type="button"
+                        className="text-xs font-semibold text-[#ffb27a] hover:underline"
+                        onClick={() => setSelected(p)}
+                      >
+                        Detail
+                      </button>
                     )}
                   </td>
                 </tr>
@@ -217,6 +227,18 @@ export default function AdminPublishersPage() {
           </AdminTableWrap>
         )}
       </div>
+
+      <AdminDetailDrawer open={!!selected} onClose={() => setSelected(null)}>
+        {selected ? (
+          <AdminPublisherDetail
+            publisher={selected}
+            onChanged={() => {
+              load();
+              setSelected(null);
+            }}
+          />
+        ) : null}
+      </AdminDetailDrawer>
     </>
   );
 }

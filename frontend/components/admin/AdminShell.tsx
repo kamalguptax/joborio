@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   Rss,
@@ -24,33 +24,54 @@ import {
   LogOut,
   Menu,
   X,
+  Building2,
+  Share2,
+  Link2,
+  Upload,
+  FileBarChart,
+  UserCog,
+  ScrollText,
+  Search,
 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { logoutApi } from "@/lib/api/auth";
 import { clearAuthToken } from "@/lib/auth/session";
 import { Toaster } from "@/components/ui/Toast";
-import { adminPath, adminSidebarGroups } from "@/lib/adminNav";
+import {
+  adminNavFlat,
+  adminPath,
+  adminSidebarGroups,
+} from "@/lib/adminNav";
 
 const iconByHref: Record<string, typeof LayoutDashboard> = {
   "/admin/dashboard": LayoutDashboard,
-  "/admin/settings": Settings,
+  "/admin/brands": Building2,
+  "/admin/campaigns": Megaphone,
+  "/admin/distribution": Share2,
   "/admin/syndication-feeds": Rss,
   "/admin/jobs": Briefcase,
-  "/admin/job-masters": SlidersHorizontal,
   "/admin/listings": List,
+  "/admin/programs": Megaphone,
   "/admin/users": Users,
   "/admin/publishers": Users,
+  "/admin/portals": Network,
   "/admin/communities": Network,
+  "/admin/website-tracking": Link2,
   "/admin/activity": Activity,
+  "/admin/client-api": Globe,
+  "/admin/import": Upload,
+  "/admin/job-masters": SlidersHorizontal,
   "/admin/geo": MapPin,
-  "/admin/website-tracking": Globe,
-  "/admin/campaigns": Megaphone,
-  "/admin/programs": Megaphone,
-  "/admin/campaign-earnings": TrendingUp,
   "/admin/payouts": Wallet,
+  "/admin/ledger": TrendingUp,
+  "/admin/campaign-earnings": TrendingUp,
   "/admin/withdrawals": Banknote,
+  "/admin/reports": FileBarChart,
   "/admin/fraud": ShieldAlert,
   "/admin/disputes": Scale,
+  "/admin/sub-admins": UserCog,
+  "/admin/settings": Settings,
+  "/admin/audit": ScrollText,
 };
 
 const navGroups = adminSidebarGroups.map((group) => ({
@@ -62,9 +83,42 @@ const navGroups = adminSidebarGroups.map((group) => ({
   })),
 }));
 
+function stripPath(p: string) {
+  return p.replace(/\/+$/, "") || "/";
+}
+
 export default function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  const searchHits = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (q.length < 1) return [];
+    return adminNavFlat
+      .filter(
+        (item) =>
+          item.label.toLowerCase().includes(q) ||
+          item.desc.toLowerCase().includes(q) ||
+          item.href.toLowerCase().includes(q),
+      )
+      .slice(0, 8);
+  }, [query]);
+
+  const activeLabel = useMemo(() => {
+    const here = stripPath(pathname ?? "");
+    for (const group of navGroups) {
+      for (const item of group.items) {
+        const target = stripPath(item.href.split("?")[0] ?? item.href);
+        if (here === target || here.startsWith(`${target}/`)) {
+          return item.label;
+        }
+      }
+    }
+    return "Overview";
+  }, [pathname]);
 
   const signOut = async () => {
     try {
@@ -77,64 +131,60 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   };
 
   return (
-    <div className="admin-console min-h-svh bg-zinc-950 text-zinc-200">
+    <div className="admin-console min-h-svh bg-[#050506] text-[#ecedef]">
       <Toaster />
       <div className="flex min-h-svh">
-        {/* Sidebar — desktop */}
         <aside
-          className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-zinc-800 bg-zinc-900 transition-transform lg:static lg:translate-x-0 ${
+          className={`fixed inset-y-0 left-0 z-50 flex h-svh max-h-svh w-[236px] flex-col overflow-hidden border-r border-[#1e2128] bg-[#0b0c0f] transition-transform lg:sticky lg:top-0 lg:translate-x-0 ${
             mobileOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >
-          <div className="flex h-14 items-center justify-between border-b border-zinc-800 px-4">
-            <Link href="/admin/dashboard" className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-md bg-amber-500 text-xs font-black text-zinc-950">
-                OP
+          <div className="flex shrink-0 items-center justify-between px-3 pb-2.5 pt-3.5">
+            <Link href={adminPath("/admin/dashboard")} className="flex items-center gap-2.5 px-2">
+              <span className="grid h-7 w-7 place-items-center rounded-[7px] bg-[#ff8a3d] font-[family-name:var(--font-admin-display)] text-[15px] font-bold text-[#1a0b00]">
+                U
               </span>
               <div>
-                <p className="font-display text-sm font-bold leading-none text-zinc-50">
-                  Upclift Ops
+                <p className="font-[family-name:var(--font-admin-display)] text-[15px] font-semibold leading-none text-[#ecedef]">
+                  Upclift
                 </p>
-                <p className="text-[10px] font-medium uppercase tracking-wider text-zinc-500">
-                  Admin console
-                </p>
+                <p className="mt-0.5 text-[11px] text-[#626875]">Control room</p>
               </div>
             </Link>
             <button
               type="button"
-              className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 lg:hidden"
+              className="rounded-md p-1.5 text-[#9096a1] hover:bg-[#111317] lg:hidden"
               onClick={() => setMobileOpen(false)}
               aria-label="Close menu"
             >
-              <X size={20} />
+              <X size={18} />
             </button>
           </div>
 
-          <nav className="flex-1 overflow-y-auto px-3 py-4">
+          <nav className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 pb-4">
             {navGroups.map((group) => (
-              <div key={group.label} className="mb-6">
-                <p className="mb-2 px-2 text-[10px] font-bold uppercase tracking-wider text-zinc-600">
+              <div key={group.label} className="mb-1">
+                <p className="mb-1 mt-3.5 px-2 text-[10.5px] font-medium uppercase tracking-[0.09em] text-[#626875]">
                   {group.label}
                 </p>
-                <ul className="space-y-0.5">
+                <ul>
                   {group.items.map(({ href, label, icon: Icon }) => {
-                    const strip = (p: string) => p.replace(/\/+$/, "") || "/";
-                    const here = strip(pathname ?? "");
-                    const target = strip(href.split("?")[0] ?? href);
+                    const here = stripPath(pathname ?? "");
+                    const target = stripPath(href.split("?")[0] ?? href);
                     const active =
                       here === target || here.startsWith(`${target}/`);
                     return (
-                      <li key={href}>
+                      <li key={`${group.label}:${href}`}>
                         <Link
                           href={href}
                           onClick={() => setMobileOpen(false)}
-                          className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition ${
+                          className={`flex items-center gap-2.5 rounded-md px-2.5 py-[7px] text-[13px] transition ${
                             active
-                              ? "bg-amber-500/15 text-amber-400 ring-1 ring-amber-500/25"
-                              : "text-zinc-400 hover:bg-zinc-800/80 hover:text-zinc-100"
+                              ? "bg-[#2a170a] text-[#ffb27a]"
+                              : "text-[#9096a1] hover:bg-[#111317] hover:text-[#ecedef]"
                           }`}
                         >
-                          <Icon size={18} className="shrink-0 opacity-90" />
+                          <Icon size={16} className="shrink-0 opacity-90" strokeWidth={1.7} />
                           {label}
                         </Link>
                       </li>
@@ -145,20 +195,20 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
             ))}
           </nav>
 
-          <div className="border-t border-zinc-800 p-3 space-y-1">
+          <div className="shrink-0 space-y-0.5 border-t border-[#1e2128] p-2.5">
             <Link
               href="/"
-              className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200"
+              className="flex items-center gap-2 rounded-md px-2.5 py-2 text-[13px] text-[#626875] hover:bg-[#111317] hover:text-[#ecedef]"
             >
-              <ExternalLink size={16} />
+              <ExternalLink size={15} />
               Public site
             </Link>
             <button
               type="button"
               onClick={signOut}
-              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-zinc-500 hover:bg-zinc-800 hover:text-red-300"
+              className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-[13px] text-[#626875] hover:bg-[#111317] hover:text-[#ff5d6c]"
             >
-              <LogOut size={16} />
+              <LogOut size={15} />
               Sign out
             </button>
           </div>
@@ -174,22 +224,62 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         ) : null}
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-zinc-800 bg-zinc-950/90 px-4 backdrop-blur-md lg:px-6">
+          <header className="sticky top-0 z-30 flex flex-wrap items-center gap-2.5 border-b border-[#1e2128] bg-[rgba(5,5,6,.94)] px-4 py-2.5 backdrop-blur-md lg:px-6">
             <button
               type="button"
-              className="rounded-lg border border-zinc-800 p-2 text-zinc-400 hover:bg-zinc-900 lg:hidden"
+              className="rounded-md border border-[#2b2f38] p-2 text-[#9096a1] hover:bg-[#111317] lg:hidden"
               onClick={() => setMobileOpen(true)}
               aria-label="Open menu"
             >
-              <Menu size={20} />
+              <Menu size={18} />
             </button>
-            <p className="text-xs font-medium text-zinc-500">
-              Platform operations · not visible to creators
-            </p>
+            <h2 className="mr-1.5 font-[family-name:var(--font-admin-display)] text-[15px] font-semibold text-[#ecedef]">
+              {activeLabel}
+            </h2>
+            <div className="relative min-w-[180px] max-w-[380px] flex-1">
+              <Search
+                size={14}
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#626875]"
+              />
+              <input
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setSearchOpen(true);
+                }}
+                onFocus={() => setSearchOpen(true)}
+                onBlur={() => {
+                  window.setTimeout(() => setSearchOpen(false), 150);
+                }}
+                placeholder="Search modules, partners, brands…"
+                className="w-full rounded-md border border-[#2b2f38] bg-[#111317] py-1.5 pl-8 pr-3 text-[13px] text-[#ecedef] outline-none placeholder:text-[#626875] focus:border-[#ff8a3d]"
+              />
+              {searchOpen && searchHits.length > 0 ? (
+                <div className="absolute left-0 right-0 top-9 z-50 max-h-80 overflow-auto rounded-lg border border-[#2b2f38] bg-[#111317]">
+                  {searchHits.map((hit) => (
+                    <button
+                      key={hit.href}
+                      type="button"
+                      className="flex w-full gap-2 border-b border-[#1e2128] px-2.5 py-2 text-left text-[13px] last:border-0 hover:bg-[#181b21]"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        router.push(adminPath(hit.href));
+                        setQuery("");
+                        setSearchOpen(false);
+                        setMobileOpen(false);
+                      }}
+                    >
+                      <span className="font-medium text-[#ffb27a]">{hit.label}</span>
+                      <span className="truncate text-[#626875]">{hit.desc}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
           </header>
 
-          <main className="flex-1 px-4 py-6 lg:px-8 lg:py-8">
-            <div className="mx-auto max-w-6xl">{children}</div>
+          <main className="flex-1 px-4 py-5 lg:px-6 lg:pb-16">
+            <div className="mx-auto max-w-[1560px]">{children}</div>
           </main>
         </div>
       </div>

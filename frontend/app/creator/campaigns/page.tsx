@@ -26,10 +26,16 @@ import {
 } from "@/lib/home/opportunityCards";
 import { companyName } from "@/lib/jobs/companyName";
 import { formatMoney } from "@/lib/money";
-import { jobMatchesPromoteTypes, PROMOTE_JOB_TYPES } from "@/lib/jobs/promoteTypes";
 import ShareLinkButton from "@/components/share/ShareLinkButton";
 import { syndicatedJobPath } from "@/lib/staticExport";
 import PageHeader from "@/components/layout/PageHeader";
+import {
+  emptyFilterState,
+  feedItemHaystack,
+  filtersForTab,
+  matchesCampaignFilters,
+  type CampaignFilterState,
+} from "@/lib/jobs/campaignFilters";
 
 type TabId =
   | "all"
@@ -204,8 +210,15 @@ export default function CreatorCampaignsPage() {
   const [xmlError, setXmlError] = useState<string | null>(null);
   const [xmlFeedNote, setXmlFeedNote] = useState<string | null>(null);
   const [tab, setTab] = useState<TabId>("all");
-  const [jobType, setJobType] = useState<string>("all");
+  const activeFilterFields = useMemo(() => filtersForTab(tab), [tab]);
+  const [filterState, setFilterState] = useState<CampaignFilterState>(() =>
+    emptyFilterState(filtersForTab("all")),
+  );
   const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    setFilterState(emptyFilterState(filtersForTab(tab)));
+  }, [tab]);
   const [xmlPage, setXmlPage] = useState(1);
   const [xmlHasMore, setXmlHasMore] = useState(false);
   const [xmlLoadingMore, setXmlLoadingMore] = useState(false);
@@ -217,11 +230,18 @@ export default function CreatorCampaignsPage() {
   /** "" = all saved preferences (same combined set as Preferences). */
   const [prefFilter, setPrefFilter] = useState<string>("");
   const [prefCounts, setPrefCounts] = useState<Record<string, number>>({});
+  /** Hide numeric chips until every preference count has resolved. */
+  const [prefCountsReady, setPrefCountsReady] = useState(false);
+  /** Hide tab totals until campaigns + listings + first XML page are in. */
+  const [tabCountsReady, setTabCountsReady] = useState(false);
 
   const allPrefTerms = useMemo(
     () => cleanPrefList([...prefIndustry, ...prefKeywords]),
     [prefIndustry, prefKeywords],
   );
+
+  const prefCountCacheKey = (terms: string[]) =>
+    `upclift_pref_counts_v1:${terms.map((t) => t.toLowerCase()).sort().join("|")}`;
 
   const activeXmlTerms = useMemo(() => {
     if (prefFilter) return [prefFilter];
@@ -324,8 +344,24 @@ export default function CreatorCampaignsPage() {
   const refreshPrefCounts = useCallback(async (terms: string[]) => {
     if (terms.length === 0) {
       setPrefCounts({});
-      return;
+      setPrefCountsReady(true);
+      return {};
     }
+
+    // Instant paint from last visit (same preference set), then refresh.
+    try {
+      const cached = sessionStorage.getItem(prefCountCacheKey(terms));
+      if (cached) {
+        const parsed = JSON.parse(cached) as Record<string, number>;
+        if (parsed && typeof parsed === "object") {
+          setPrefCounts(parsed);
+          setPrefCountsReady(true);
+        }
+      }
+    } catch {
+      /* ignore cache */
+    }
+
     const rows = await Promise.all(
       terms.map(async (term) => {
         try {
@@ -336,7 +372,9 @@ export default function CreatorCampaignsPage() {
             auth: true,
             for_creator: false,
           });
-          return [term, Number(res.meta.total ?? 0)] as const;
+          const total =
+            res.meta.total != null ? Number(res.meta.total) : 0;
+          return [term, total] as const;
         } catch {
           return [term, 0] as const;
         }
@@ -345,27 +383,64 @@ export default function CreatorCampaignsPage() {
     const next: Record<string, number> = {};
     for (const [term, total] of rows) next[term] = total;
     setPrefCounts(next);
+    setPrefCountsReady(true);
+    try {
+      sessionStorage.setItem(prefCountCacheKey(terms), JSON.stringify(next));
+    } catch {
+      /* ignore quota */
+    }
+    return next;
   }, []);
 
   useEffect(() => {
-    load();
-    fetchMe()
-      .then((user) => setPublicCode(rememberPublicCode(user)))
-      .catch(() => setPublicCode(null));
+    let cancelled = false;
+    setTabCountsReady(false);
+    setPrefCountsReady(false);
 
-    fetchCreatorJobPreferences()
-      .catch(() => null)
-      .then(async (prefs) => {
-        const industry = cleanPrefList(prefs?.opportunity_targeting?.industry);
-        const keywords = cleanPrefList(prefs?.opportunity_targeting?.keywords);
-        const terms = cleanPrefList([...industry, ...keywords]);
-        setPrefIndustry(industry);
-        setPrefKeywords(keywords);
-        setPrefFilter("");
-        void refreshPrefCounts(terms);
-        setXmlLoading(true);
-        try {
-          const count = await loadXmlPage(1, terms, false);
+    const listingsP = fetchCreatorListings()
+      .then((data) => {
+        if (!cancelled) setRows(data);
+        return data;
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setError("Could not load your listings. Complete onboarding.");
+        }
+        return [] as CreatorListingRow[];
+      });
+
+    const campaignsP = fetchCreatorCampaigns()
+      .then((data) => {
+        if (!cancelled) setCampaigns(data);
+        return data;
+      })
+      .catch(() => {
+        if (!cancelled) setCampaigns([]);
+        return [] as CreatorCampaignRow[];
+      });
+
+    fetchMe()
+      .then((user) => {
+        if (!cancelled) setPublicCode(rememberPublicCode(user));
+      })
+      .catch(() => {
+        if (!cancelled) setPublicCode(null);
+      });
+
+    (async () => {
+      const prefs = await fetchCreatorJobPreferences().catch(() => null);
+      if (cancelled) return;
+
+      const industry = cleanPrefList(prefs?.opportunity_targeting?.industry);
+      const keywords = cleanPrefList(prefs?.opportunity_targeting?.keywords);
+      const terms = cleanPrefList([...industry, ...keywords]);
+
+      // Resolve counts before revealing chips so numbers appear together.
+      const countsP = refreshPrefCounts(terms);
+      setXmlLoading(true);
+      const xmlP = loadXmlPage(1, terms, false)
+        .then((count) => {
+          if (cancelled) return count;
           setXmlFeedNote(
             terms.length > 0
               ? null
@@ -376,16 +451,33 @@ export default function CreatorCampaignsPage() {
               ? null
               : "No XML feed jobs matched. Save industry & keywords in Preferences, then refresh.",
           );
-        } catch {
+          return count;
+        })
+        .catch(() => {
+          if (cancelled) return 0;
           setXmlJobs([]);
           setXmlFeedNote(null);
           setXmlError(
             "Live jobs could not be loaded. Refresh the page and try again.",
           );
-        } finally {
-          setXmlLoading(false);
-        }
-      });
+          return 0;
+        });
+
+      // Show chip labels right away; counts stay "…" until countsP finishes.
+      setPrefIndustry(industry);
+      setPrefKeywords(keywords);
+      setPrefFilter("");
+
+      await Promise.all([countsP, listingsP, campaignsP, xmlP]);
+      if (cancelled) return;
+
+      setXmlLoading(false);
+      setTabCountsReady(true);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [loadXmlPage, refreshPrefCounts]);
 
   const selectPrefFilter = useCallback(
@@ -459,12 +551,20 @@ export default function CreatorCampaignsPage() {
   const filteredCampaigns = useMemo(() => {
     const list = campaigns.filter((row) => {
       if (!campaignMatchesTab(row, tab)) return false;
+      const hay = feedItemHaystack([
+        row.program.title,
+        row.program.promotion_type,
+        row.program.pricing_model,
+        String(row.program.description ?? ""),
+      ]);
+      if (!matchesCampaignFilters(hay, activeFilterFields, filterState)) {
+        return false;
+      }
       if (!q) return true;
-      const hay = `${row.program.title} ${row.program.promotion_type ?? ""} ${row.program.pricing_model}`.toLowerCase();
-      return hay.includes(q);
+      return hay.toLowerCase().includes(q);
     });
     return [...list].sort((a, b) => campaignSortTs(b) - campaignSortTs(a));
-  }, [campaigns, tab, q]);
+  }, [campaigns, tab, q, activeFilterFields, filterState]);
 
   const filteredXml = useMemo(() => {
     const titleTerms = prefFilter
@@ -476,20 +576,25 @@ export default function CreatorCampaignsPage() {
       if (titleTerms.length > 0 && !titleMatchesAnyPref(job.title, titleTerms)) {
         return false;
       }
-      if (jobType !== "all") {
-        const hay = [job.title, job.jobtype, job.location, job.location_label, job.description_text]
-          .filter(Boolean)
-          .join(" ");
-        if (!jobMatchesPromoteTypes(hay, [jobType])) return false;
+      const hay = feedItemHaystack([
+        job.title,
+        job.jobtype,
+        job.company,
+        job.location,
+        job.location_label,
+        job.category,
+        job.description_text,
+      ]);
+      if (!matchesCampaignFilters(hay, activeFilterFields, filterState)) {
+        return false;
       }
       if (q) {
-        const hay = `${job.title} ${job.company} ${job.location_label || job.location || ""}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+        if (!hay.toLowerCase().includes(q)) return false;
       }
       return true;
     });
     return [...list].sort((a, b) => xmlSortTs(b) - xmlSortTs(a));
-  }, [xmlJobs, tab, jobType, q, prefFilter, allPrefTerms]);
+  }, [xmlJobs, tab, q, prefFilter, allPrefTerms, activeFilterFields, filterState]);
 
   // Jobs tab = XML jobs only. PPC/PPR/PPA/PPE campaigns use their own tabs.
   const showCampaigns =
@@ -533,13 +638,22 @@ export default function CreatorCampaignsPage() {
   const filteredRows = useMemo(() => {
     return rows.filter(({ listing }) => {
       if (!listingMatchesTab(listing, tab)) return false;
-      if (q) {
-        const hay = `${listing.title} ${listing.company_name ?? ""}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+      const hay = feedItemHaystack([
+        listing.title,
+        listing.company_name,
+        listing.type,
+        listing.category,
+        listing.location_label,
+        listing.is_remote ? "remote" : "",
+        listing.description,
+      ]);
+      if (!matchesCampaignFilters(hay, activeFilterFields, filterState)) {
+        return false;
       }
+      if (q && !hay.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [rows, tab, q]);
+  }, [rows, tab, q, activeFilterFields, filterState]);
 
   const ensureJoined = (programId: number, alreadyJoined: boolean) => {
     if (alreadyJoined) return;
@@ -625,12 +739,11 @@ export default function CreatorCampaignsPage() {
                 : item.id === "all"
                   ? campaigns.length + xmlJobs.length + rows.length
                   : filteredCountPreview(campaigns, xmlJobs, rows, item.id);
-            const countLabel =
-              item.id === "hiring" && xmlHasMore && hiringCount > 0
+            const countLabel = !tabCountsReady
+              ? "…"
+              : item.id === "hiring" && xmlHasMore && hiringCount > 0
                 ? `${hiringCount.toLocaleString()}+`
-                : typeof count === "number"
-                  ? count.toLocaleString()
-                  : String(count);
+                : count.toLocaleString();
             return (
               <button
                 key={item.id}
@@ -685,7 +798,7 @@ export default function CreatorCampaignsPage() {
                     key={`ind-${term}`}
                     type="button"
                     onClick={() => selectPrefFilter(term)}
-                    disabled={xmlLoading}
+                    disabled={xmlLoading || !prefCountsReady}
                     className={`rounded-full px-3 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
                       active
                         ? "bg-emerald-600 text-white"
@@ -694,11 +807,9 @@ export default function CreatorCampaignsPage() {
                     title="Industry from Preferences"
                   >
                     {term}
-                    {count != null ? (
-                      <span className={`ml-1 ${active ? "text-white/80" : "opacity-70"}`}>
-                        ({count.toLocaleString()})
-                      </span>
-                    ) : null}
+                    <span className={`ml-1 ${active ? "text-white/80" : "opacity-70"}`}>
+                      ({prefCountsReady && count != null ? count.toLocaleString() : "…"})
+                    </span>
                   </button>
                 );
               })}
@@ -710,7 +821,7 @@ export default function CreatorCampaignsPage() {
                     key={`kw-${term}`}
                     type="button"
                     onClick={() => selectPrefFilter(term)}
-                    disabled={xmlLoading}
+                    disabled={xmlLoading || !prefCountsReady}
                     className={`rounded-full px-3 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
                       active
                         ? "bg-violet-600 text-white"
@@ -719,11 +830,9 @@ export default function CreatorCampaignsPage() {
                     title="Keyword from Preferences"
                   >
                     {term}
-                    {count != null ? (
-                      <span className={`ml-1 ${active ? "text-white/80" : "opacity-70"}`}>
-                        ({count.toLocaleString()})
-                      </span>
-                    ) : null}
+                    <span className={`ml-1 ${active ? "text-white/80" : "opacity-70"}`}>
+                      ({prefCountsReady && count != null ? count.toLocaleString() : "…"})
+                    </span>
                   </button>
                 );
               })}
@@ -741,29 +850,38 @@ export default function CreatorCampaignsPage() {
           </p>
         )}
 
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-400">
-            Job type
-            <select
-              value={jobType}
-              onChange={(e) => setJobType(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-[#172b63] outline-none focus:border-purple-400 focus:ring-4 focus:ring-purple-500/10"
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {activeFilterFields.map((field) => (
+            <label
+              key={field.key}
+              className="block text-xs font-semibold text-[#172b63]"
             >
-              <option value="all">All types</option>
-              {PROMOTE_JOB_TYPES.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-400">
+              {field.label}
+              <select
+                value={filterState[field.key] ?? "all"}
+                onChange={(e) =>
+                  setFilterState((prev) => ({
+                    ...prev,
+                    [field.key]: e.target.value,
+                  }))
+                }
+                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-[#172b63] outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10"
+              >
+                {field.options.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.id === "all" ? `All ${field.label.toLowerCase()}` : opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+          <label className="block text-xs font-semibold text-[#172b63] sm:col-span-2 lg:col-span-1 xl:col-span-2">
             Search
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Title, company, campaign…"
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-[#172b63] outline-none placeholder:text-slate-400 focus:border-purple-400 focus:ring-4 focus:ring-purple-500/10"
+              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-[#172b63] outline-none placeholder:text-slate-400 focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10"
             />
           </label>
         </div>

@@ -2,6 +2,7 @@
 
 namespace App\Services\Creators;
 
+use App\Models\AttributionEvent;
 use App\Models\Creator;
 use App\Models\EarningLedger;
 use Illuminate\Support\Facades\DB;
@@ -55,6 +56,13 @@ class TopPerformersService
             ->get(['id', 'handle', 'trust_tier'])
             ->keyBy('id');
 
+        $clickSince = $usingAllTime ? null : $since;
+        $clickCounts = $this->verifiedClickCounts($creatorIds->all(), $clickSince);
+        if ($viewerCreatorId && ! $creatorIds->contains($viewerCreatorId)) {
+            $viewerClicks = $this->verifiedClickCounts([$viewerCreatorId], $clickSince);
+            $clickCounts = $clickCounts + $viewerClicks;
+        }
+
         $scored = [];
         foreach ($creatorIds as $id) {
             $creator = $creators->get($id);
@@ -70,6 +78,7 @@ class TopPerformersService
                 'handle' => $creator->handle,
                 'trust_tier' => $creator->trust_tier,
                 'earnings_usd' => $earnings,
+                'verified_clicks' => (int) ($clickCounts[(int) $id] ?? 0),
             ];
         }
 
@@ -87,7 +96,7 @@ class TopPerformersService
                     'rank' => $rank,
                     'handle' => $row['handle'],
                     'trust_tier' => $row['trust_tier'],
-                    'verified_clicks' => 0,
+                    'verified_clicks' => $row['verified_clicks'],
                     'earnings_usd' => $row['earnings_usd'],
                     'is_you' => $viewerCreatorId !== null && (int) $row['creator_id'] === $viewerCreatorId,
                 ];
@@ -95,8 +104,10 @@ class TopPerformersService
         }
 
         $yourEarnings = 0.0;
+        $yourClicks = 0;
         if ($viewerCreatorId) {
             $yourEarnings = round((float) ($earnRows->get($viewerCreatorId)?->earnings_usd ?? 0), 2);
+            $yourClicks = (int) ($clickCounts[$viewerCreatorId] ?? 0);
             if ($yourRank === null) {
                 foreach ($scored as $index => $row) {
                     if ((int) $row['creator_id'] === $viewerCreatorId) {
@@ -111,8 +122,33 @@ class TopPerformersService
             'period_days' => $usingAllTime ? 0 : $days,
             'leaders' => $ranked,
             'your_rank' => $yourRank,
-            'your_clicks' => 0,
+            'your_clicks' => $yourClicks,
             'your_earnings_usd' => $yourEarnings,
         ];
+    }
+
+    /**
+     * @param  list<int|string>  $creatorIds
+     * @return array<int, int>
+     */
+    private function verifiedClickCounts(array $creatorIds, $since = null): array
+    {
+        if ($creatorIds === []) {
+            return [];
+        }
+
+        $query = AttributionEvent::query()
+            ->select('creator_id', DB::raw('COUNT(*) as clicks'))
+            ->whereIn('creator_id', $creatorIds)
+            ->verifiedClicks()
+            ->groupBy('creator_id');
+
+        if ($since !== null) {
+            $query->where('created_at', '>=', $since);
+        }
+
+        return $query->pluck('clicks', 'creator_id')
+            ->map(fn ($n) => (int) $n)
+            ->all();
     }
 }

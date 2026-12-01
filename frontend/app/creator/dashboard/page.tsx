@@ -13,6 +13,7 @@ import {
   Search,
   UserPlus,
   TrendingUp,
+  Trophy,
   Wallet,
 } from "lucide-react";
 import LiveCampaignsPanel from "@/components/creator/LiveCampaignsPanel";
@@ -315,11 +316,6 @@ export default function CreatorDashboardPage() {
     approval_status?: string;
   };
   const modules = (data?.modules ?? {}) as Record<string, number | boolean>;
-  const topListings = (data?.top_listings ?? []) as Array<{
-    listing_id: number;
-    clicks: number;
-    listing?: { title?: string; company_name?: string };
-  }>;
   const recentTrafficAll = (Array.isArray(data?.recent_traffic_all)
     ? data?.recent_traffic_all
     : data?.recent_traffic ?? []) as Array<{
@@ -342,6 +338,8 @@ export default function CreatorDashboardPage() {
       : []) as Array<{
       title?: string;
       listing_id?: number | null;
+      key?: string;
+      earning_count?: number;
       net_usd?: number;
       payable_usd?: number;
       pending_usd?: number;
@@ -350,14 +348,19 @@ export default function CreatorDashboardPage() {
     }>;
     const byTitle = new Map<string, (typeof rows)[number]>();
     const byListing = new Map<number, (typeof rows)[number]>();
+    const byRef = new Map<string, (typeof rows)[number]>();
     for (const row of rows) {
       const titleKey = String(row.title ?? "")
         .trim()
         .toLowerCase();
       if (titleKey) byTitle.set(titleKey, row);
       if (row.listing_id) byListing.set(Number(row.listing_id), row);
+      const key = String(row.key ?? "");
+      if (key.startsWith("ref:")) {
+        byRef.set(key.slice(4).toLowerCase(), row);
+      }
     }
-    return { byTitle, byListing };
+    return { byTitle, byListing, byRef };
   }, [data]);
 
   const recentTraffic = useMemo(() => {
@@ -378,7 +381,22 @@ export default function CreatorDashboardPage() {
 
     for (const row of filtered) {
       const title = row.listing?.title ?? row.meta?.title ?? "Job";
-      const key = `${row.event_type}::${title}`;
+      const refRaw = String(
+        (row.meta as { reference_id?: string; job_key?: string } | undefined)
+          ?.reference_id ??
+          (row.meta as { job_key?: string } | undefined)?.job_key ??
+          "",
+      )
+        .trim()
+        .toLowerCase();
+      const refKey = refRaw.includes(":")
+        ? refRaw.slice(refRaw.lastIndexOf(":") + 1)
+        : refRaw;
+      // Prefer reference id so XML jobs don't merge/split incorrectly by title alone.
+      const key =
+        refKey !== ""
+          ? `${row.event_type}::ref:${refKey}`
+          : `${row.event_type}::${title}`;
       const existing = groups.get(key);
       if (!existing) {
         groups.set(key, {
@@ -422,21 +440,48 @@ export default function CreatorDashboardPage() {
       }
     }
 
+    // Fallback net per paid click when ledger rows are missing (default $0.01 − 30% fee).
+    const defaultUnitNet = 0.01 * 0.7;
+
     return Array.from(groups.values())
       .map((row) => {
         const listingId = Number(
           (row.listing as { id?: number } | undefined)?.id ?? 0,
         );
+        const refRaw = String(
+          (row.meta as { reference_id?: string; job_key?: string } | undefined)
+            ?.reference_id ??
+            (row.meta as { job_key?: string } | undefined)?.job_key ??
+            "",
+        )
+          .trim()
+          .toLowerCase();
+        const refKey = refRaw.includes(":")
+          ? refRaw.slice(refRaw.lastIndexOf(":") + 1)
+          : refRaw;
         const earn =
           (listingId > 0 ? earningsByJob.byListing.get(listingId) : undefined) ??
+          (refKey ? earningsByJob.byRef.get(refKey) : undefined) ??
           earningsByJob.byTitle.get(row.title.trim().toLowerCase());
         const payable = Number(earn?.payable_usd ?? 0);
-        const total =
-          Number(earn?.net_usd ?? 0) ||
+        const ledgerNet = Number(earn?.net_usd ?? 0);
+        const ledgerParts =
           Number(earn?.pending_usd ?? 0) +
-            Number(earn?.approved_usd ?? 0) +
-            Number(earn?.payable_usd ?? 0) +
-            Number(earn?.paid_usd ?? 0);
+          Number(earn?.approved_usd ?? 0) +
+          Number(earn?.payable_usd ?? 0) +
+          Number(earn?.paid_usd ?? 0);
+        const ledgerTotal = ledgerNet > 0 ? ledgerNet : ledgerParts;
+        const earningCount = Number(earn?.earning_count ?? 0);
+        const unitNet =
+          earningCount > 0 && ledgerTotal > 0
+            ? ledgerTotal / earningCount
+            : defaultUnitNet;
+        // Payable clicks × unit rate — avoids tiny ledger totals when only
+        // some clicks created earnings but all are marked payable.
+        const total =
+          row.counted_count > 0
+            ? Math.round(row.counted_count * unitNet * 10000) / 10000
+            : ledgerTotal;
         return {
           ...row,
           payable_usd: payable,
@@ -1312,46 +1357,73 @@ export default function CreatorDashboardPage() {
             </div>
           </div>
 
-          {topListings.length > 0 && campaign === "all" ? (
-            <div className="mt-8 dash-card p-5 sm:p-6">
-              <h2 className="text-lg font-bold">Top listings by clicks</h2>
-              <ul className="mt-4 space-y-3 text-sm">
-                {topListings.map((row, i) => {
-                  const max = Math.max(...topListings.map((r) => Number(r.clicks) || 0), 1);
-                  const pct = Math.max(4, Math.round(((Number(row.clicks) || 0) / max) * 100));
-                  return (
-                    <li key={row.listing_id} className="flex items-center gap-3">
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-xs font-bold text-violet-700">
-                        {i + 1}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-baseline justify-between gap-3">
-                          <span className="truncate font-medium text-[#0A2150]">
-                            {row.listing?.title ?? `Listing #${row.listing_id}`}
-                            {row.listing?.company_name ? (
-                              <span className="font-normal text-slate-500">
-                                {" · "}
-                                {row.listing.company_name}
-                              </span>
-                            ) : null}
-                          </span>
-                          <span className="shrink-0 text-xs font-semibold tabular-nums text-violet-700">
-                            {row.clicks} clicks
-                          </span>
-                        </div>
-                        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
-                          <div
-                            className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500"
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+          <div className="mt-8 dash-card p-5 sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-violet-600">
+                  Your performance
+                </p>
+                <h2 className="mt-1 text-lg font-bold text-[#0A2150]">
+                  @{creator?.handle || "creator"}
+                </h2>
+                <p className="mt-0.5 text-sm text-slate-500">{campaignLabel}</p>
+              </div>
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-violet-50 text-violet-600">
+                <Trophy size={20} aria-hidden="true" />
+              </span>
             </div>
-          ) : null}
+
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-2xl border border-slate-100 bg-slate-50/80 px-4 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                  Verified clicks
+                </p>
+                <p className="mt-1 text-2xl font-bold tabular-nums text-[#0A2150]">
+                  {Number(rangeClicks).toLocaleString()}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-slate-100 bg-slate-50/80 px-4 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                  Registrations
+                </p>
+                <p className="mt-1 text-2xl font-bold tabular-nums text-[#0A2150]">
+                  {Number(rangeRegs).toLocaleString()}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 px-4 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700/80">
+                  Total earned
+                </p>
+                <p className="mt-1 text-2xl font-bold tabular-nums text-emerald-800">
+                  {formatMoney(totalEarning, currencyCode)}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-amber-100 bg-amber-50/50 px-4 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700/80">
+                  Payable now
+                </p>
+                <p className="mt-1 text-2xl font-bold tabular-nums text-amber-900">
+                  {formatMoney(Number(earnings.payable_usd ?? 0), currencyCode)}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 flex flex-wrap gap-2">
+              <Link
+                href="/creator/performance"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A2150] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#14306e]"
+              >
+                Open performance
+                <ArrowUpRight size={16} aria-hidden="true" />
+              </Link>
+              <Link
+                href="/creator/top-performers"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-violet-200 bg-white px-4 py-2.5 text-sm font-semibold text-violet-700 transition hover:bg-violet-50"
+              >
+                Top performers
+              </Link>
+            </div>
+          </div>
         </>
       ) : null}
     </>

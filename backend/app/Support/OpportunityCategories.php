@@ -26,6 +26,13 @@ class OpportunityCategories
     ];
 
     public const EXPERIENCE_LEVELS = [
+        // Audience / job preference chips (Control Room Preferences UI)
+        'fresher',
+        '0_2',
+        '2_5',
+        '5_10',
+        '10_plus',
+        // Legacy values still accepted so older saved prefs are not wiped
         'entry',
         'junior',
         'mid',

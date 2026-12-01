@@ -399,25 +399,28 @@ body {
   will-change: transform;
 }
 
-/* Admin console — separate from marketing site */
+/* Admin Control Room — matches Admin_Room.html */
 .admin-console {
-  font-family: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
-  background: #09090b !important;
-  color: #e4e4e7;
+  --font-admin-display: var(--font-brand), system-ui, sans-serif;
+  font-family: var(--font-brand), ui-sans-serif, system-ui, sans-serif;
+  background: #050506 !important;
+  color: #ecedef;
   min-height: 100vh;
+  font-size: 13px;
+  line-height: 1.45;
 }
 
 .admin-console .font-display {
-  font-family: var(--font-heading), ui-sans-serif, system-ui, sans-serif;
-  letter-spacing: -0.02em;
+  font-family: var(--font-admin-display);
+  letter-spacing: -0.01em;
 }
 
 .admin-console code {
   font-size: 0.85em;
   border-radius: 0.25rem;
-  background: rgb(39 39 42);
+  background: #181b21;
   padding: 0.1rem 0.35rem;
-  color: rgb(251 191 36);
+  color: #ffb27a;
 }
 
 /* joborio-main marketing animations */

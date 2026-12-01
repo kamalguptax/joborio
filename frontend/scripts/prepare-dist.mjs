@@ -21,13 +21,21 @@ function isNextReady() {
   return existsSync(pkg) && existsSync(hook) && existsSync(cli);
 }
 
+// Force live API into the static export. Do not inherit .env.local localhost
+// APP_URL / temporary overrides — those break the Hostinger dist upload.
+const LIVE_API =
+  process.env.DIST_API_URL || "https://api.upclift.com/index.php";
+const LIVE_APP =
+  process.env.DIST_APP_URL || "https://upclift.com";
+const LIVE_NAME = process.env.DIST_APP_NAME || "Upclift";
+
 const env = {
   ...process.env,
   NEXT_OUTPUT_EXPORT: "1",
   NEXT_STANDALONE: "",
-  NEXT_PUBLIC_API_URL:
-    process.env.NEXT_PUBLIC_API_URL ||
-    "https://api.joborio.com",
+  NEXT_PUBLIC_API_URL: LIVE_API,
+  NEXT_PUBLIC_APP_URL: LIVE_APP,
+  NEXT_PUBLIC_APP_NAME: LIVE_NAME,
 };
 
 if (!isNextReady()) {

@@ -49,11 +49,19 @@ function joborio_origin_allowed(string $origin): bool
         return false;
     }
 
-    if (in_array($host, ['joborio.com', 'www.joborio.com', 'localhost', '127.0.0.1'], true)) {
+    if (in_array($host, [
+        'upclift.com',
+        'www.upclift.com',
+        'joborio.com',
+        'www.joborio.com',
+        'localhost',
+        '127.0.0.1',
+    ], true)) {
         return true;
     }
 
-    return str_ends_with($host, '.joborio.com')
+    return str_ends_with($host, '.upclift.com')
+        || str_ends_with($host, '.joborio.com')
         || $host === 'joborio.sevenapps.in'
         || str_ends_with($host, '.joborio.sevenapps.in');
 }

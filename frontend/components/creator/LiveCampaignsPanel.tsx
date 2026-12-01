@@ -9,7 +9,6 @@ import {
   fetchTrackLink,
   type CreatorCampaignRow,
 } from "@/lib/api/creator";
-import { fetchAllPublicXmlJobs } from "@/lib/syndication/publicXmlFeed";
 import { formatMoney } from "@/lib/money";
 import { CardGridSkeleton } from "@/components/ui/Skeleton";
 
@@ -87,29 +86,20 @@ export default function LiveCampaignsPanel({
   const [expanded, setExpanded] = useState(false);
   const [trackUrls, setTrackUrls] = useState<Record<number, string>>({});
   const [copiedId, setCopiedId] = useState<number | null>(null);
-  const [feedJobCount, setFeedJobCount] = useState<number | null>(null);
 
   useEffect(() => {
     setLoading(true);
+    // Dashboard: only campaigns this creator is promoting (opted in).
     fetchCreatorCampaigns()
       .then((data) => {
-        setRows(data);
+        setRows(data.filter((row) => row.joined));
         setError(null);
       })
       .catch(() => {
         setRows([]);
-        setError("Could not load live campaigns.");
+        setError("Could not load your campaigns.");
       })
       .finally(() => setLoading(false));
-
-    fetchAllPublicXmlJobs({
-      per_page: 100,
-      maxPages: 5,
-      auth: true,
-      for_creator: true,
-    })
-      .then((res) => setFeedJobCount(res.jobs.length))
-      .catch(() => setFeedJobCount(null));
   }, []);
 
   useEffect(() => {
@@ -165,40 +155,19 @@ export default function LiveCampaignsPanel({
     <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-lg font-bold">Live campaigns</h2>
+          <h2 className="text-lg font-bold">Your campaigns</h2>
           <p className="mt-1 text-xs text-slate-500">
-            Offer rates per action (what you can earn next) — separate from
-            Earnings by type above.
+            Campaigns you are promoting — share links and earn. Browse more under
+            Campaigns.
           </p>
         </div>
         <Link
           href="/creator/campaigns"
           className="text-sm font-semibold text-purple-600"
         >
-          View all campaigns →
+          Browse campaigns →
         </Link>
       </div>
-
-      {feedJobCount != null ? (
-        <p className="mt-3 rounded-xl border border-violet-100 bg-violet-50 px-3 py-2 text-sm text-violet-900">
-          {feedJobCount > 0 ? (
-            <>
-              <span className="font-semibold">{feedJobCount.toLocaleString()}</span>{" "}
-              XML feed jobs match your industry &amp; keywords.{" "}
-              <Link href="/creator/campaigns" className="font-semibold underline">
-                Open Campaigns → Jobs
-              </Link>
-            </>
-          ) : (
-            <>
-              No XML feed jobs match your saved industry &amp; keywords yet.{" "}
-              <Link href="/creator/job-preferences" className="font-semibold underline">
-                Update Preferences
-              </Link>
-            </>
-          )}
-        </p>
-      ) : null}
 
       <div className="mt-4 flex flex-wrap gap-2">
         {TABS.map((item) => {
@@ -238,10 +207,11 @@ export default function LiveCampaignsPanel({
         </p>
       ) : filtered.length === 0 ? (
         <p className="mt-6 rounded-xl border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-500">
-          No live {tab === "all" ? "" : `${TABS.find((t) => t.id === tab)?.label} `}
-          campaigns right now.{" "}
+          {tab === "all"
+            ? "You are not promoting any campaigns yet. "
+            : `No ${TABS.find((t) => t.id === tab)?.label} campaigns you are promoting. `}
           <Link href="/creator/campaigns" className="font-semibold text-purple-600">
-            Open campaigns
+            Open Campaigns to join &amp; promote
           </Link>
         </p>
       ) : (

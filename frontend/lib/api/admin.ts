@@ -493,8 +493,48 @@ export function adminPauseProgram(programId: number) {
   );
 }
 
+export type AdminOpsDay = {
+  date: string;
+  label: string;
+  clicks: number;
+  conversions: number;
+};
+
+export type AdminOpsSnapshot = {
+  period_days: number;
+  timezone: string;
+  commission_percent: number;
+  creator_percent: number;
+  kpis: {
+    clicks: number;
+    unique_clicks: number;
+    unique_pct: number;
+    raw_conversions: number;
+    approved: number;
+    pending: number;
+    rejected: number;
+    quality_pct: number;
+    advertiser_billable: number;
+    platform_commission: number;
+    creator_pool: number;
+    pending_payouts: number;
+    completed_payouts: number;
+    cost_per_approved: number | null;
+  };
+  days: AdminOpsDay[];
+  by_category: Array<{ label: string; amount: number }>;
+  top_earners: Array<{ handle: string; amount: number }>;
+  attention: Array<{
+    label: string;
+    count: number;
+    href: string;
+    tone: string;
+  }>;
+};
+
 export type AdminOverview = {
   counts: Record<string, number>;
+  ops?: AdminOpsSnapshot;
   syndication_source: Record<string, unknown>;
   syndication_feeds?: SyndicationFeedRow[];
   recent_clicks: Array<Record<string, unknown>>;
