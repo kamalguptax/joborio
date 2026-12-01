@@ -2,64 +2,6 @@ import type { PageContent } from "@/components/layout/PageTemplate";
 
 /** Copy for the simple marketing pages. Edit the text here. */
 export const pages = {
-  about: {
-    eyebrow: "About Upclift",
-    title: "We help every audience",
-    highlight: "turn trust into opportunity.",
-    description:
-      "Upclift connects creators and community owners with employers and brands, so useful jobs, courses and campaigns reach the people who need them, and the people who share them get rewarded.",
-    primary: { label: "Start Earning", href: "/signup" },
-    secondary: { label: "Live Campaigns", href: "/hiring" },
-    sectionLabel: "What we believe",
-    sectionTitle: "A marketplace built on trust",
-    sectionIntro: "Good recommendations come from people their audience already trusts. We build the tools to make that measurable and fair.",
-    features: [
-      { title: "Audiences have value", text: "Every follower, subscriber and group member is a real person. Sharing something useful with them should earn you something." },
-      { title: "Results you can measure", text: "Each share carries a tracked link, so creators and employers both see what actually happened." },
-      { title: "Verified and relevant", text: "We focus on trusted opportunities that fit a community, not random spam sent to everyone." },
-      { title: "Fair for everyone", text: "Creators get paid for qualified actions. Employers pay for real outcomes instead of guesswork." },
-    ],
-    ctaTitle: "Ready to put your audience to work?",
-    ctaText: "Create your profile, pick opportunities that suit your community and start sharing.",
-    ctaLabel: "Get Started",
-    ctaHref: "/signup",
-    stats: [
-      { value: "4", label: "Ways to pay for results" },
-      { value: "1", label: "Tracked link for every share" },
-      { value: "3", label: "Ways to join: creator, brand or partner" },
-      { value: "Live", label: "Click and earnings reporting" },
-    ],
-    steps: {
-      label: "How it works",
-      title: "One opportunity, four simple stages",
-      intro: "From the first brief to the final payout, every stage is visible to both sides.",
-      items: [
-        { title: "Brands and employers publish", text: "An employer or brand publishes a job, course or campaign with a clear goal and a clear reward." },
-        { title: "Creators and partners choose", text: "Creators and community owners pick the opportunities that genuinely fit their audience." },
-        { title: "Every share is tracked", text: "Each share carries its own tracked link, so clicks, signup and actions are attributed to the right person." },
-        { title: "Results are verified, then paid", text: "Qualified actions are checked first. Once verified, the reward becomes payable to the creator." },
-      ],
-    },
-    benefits: {
-      label: "Why people trust Upclift",
-      title: "Built to be fair and measurable",
-      intro: "Trust is the whole product, so we design for it in every step.",
-      items: [
-        { title: "Transparent tracking", text: "Creators and employers see the same tracked results, so there is nothing to argue about later." },
-        { title: "Fair counting", text: "Duplicate clicks are filtered out and suspicious traffic goes to review, so numbers stay honest." },
-        { title: "Rewards shown up front", text: "You can see what an opportunity pays before you decide to share it." },
-        { title: "Relevance over volume", text: "Opportunities are matched to a community instead of being blasted to everyone." },
-      ],
-    },
-    faqs: {
-      items: [
-        { q: "What is Upclift?", a: "Upclift is a marketplace that connects creators and community owners with employers and brands. Useful opportunities reach the right audiences, and the people who share them get rewarded." },
-        { q: "Who can join?", a: "Creators, employers, brands and community partners can all create an account. Creator accounts are reviewed so that audiences stay genuine." },
-        { q: "Is it free to join?", a: "Creating a profile is free. Employers and brands fund the campaigns they launch." },
-        { q: "How do creators get paid?", a: "Earnings move from pending to approved to payable as actions are verified. Payable earnings are sent to the payout account you add in your dashboard." },
-      ],
-    },
-  },
   creators: {
     eyebrow: "For creator",
     title: "Your audience has value.",

@@ -71,7 +71,7 @@ export function StatsStrip({
               </span>
 
               {/* value */}
-              <dd className="relative order-2 mt-4 bg-gradient-to-r from-[#0A5FCF] to-[#2563EB] bg-clip-text text-3xl font-bold tracking-tight text-transparent sm:text-4xl">
+              <dd className="relative order-2 mt-4 bg-gradient-to-r from-[#0A5FCF] to-[#2563EB] bg-clip-text text-2xl font-bold tracking-tight text-transparent sm:text-4xl">
                 {s.value}
               </dd>
 

@@ -2,9 +2,7 @@
 
 import Link from "next/link";
 import ViewJobLink from "@/components/jobs/ViewJobLink";
-import { useEffect, useRef, useState } from "react";
-import Slider from "react-slick";
-import "slick-carousel/slick/slick.css";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CATEGORY_BADGE,
   fetchHomeOpportunities,
@@ -284,41 +282,26 @@ function OpportunityCard({ o }: { o: Opportunity }) {
   );
 }
 
-/* ----------------------------- slider ------------------------------ */
+/* ----------------------------- carousel ----------------------------- */
 
-/** Number of cards in the slider. */
+/** Number of cards in the carousel. */
 const SLIDER_CARDS = 6;
+const AUTOPLAY_MS = 4000;
 
-const PER_VIEW = { xl: 4, lg: 3, sm: 2, xs: 1 } as const;
-
-function sliderSettings(count: number) {
-  return {
-    arrows: false,
-    dots: true,
-    speed: 600,
-    slidesToShow: PER_VIEW.xl,
-    slidesToScroll: 1,
-    infinite: count > PER_VIEW.xl,
-    swipeToSlide: true,
-    autoplay: true,
-    autoplaySpeed: 4000,
-    pauseOnHover: true,
-    pauseOnFocus: true,
-    responsive: [
-      {
-        breakpoint: 1280,
-        settings: { slidesToShow: PER_VIEW.lg, infinite: count > PER_VIEW.lg },
-      },
-      {
-        breakpoint: 1024,
-        settings: { slidesToShow: PER_VIEW.sm, infinite: count > PER_VIEW.sm },
-      },
-      {
-        breakpoint: 640,
-        settings: { slidesToShow: PER_VIEW.xs, infinite: count > PER_VIEW.xs },
-      },
-    ],
-  };
+/**
+ * Plain CSS scroll-snap carousel (no width measuring), so it always follows the layout:
+ * phones show one card with the next one peeking, then 2 -> 3 -> 4 cards per row.
+ */
+function carouselMetrics(el: HTMLElement) {
+  const first = el.firstElementChild as HTMLElement | null;
+  const cs = getComputedStyle(el);
+  const gap = parseFloat(cs.columnGap) || 0;
+  const padL = parseFloat(cs.paddingLeft) || 0;
+  const padR = parseFloat(cs.paddingRight) || 0;
+  const step = first ? first.offsetWidth + gap : 1;
+  const visible = Math.max(1, Math.round((el.clientWidth - padL - padR) / step));
+  const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+  return { step, visible, maxScroll };
 }
 
 /* ----------------------------- section ----------------------------- */
@@ -327,7 +310,11 @@ export default function OpportunitiesSlider() {
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const sliderRef = useRef<Slider>(null);
+
+  const trackRef = useRef<HTMLUListElement>(null);
+  const pausedRef = useRef(false);
+  const stoppedRef = useRef(false); // set once the visitor swipes / clicks: autoplay stays off
+  const [dots, setDots] = useState({ count: 1, active: 0 });
 
   useEffect(() => {
     // Fetch a bigger pool, then show 6 cards mixed across categories.
@@ -342,6 +329,76 @@ export default function OpportunitiesSlider() {
       })
       .finally(() => setLoading(false));
   }, []);
+
+  const prefersReducedMotion = () =>
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const syncDots = useCallback(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    const { step, visible, maxScroll } = carouselMetrics(el);
+    const count = Math.max(1, opportunities.length - visible + 1);
+    const atEnd = maxScroll > 0 && el.scrollLeft >= maxScroll - 4;
+    const active = atEnd ? count - 1 : Math.min(count - 1, Math.round(el.scrollLeft / step));
+    setDots((d) => (d.count === count && d.active === active ? d : { count, active }));
+  }, [opportunities.length]);
+
+  const goTo = useCallback((index: number) => {
+    const el = trackRef.current;
+    if (!el) return;
+    const { step, maxScroll } = carouselMetrics(el);
+    el.scrollTo({
+      left: Math.min(index * step, maxScroll),
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+    });
+  }, []);
+
+  const move = useCallback(
+    (dir: 1 | -1) => {
+      const el = trackRef.current;
+      if (!el) return;
+      const { step, maxScroll } = carouselMetrics(el);
+      const next = el.scrollLeft + dir * step;
+      el.scrollTo({
+        left: next < 0 ? maxScroll : next > maxScroll + 4 ? 0 : next,
+        behavior: prefersReducedMotion() ? "auto" : "smooth",
+      });
+    },
+    [],
+  );
+
+  // Keep dots / arrows in sync with scrolling and resizing.
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    let raf = 0;
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; syncDots(); });
+    };
+    syncDots();
+    el.addEventListener("scroll", onScroll, { passive: true });
+    const ro = new ResizeObserver(onScroll);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      ro.disconnect();
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [syncDots, loading, error, opportunities.length]);
+
+  // Autoplay: pauses on hover / focus, stops after the visitor interacts, off for reduced motion.
+  useEffect(() => {
+    if (opportunities.length < 2 || prefersReducedMotion()) return;
+    const id = window.setInterval(() => {
+      if (pausedRef.current || stoppedRef.current || document.hidden) return;
+      move(1);
+    }, AUTOPLAY_MS);
+    return () => window.clearInterval(id);
+  }, [opportunities.length, move]);
+
+  const stopAutoplay = () => {
+    stoppedRef.current = true;
+  };
 
   return (
     <section
@@ -367,12 +424,15 @@ export default function OpportunitiesSlider() {
             description="Curated, verified and ready for your audience."
           />
 
-          <div className="flex shrink-0 items-center gap-4">
+          <div className="flex w-full items-center justify-between gap-3 sm:w-auto sm:shrink-0 sm:justify-start sm:gap-4">
             <Link
-              href="/opportunities"
+              href="/jobs"
               className="group/all inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-600"
             >
-              <span className="group-hover/all:underline">View all opportunities</span>
+              <span className="group-hover/all:underline">
+                <span className="sm:hidden">View all</span>
+                <span className="hidden sm:inline">View all opportunities</span>
+              </span>
               <ArrowIcon className="h-4 w-4 transition-transform duration-200 group-hover/all:translate-x-0.5" />
             </Link>
 
@@ -380,7 +440,10 @@ export default function OpportunitiesSlider() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => sliderRef.current?.slickPrev()}
+                  onClick={() => {
+                    stopAutoplay();
+                    move(-1);
+                  }}
                   aria-label="Previous opportunities"
                   className="flex h-11 w-11 items-center justify-center rounded-full border border-indigo-100 bg-white text-[#1E3A8A] shadow-[0_6px_20px_rgba(10,61,145,0.12)] transition hover:bg-indigo-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
                 >
@@ -388,7 +451,10 @@ export default function OpportunitiesSlider() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => sliderRef.current?.slickNext()}
+                  onClick={() => {
+                    stopAutoplay();
+                    move(1);
+                  }}
                   aria-label="Next opportunities"
                   className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-r from-[#0A5FCF] to-[#4F46E5] text-white shadow-lg shadow-indigo-500/25 transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
                 >
@@ -399,7 +465,7 @@ export default function OpportunitiesSlider() {
           </div>
         </div>
 
-        {/* Slider: 1 → 2 → 3 → 4 cards per view */}
+        {/* Carousel: 1 (next card peeking) -> 2 -> 3 -> 4 cards per view */}
         <div className="mt-8">
           {loading ? (
             <div><JobCardsSkeleton count={4} className="sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" /></div>
@@ -410,19 +476,60 @@ export default function OpportunitiesSlider() {
           ) : opportunities.length === 0 ? (
             <p className="w-full rounded-2xl border border-dashed border-indigo-200 bg-white px-4 py-12 text-center text-sm text-slate-500 sm:text-base">
               No opportunities yet. Check back soon or{" "}
-              <Link href="/opportunities" className="font-semibold text-indigo-700 underline">
+              <Link href="/jobs" className="font-semibold text-indigo-700 underline">
                 browse all
               </Link>
               .
             </p>
           ) : (
-            <Slider ref={sliderRef} {...sliderSettings(opportunities.length)} className="opp-slider">
-              {opportunities.map((o) => (
-                <div key={o.id} className="h-full">
-                  <OpportunityCard o={o} />
+            <>
+              <ul
+                ref={trackRef}
+                aria-roledescription="carousel"
+                aria-label="Opportunities"
+                tabIndex={-1}
+                onMouseEnter={() => (pausedRef.current = true)}
+                onMouseLeave={() => (pausedRef.current = false)}
+                onFocusCapture={() => (pausedRef.current = true)}
+                onBlurCapture={() => (pausedRef.current = false)}
+                onPointerDown={stopAutoplay}
+                onWheel={stopAutoplay}
+                className="-mx-4 flex snap-x snap-mandatory gap-5 overflow-x-auto overscroll-x-contain px-4 pb-7 pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:-mx-8 sm:px-8 scroll-pl-4 sm:scroll-pl-8"
+              >
+                {opportunities.map((o) => (
+                  <li
+                    key={o.id}
+                    className="flex w-[85%] min-w-0 shrink-0 snap-start sm:w-[calc((100%-1.25rem)/2)] lg:w-[calc((100%-2.5rem)/3)] xl:w-[calc((100%-3.75rem)/4)]"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <OpportunityCard o={o} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+
+              {dots.count > 1 && (
+                <div className="flex justify-center gap-2" role="group" aria-label="Choose slide">
+                  {Array.from({ length: dots.count }, (_, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      aria-label={`Go to slide ${i + 1}`}
+                      aria-current={dots.active === i}
+                      onClick={() => {
+                        stopAutoplay();
+                        goTo(i);
+                      }}
+                      className={`h-2 rounded-full transition-all duration-300 motion-reduce:transition-none ${
+                        dots.active === i
+                          ? "w-7 bg-gradient-to-r from-[#0A5FCF] to-[#08A9B0]"
+                          : "w-2 bg-slate-300 hover:bg-slate-400"
+                      }`}
+                    />
+                  ))}
                 </div>
-              ))}
-            </Slider>
+              )}
+            </>
           )}
         </div>
       </div>

@@ -74,7 +74,7 @@ export default function Footer() {
                   ["Blog", "/blog"],
                   ["Contact", "/contact"],
                   ["Privacy", "/privacy"],
-                  ["Payout Policy", "/payout-policy"],
+                  ["Payout Policy", "/policies#payout-policy"],
                 ].map(([label, href]) => (
                   <Link
                     key={label}
@@ -136,7 +136,7 @@ export default function Footer() {
               </Link>
 
               <Link
-                href="/payout-policy"
+                href="/policies#payout-policy"
                 className="text-xs text-white/35 transition hover:text-white"
               >
                 Payout Policy

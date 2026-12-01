@@ -368,7 +368,7 @@ export default function PublicCreatorView({
             <p className="mt-4 text-xs text-slate-500">
               Payouts follow the{" "}
               <Link
-                href={creator.payout?.policy_path || "/payout-policy"}
+                href={creator.payout?.policy_path || "/policies#payout-policy"}
                 className="font-semibold text-violet-700 hover:underline"
               >
                 Payout policy

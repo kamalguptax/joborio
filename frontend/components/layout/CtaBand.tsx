@@ -29,7 +29,7 @@ function LinkPreview() {
     { label: "Earned", value: "$145" },
   ];
   return (
-    <div aria-hidden="true" className="relative mx-auto w-full max-w-[400px] lg:mx-0 lg:justify-self-end">
+    <div aria-hidden="true" className="relative mx-auto w-full min-w-0 max-w-[400px] lg:mx-0 lg:justify-self-end">
       {/* soft halo behind the card */}
       <div className="absolute -inset-6 rounded-[40px] bg-violet-400/20 blur-3xl" />
 
@@ -49,7 +49,7 @@ function LinkPreview() {
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-700">
               <LinkIcon />
             </span>
-            <span className="truncate text-sm font-semibold">https://upclift.com/p/static/?handle=yourname</span>
+            <span className="truncate text-xs font-semibold sm:text-sm">https://upclift.com/p/static/?handle=yourname</span>
           </span>
           <span className="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">Copy</span>
         </div>
@@ -84,7 +84,7 @@ export default function CtaBand({
   return (
     <section className="mx-auto w-full max-w-[1600px] px-4 pb-16 sm:px-8 md:pb-24 lg:px-10">
       <div
-        className="relative isolate overflow-hidden rounded-[28px] px-6 py-12 text-white sm:rounded-[44px] sm:px-12 sm:py-16 lg:px-16 lg:py-20"
+        className="relative isolate overflow-hidden rounded-[28px] px-5 py-10 text-white sm:rounded-[44px] sm:px-12 sm:py-16 lg:px-16 lg:py-20"
         style={{ backgroundImage: BAND_BG, backgroundColor: "#0B3D91" }}
       >
         {/* Background depth */}
@@ -96,9 +96,9 @@ export default function CtaBand({
           <div className="absolute -right-4 top-1/2 h-[260px] w-[260px] -translate-y-1/2 rounded-full border border-white/10" />
         </div>
 
-        <div className="grid items-center gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-14">
           <div className="min-w-0">
-            <h2 className="max-w-2xl text-balance text-3xl font-semibold leading-[1.1] tracking-tight sm:text-4xl lg:text-5xl">
+            <h2 className="max-w-2xl text-balance break-words text-[1.75rem] font-semibold leading-[1.15] tracking-tight sm:text-4xl lg:text-5xl">
               {title}
             </h2>
             <p className="mt-4 max-w-xl text-pretty text-base leading-7 text-indigo-100/90 sm:text-lg sm:leading-8">

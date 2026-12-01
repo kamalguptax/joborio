@@ -34,7 +34,7 @@ export default function SyndicatedJobClient() {
 
   useEffect(() => {
     const referenceId = referenceFromLocation();
-    const returnTo = referenceId ? syndicatedJobPath(referenceId) : "/opportunities";
+    const returnTo = referenceId ? syndicatedJobPath(referenceId) : "/jobs";
     if (!getAuthToken()) {
       setSignedIn(false);
       router.replace(loginUrlWithNext(returnTo));
@@ -90,7 +90,7 @@ export default function SyndicatedJobClient() {
             It is no longer in the current feed, so the page cannot open it. Choose another job from the live list.
           </p>
           <Link
-            href="/opportunities"
+            href="/jobs"
             className="mt-6 inline-block rounded-full bg-[#172b63] px-5 py-2.5 text-sm font-bold text-white"
           >
             Back to live jobs
@@ -102,7 +102,7 @@ export default function SyndicatedJobClient() {
 
   if (!signedIn || !job) {
     const referenceId = typeof window !== "undefined" ? referenceFromLocation() : "";
-    const returnTo = referenceId ? syndicatedJobPath(referenceId) : "/opportunities";
+    const returnTo = referenceId ? syndicatedJobPath(referenceId) : "/jobs";
     return (
       <main className="flex min-h-svh items-center justify-center bg-[#f6faff] px-5 pt-24 text-[#172b63]">
         <div className="max-w-md text-center">
@@ -124,7 +124,7 @@ export default function SyndicatedJobClient() {
   return (
     <main className="min-h-svh bg-[#f6faff] pb-20 pt-32 text-[#172b63]">
       <div className="mx-auto max-w-2xl px-5 sm:px-8">
-        <Link href="/opportunities" className="text-sm font-semibold text-purple-600">
+        <Link href="/jobs" className="text-sm font-semibold text-purple-600">
           ← All opportunities
         </Link>
         {job.category ? (
