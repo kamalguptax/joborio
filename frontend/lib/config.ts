@@ -1,4 +1,5 @@
-const PRODUCTION_API = "https://api.joborio.com";
+// /index.php until api.upclift.com nginx rewrites /api → Laravel.
+const PRODUCTION_API = "https://api.upclift.com/index.php";
 
 function isLocalApiUrl(url: string): boolean {
   return (
@@ -16,6 +17,8 @@ export function getApiBaseUrl(): string {
   const useLocalApi = process.env.NEXT_PUBLIC_USE_LOCAL_API === "true";
   const envUrl = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
 
+  // Explicit local API (dev). Requires NEXT_PUBLIC_USE_LOCAL_API=true so a
+  // stale localhost env never ships into a production build by accident.
   if (useLocalApi && envUrl && isLocalApiUrl(envUrl)) {
     return envUrl;
   }

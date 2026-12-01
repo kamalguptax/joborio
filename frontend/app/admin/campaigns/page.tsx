@@ -36,6 +36,9 @@ import {
 import { fetchNiches } from "@/lib/api/creator";
 import type { Niche } from "@/lib/api/types";
 import CampaignScheduleFields from "@/components/campaigns/CampaignScheduleFields";
+import AdminDetailDrawer from "@/components/admin/AdminDetailDrawer";
+import AdminCampaignDetail from "@/components/admin/details/AdminCampaignDetail";
+import AdminPartnerDetail from "@/components/admin/details/AdminPartnerDetail";
 
 const defaultSchedule = defaultCampaignSchedule();
 
@@ -83,6 +86,11 @@ export default function AdminManualCampaignsPage() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [detail, setDetail] = useState<
+    | { kind: "campaign"; id: number }
+    | { kind: "partner"; id: number }
+    | null
+  >(null);
 
   const category =
     LAUNCH_CATEGORIES.find((c) => c.id === categoryId) ?? LAUNCH_CATEGORIES[0];
@@ -750,11 +758,14 @@ export default function AdminManualCampaignsPage() {
             return (
               <li
                 key={String(p.id)}
-                className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4"
+                className="cursor-pointer rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 hover:border-[#5a3217]"
+                onClick={() =>
+                  setDetail({ kind: "campaign", id: Number(p.id) })
+                }
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-zinc-100">{String(p.title)}</p>
+                    <p className="font-semibold text-[#ffb27a]">{String(p.title)}</p>
                     <p className="text-xs text-zinc-500">
                       {String(p.status)} · {String(p.pricing_model).toUpperCase()} ·{" "}
                       {String(p.promotion_type ?? type)}
@@ -805,7 +816,18 @@ export default function AdminManualCampaignsPage() {
                       ) : null}
                     </div>
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div
+                    className="flex flex-wrap gap-2"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <AdminButton
+                      variant="secondary"
+                      onClick={() =>
+                        setDetail({ kind: "campaign", id: Number(p.id) })
+                      }
+                    >
+                      Detail
+                    </AdminButton>
                     <AdminButton
                       variant="secondary"
                       onClick={() => startEdit(p)}
@@ -913,11 +935,14 @@ export default function AdminManualCampaignsPage() {
             return (
               <li
                 key={`all-${String(p.id)}`}
-                className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4"
+                className="cursor-pointer rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 hover:border-[#5a3217]"
+                onClick={() =>
+                  setDetail({ kind: "campaign", id: Number(p.id) })
+                }
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-zinc-100">{String(p.title)}</p>
+                    <p className="font-semibold text-[#ffb27a]">{String(p.title)}</p>
                     <p className="text-xs text-zinc-500">
                       #{String(p.id)} · {String(p.status)} ·{" "}
                       {String(p.pricing_model).toUpperCase()} ·{" "}
@@ -946,7 +971,18 @@ export default function AdminManualCampaignsPage() {
                       </div>
                     </div>
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div
+                    className="flex flex-wrap gap-2"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <AdminButton
+                      variant="secondary"
+                      onClick={() =>
+                        setDetail({ kind: "campaign", id: Number(p.id) })
+                      }
+                    >
+                      Detail
+                    </AdminButton>
                     <AdminButton variant="secondary" onClick={() => startEdit(p)}>
                       {editingId === Number(p.id) ? "Editing…" : "Edit"}
                     </AdminButton>
@@ -1009,6 +1045,23 @@ export default function AdminManualCampaignsPage() {
           ) : null}
         </ul>
       </section>
+
+      <AdminDetailDrawer open={!!detail} onClose={() => setDetail(null)}>
+        {detail?.kind === "campaign" ? (
+          <AdminCampaignDetail
+            programId={detail.id}
+            onOpenBrand={(id) => setDetail({ kind: "partner", id })}
+            onChanged={load}
+          />
+        ) : null}
+        {detail?.kind === "partner" ? (
+          <AdminPartnerDetail
+            userId={detail.id}
+            onOpenCampaign={(id) => setDetail({ kind: "campaign", id })}
+            onChanged={load}
+          />
+        ) : null}
+      </AdminDetailDrawer>
     </>
   );
 }

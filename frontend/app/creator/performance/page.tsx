@@ -117,7 +117,48 @@ export default function CreatorPerformancePage() {
       (data?.earnings_by_campaign ?? []) as Array<Record<string, unknown>>,
     [data],
   );
+  const earningsByJob = useMemo(
+    () =>
+      (data?.earnings_by_job ?? []) as Array<{
+        title?: string;
+        listing_id?: number | null;
+        earning_type?: string;
+        click_count?: number;
+        counted_count?: number;
+        net_usd?: number;
+        pending_usd?: number;
+        approved_usd?: number;
+        payable_usd?: number;
+        paid_usd?: number;
+      }>,
+    [data],
+  );
   const currency = String(data?.currency ?? "USD");
+
+  const topJobs = useMemo(() => {
+    const filtered =
+      promoteFilter === "all"
+        ? earningsByJob
+        : earningsByJob.filter(
+            (row) =>
+              String(row.earning_type ?? "").toLowerCase() === promoteFilter,
+          );
+    return [...filtered]
+      .map((row) => {
+        const net = Number(row.net_usd ?? 0);
+        const parts =
+          Number(row.pending_usd ?? 0) +
+          Number(row.approved_usd ?? 0) +
+          Number(row.payable_usd ?? 0) +
+          Number(row.paid_usd ?? 0);
+        return {
+          ...row,
+          total_usd: net > 0 ? net : parts,
+        };
+      })
+      .sort((a, b) => b.total_usd - a.total_usd)
+      .slice(0, 10);
+  }, [earningsByJob, promoteFilter]);
 
   const pprCampaignOptions = useMemo(() => {
     const fromJoined = joinedCampaigns.filter(
@@ -287,6 +328,67 @@ export default function CreatorPerformancePage() {
               <p className="mt-2 text-3xl font-bold">{metrics.registrations ?? 0}</p>
             </div>
           </div>
+
+          <section className="mt-8 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-bold">Top 10 jobs</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Highest earning jobs first
+                  {promoteFilter !== "all"
+                    ? ` · ${promoteFilter.toUpperCase()}`
+                    : ""}
+                  .
+                </p>
+              </div>
+              <Link
+                href="/creator/dashboard"
+                className="text-sm font-semibold text-purple-600"
+              >
+                Dashboard traffic →
+              </Link>
+            </div>
+            {topJobs.length === 0 ? (
+              <p className="mt-4 text-sm text-slate-500">
+                No job earnings yet
+                {promoteFilter !== "all"
+                  ? ` for ${promoteFilter.toUpperCase()}`
+                  : ""}
+                . Share tracked job links to start earning.
+              </p>
+            ) : (
+              <ol className="mt-4 space-y-2">
+                {topJobs.map((row, idx) => (
+                  <li
+                    key={`${row.listing_id ?? row.title ?? "job"}-${idx}`}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 px-4 py-3"
+                  >
+                    <div className="min-w-0 flex items-start gap-3">
+                      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-violet-100 text-xs font-bold text-violet-700">
+                        {idx + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="line-clamp-2 font-semibold text-[#172b63]">
+                          {row.title || "Job"}
+                        </p>
+                        <p className="mt-0.5 text-xs uppercase text-slate-500">
+                          {String(row.earning_type || "ppc").toUpperCase()}
+                          {row.counted_count != null
+                            ? ` · ${row.counted_count} payable`
+                            : row.click_count != null
+                              ? ` · ${row.click_count} clicks`
+                              : ""}
+                        </p>
+                      </div>
+                    </div>
+                    <p className="shrink-0 text-base font-bold tabular-nums text-purple-700">
+                      {formatMoney(row.total_usd, currency)}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
 
           <section className="mt-8 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">

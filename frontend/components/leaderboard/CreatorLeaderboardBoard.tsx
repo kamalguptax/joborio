@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Trophy } from "lucide-react";
 import { ListSkeleton } from "@/components/ui/Skeleton";
 import { getApiBaseUrl } from "@/lib/config";
+import { getAuthToken } from "@/lib/auth/session";
 import { creatorProfilePath } from "@/lib/staticExport";
 
 export type LeaderboardRow = {
@@ -25,24 +26,46 @@ type Props = {
   /** Hide other creators' handles (creator dashboard privacy). */
   blurOthers?: boolean;
   currentHandle?: string | null;
+  /** Controlled rows — when set, skips internal fetch. */
+  rows?: LeaderboardRow[];
+  loading?: boolean;
+  onLoaded?: (rows: LeaderboardRow[], periodDays: number | null) => void;
 };
 
 export default function CreatorLeaderboardBoard({
   blurOthers = false,
   currentHandle = null,
+  rows: controlledRows,
+  loading: controlledLoading,
+  onLoaded,
 }: Props) {
-  const [rows, setRows] = useState<LeaderboardRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [fetchedRows, setFetchedRows] = useState<LeaderboardRow[]>([]);
+  const [fetching, setFetching] = useState(controlledRows == null);
+  const controlled = controlledRows != null;
+  const rows = controlled ? controlledRows : fetchedRows;
+  const loading = controlled ? Boolean(controlledLoading) : fetching;
 
   useEffect(() => {
-    fetch(`${getApiBaseUrl()}/api/v1/public/leaderboard`)
+    if (controlled) return;
+    const token = getAuthToken();
+    fetch(`${getApiBaseUrl()}/api/v1/public/leaderboard`, {
+      headers: {
+        Accept: "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    })
       .then((r) => r.json())
       .then((j) => {
-        if (j.success) setRows(j.data.leaderboard ?? []);
+        const next = (j.success ? j.data.leaderboard : []) as LeaderboardRow[];
+        setFetchedRows(next);
+        onLoaded?.(next, Number(j.data?.period_days ?? 30) || null);
       })
-      .catch(() => setRows([]))
-      .finally(() => setLoading(false));
-  }, []);
+      .catch(() => {
+        setFetchedRows([]);
+        onLoaded?.([], null);
+      })
+      .finally(() => setFetching(false));
+  }, [controlled, onLoaded]);
 
   const top = rows.slice(0, 3);
   const rest = rows.slice(3);
@@ -98,12 +121,16 @@ export default function CreatorLeaderboardBoard({
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl">
+    <div className="w-full">
       <ul className="grid gap-4 sm:grid-cols-3">
         {top.map((r, i) => (
           <li
             key={r.handle}
-            className="rounded-3xl border border-slate-200/80 bg-white p-6 text-center shadow-[0_1px_2px_rgba(10,33,80,0.04),0_18px_40px_-30px_rgba(10,33,80,0.25)]"
+            className={`rounded-3xl border bg-white p-6 text-center shadow-[0_1px_2px_rgba(10,33,80,0.04),0_18px_40px_-30px_rgba(10,33,80,0.25)] ${
+              you && r.handle.toLowerCase() === you
+                ? "border-violet-300 ring-1 ring-violet-200"
+                : "border-slate-200/80"
+            }`}
           >
             <span
               className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br text-lg font-bold ring-1 ${podiumTint[i]}`}
@@ -129,28 +156,35 @@ export default function CreatorLeaderboardBoard({
 
       {rest.length > 0 ? (
         <ol className="mt-5 space-y-3">
-          {rest.map((r) => (
-            <li
-              key={r.handle}
-              className="flex items-center gap-4 rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(10,33,80,0.04)]"
-            >
-              <span className="w-8 text-center text-sm font-bold text-violet-600">
-                #{r.rank}
-              </span>
-              <div className="min-w-0 flex-1">{renderHandle(r)}</div>
-              <span className="hidden text-[11px] font-semibold uppercase tracking-wide text-slate-400 sm:block">
-                {r.trust_tier}
-              </span>
-              <span className="text-right text-sm font-bold tabular-nums text-[#0A2150]">
-                {r.verified_clicks_30d.toLocaleString()} clicks
-                {typeof r.earnings_usd_30d === "number" ? (
-                  <span className="mt-0.5 block text-xs font-semibold text-emerald-700">
-                    ${r.earnings_usd_30d.toFixed(2)}
-                  </span>
-                ) : null}
-              </span>
-            </li>
-          ))}
+          {rest.map((r) => {
+            const isYou = you !== "" && r.handle.toLowerCase() === you;
+            return (
+              <li
+                key={r.handle}
+                className={`flex items-center gap-4 rounded-2xl border bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(10,33,80,0.04)] ${
+                  isYou
+                    ? "border-violet-300 ring-1 ring-violet-200"
+                    : "border-slate-200/80"
+                }`}
+              >
+                <span className="w-8 text-center text-sm font-bold text-violet-600">
+                  #{r.rank}
+                </span>
+                <div className="min-w-0 flex-1">{renderHandle(r)}</div>
+                <span className="hidden text-[11px] font-semibold uppercase tracking-wide text-slate-400 sm:block">
+                  {r.trust_tier}
+                </span>
+                <span className="text-right text-sm font-bold tabular-nums text-[#0A2150]">
+                  {r.verified_clicks_30d.toLocaleString()} clicks
+                  {typeof r.earnings_usd_30d === "number" ? (
+                    <span className="mt-0.5 block text-xs font-semibold text-emerald-700">
+                      ${r.earnings_usd_30d.toFixed(2)}
+                    </span>
+                  ) : null}
+                </span>
+              </li>
+            );
+          })}
         </ol>
       ) : null}
     </div>

@@ -5,6 +5,12 @@ import { useEffect, useState } from "react";
 import { adminActivity, CAMPAIGN_TYPES } from "@/lib/api/admin";
 import { formatMoney } from "@/lib/money";
 import { adminUserPath } from "@/lib/staticExport";
+import AdminDetailDrawer from "@/components/admin/AdminDetailDrawer";
+import AdminConversionDetail, {
+  type ConversionDetailRow,
+} from "@/components/admin/details/AdminConversionDetail";
+import AdminPartnerDetail from "@/components/admin/details/AdminPartnerDetail";
+import AdminCampaignDetail from "@/components/admin/details/AdminCampaignDetail";
 
 function formatClickTime(value?: string): string {
   if (!value) return "time unknown";
@@ -112,6 +118,12 @@ export default function AdminActivityPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const [detail, setDetail] = useState<
+    | { kind: "conv"; row: ConversionDetailRow }
+    | { kind: "partner"; id: number }
+    | { kind: "campaign"; id: number }
+    | null
+  >(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -208,7 +220,10 @@ export default function AdminActivityPage() {
     <>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">User activity</h1>
+          <h1 className="text-2xl font-bold">Conversions</h1>
+          <p className="mt-1 text-sm text-[#9096a1]">
+            Click a row for the Control Room detail drawer — path, KPIs, partner and campaign.
+          </p>
           <p className="mt-1 text-sm text-slate-400">
             Creator name, IDs, click, running campaign, duplicate status, and earnings — filter by
             name/id, date, earning, or work category.
@@ -548,13 +563,18 @@ export default function AdminActivityPage() {
                     (c) => c.id !== row.running_campaign?.id,
                   );
                   return (
-                    <tr key={row.id} className="border-t border-white/10 align-top">
+                    <tr
+                      key={row.id}
+                      className="cursor-pointer border-t border-white/10 align-top hover:bg-[#111317]"
+                      onClick={() => setDetail({ kind: "conv", row })}
+                    >
                       <td className="px-4 py-3">
                         <button
                           type="button"
-                          className="text-left font-semibold text-purple-300"
-                          onClick={() => {
-                            if (uid) openUser(uid, name);
+                          className="text-left font-semibold text-[#ffb27a]"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (uid) setDetail({ kind: "partner", id: uid });
                           }}
                         >
                           {name}
@@ -701,6 +721,28 @@ export default function AdminActivityPage() {
           </button>
         </div>
       ) : null}
+
+      <AdminDetailDrawer open={!!detail} onClose={() => setDetail(null)}>
+        {detail?.kind === "conv" ? (
+          <AdminConversionDetail
+            row={detail.row}
+            onOpenPartner={(id) => setDetail({ kind: "partner", id })}
+            onOpenCampaign={(id) => setDetail({ kind: "campaign", id })}
+          />
+        ) : null}
+        {detail?.kind === "partner" ? (
+          <AdminPartnerDetail
+            userId={detail.id}
+            onOpenCampaign={(id) => setDetail({ kind: "campaign", id })}
+          />
+        ) : null}
+        {detail?.kind === "campaign" ? (
+          <AdminCampaignDetail
+            programId={detail.id}
+            onOpenBrand={(id) => setDetail({ kind: "partner", id })}
+          />
+        ) : null}
+      </AdminDetailDrawer>
     </>
   );
 }

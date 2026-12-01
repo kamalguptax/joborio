@@ -18,8 +18,15 @@ import {
   AdminTableWrap,
 } from "@/components/admin/admin-ui";
 import { adminUserPath } from "@/lib/staticExport";
+import AdminDetailDrawer from "@/components/admin/AdminDetailDrawer";
+import AdminPartnerDetail from "@/components/admin/details/AdminPartnerDetail";
+import AdminCampaignDetail from "@/components/admin/details/AdminCampaignDetail";
 
 type ActiveFilter = "" | "1" | "0";
+type Detail =
+  | { kind: "partner"; id: number }
+  | { kind: "campaign"; id: number }
+  | null;
 
 export default function AdminUsersPage() {
   const [users, setUsers] = useState<AdminUserRow[]>([]);
@@ -36,6 +43,7 @@ export default function AdminUsersPage() {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [selected, setSelected] = useState<number[]>([]);
   const [perPage, setPerPage] = useState(25);
+  const [detail, setDetail] = useState<Detail>(null);
 
   const pendingOnPage = useMemo(
     () =>
@@ -186,8 +194,8 @@ export default function AdminUsersPage() {
   return (
     <>
       <AdminPageHeader
-        title="Users"
-        description="All accounts, roles, and linked creator or employer profiles."
+        title={role === "creator" ? "Creators" : "Users"}
+        description="Click a row for the Control Room detail drawer — profile, KPIs, campaigns, and actions."
       />
 
       <div className="mt-6 flex flex-wrap gap-2">
@@ -314,8 +322,15 @@ export default function AdminUsersPage() {
                 (u.creator.approval_status ?? "pending") !== "approved" &&
                 (u.creator.approval_status ?? "pending") !== "rejected";
               return (
-                <tr key={u.id} className="border-t border-zinc-800">
-                  <td className="px-3 py-3">
+                <tr
+                  key={u.id}
+                  className="cursor-pointer border-t border-zinc-800 hover:bg-[#111317]"
+                  onClick={() => setDetail({ kind: "partner", id: u.id })}
+                >
+                  <td
+                    className="px-3 py-3"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     {isPending ? (
                       <input
                         type="checkbox"
@@ -328,12 +343,16 @@ export default function AdminUsersPage() {
                     )}
                   </td>
                   <td className="px-4 py-3">
-                    <Link
-                      href={adminUserPath(u.id)}
-                      className="font-semibold text-amber-400/90 hover:text-amber-300"
+                    <button
+                      type="button"
+                      className="text-left font-semibold text-[#ffb27a] hover:underline"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDetail({ kind: "partner", id: u.id });
+                      }}
                     >
                       {u.name}
-                    </Link>
+                    </button>
                     <div className="text-xs text-zinc-500">{u.email}</div>
                   </td>
                   <td className="px-4 py-3">
@@ -351,7 +370,10 @@ export default function AdminUsersPage() {
                       <span className="text-red-400">Deactivated</span>
                     )}
                   </td>
-                  <td className="px-4 py-3">
+                  <td
+                    className="px-4 py-3"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     {u.creator ? (
                       <div className="flex flex-wrap items-center gap-2">
                         <span
@@ -395,7 +417,10 @@ export default function AdminUsersPage() {
                   <td className="px-4 py-3 text-zinc-500">
                     {u.created_at?.slice(0, 10)}
                   </td>
-                  <td className="px-4 py-3">
+                  <td
+                    className="px-4 py-3"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <div className="flex flex-wrap gap-2 text-xs font-semibold">
                       {u.is_active ? (
                         <AdminButton
@@ -414,17 +439,18 @@ export default function AdminUsersPage() {
                           Activate
                         </AdminButton>
                       )}
+                      <button
+                        type="button"
+                        className="self-center text-[#ffb27a] hover:underline"
+                        onClick={() => setDetail({ kind: "partner", id: u.id })}
+                      >
+                        Detail
+                      </button>
                       <Link
                         href={adminUserPath(u.id, "activity")}
                         className="self-center text-emerald-400 hover:text-emerald-300"
                       >
-                        Activity
-                      </Link>
-                      <Link
-                        href={adminUserPath(u.id, "earnings")}
-                        className="self-center text-amber-400 hover:text-amber-300"
-                      >
-                        Earnings
+                        Full page
                       </Link>
                     </div>
                   </td>
@@ -456,6 +482,23 @@ export default function AdminUsersPage() {
           </AdminButton>
         </div>
       ) : null}
+
+      <AdminDetailDrawer open={!!detail} onClose={() => setDetail(null)}>
+        {detail?.kind === "partner" ? (
+          <AdminPartnerDetail
+            userId={detail.id}
+            onOpenCampaign={(id) => setDetail({ kind: "campaign", id })}
+            onChanged={load}
+          />
+        ) : null}
+        {detail?.kind === "campaign" ? (
+          <AdminCampaignDetail
+            programId={detail.id}
+            onOpenBrand={(id) => setDetail({ kind: "partner", id })}
+            onChanged={load}
+          />
+        ) : null}
+      </AdminDetailDrawer>
     </>
   );
 }

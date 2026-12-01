@@ -20,6 +20,8 @@ use App\Models\WithdrawalRequest;
 use App\Services\Syndication\JobrapidoFeedService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class AdminDashboardController extends Controller
 {
@@ -44,14 +46,21 @@ class AdminDashboardController extends Controller
             ->limit(10)
             ->get();
 
+        $creatorsPending = 0;
+        if (Schema::hasColumn('creators', 'approval_status')) {
+            $creatorsPending = Creator::where('approval_status', 'pending')->count();
+        }
+
         return $this->success([
             'counts' => [
                 'users' => User::count(),
                 'creators' => Creator::count(),
+                'creators_pending' => $creatorsPending,
                 'employers' => Employer::count(),
                 'listings_total' => Listing::count(),
                 'listings_active' => Listing::where('status', 'active')->count(),
                 'programs' => Program::count(),
+                'programs_review' => Program::whereIn('status', ['pending_review', 'review'])->count(),
                 'attribution_events' => AttributionEvent::count(),
                 'clicks_counted' => AttributionEvent::where('is_counted', true)->count(),
                 'clicks_duplicate' => AttributionEvent::where('event_type', 'click')
@@ -80,12 +89,315 @@ class AdminDashboardController extends Controller
                     fn () => WithdrawalRequest::count(),
                 ),
             ],
+            'ops' => $this->opsSnapshot(30),
             'syndication_source' => $syndication['source'],
             'syndication_feeds' => $feeds,
             'recent_clicks' => $recentClicks,
             'recent_signups' => $recentSignups,
             'click_dedup_minutes' => (int) config('joborio.click_dedup_minutes', 10),
         ]);
+    }
+
+    /**
+     * Control Room-style operations metrics for the last N days.
+     *
+     * @return array<string, mixed>
+     */
+    private function opsSnapshot(int $days = 30): array
+    {
+        $since = now()->subDays(max(1, $days))->startOfDay();
+        $feePct = (float) config('joborio.platform_fee_percent', 30);
+        $commission = max(0, min(1, $feePct / 100));
+
+        $clickTypes = ['click', 'job_apply', 'job_view', 'page_view', 'job_click'];
+
+        $clicks = AttributionEvent::query()
+            ->where('created_at', '>=', $since)
+            ->whereIn('event_type', $clickTypes)
+            ->count();
+
+        // If typed clicks are empty, still surface tracked attribution volume.
+        if ($clicks === 0) {
+            $clicks = AttributionEvent::query()
+                ->where('created_at', '>=', $since)
+                ->count();
+        }
+
+        $uniqueClicks = (int) AttributionEvent::query()
+            ->where('created_at', '>=', $since)
+            ->whereIn('event_type', $clickTypes)
+            ->whereNotNull('ip_address')
+            ->selectRaw('COUNT(DISTINCT ip_address) as c')
+            ->value('c');
+
+        // Fallback when distinct IP is unavailable / zero.
+        if ($uniqueClicks === 0) {
+            $uniqueClicks = (int) AttributionEvent::query()
+                ->where('created_at', '>=', $since)
+                ->whereNotNull('ip_address')
+                ->selectRaw('COUNT(DISTINCT ip_address) as c')
+                ->value('c');
+        }
+        if ($uniqueClicks === 0) {
+            $uniqueClicks = AttributionEvent::query()
+                ->where('created_at', '>=', $since)
+                ->where('is_counted', true)
+                ->count();
+        }
+        if ($uniqueClicks === 0) {
+            $uniqueClicks = $clicks;
+        }
+
+        $ledger = EarningLedger::query()
+            ->where('created_at', '>=', $since)
+            ->whereNotIn('earning_type', ['ref_bonus', 'ref_override']);
+
+        $byState = (clone $ledger)
+            ->select('state', DB::raw('COUNT(*) as n'), DB::raw('COALESCE(SUM(gross_usd),0) as gross'), DB::raw('COALESCE(SUM(platform_fee_usd),0) as fee'), DB::raw('COALESCE(SUM(net_usd),0) as net'))
+            ->groupBy('state')
+            ->get()
+            ->keyBy('state');
+
+        $pending = (int) ($byState->get('pending')?->n ?? 0);
+        $approved = (int) (($byState->get('approved')?->n ?? 0)
+            + ($byState->get('payable')?->n ?? 0)
+            + ($byState->get('paid')?->n ?? 0));
+        // Rejected / voided rows are uncommon; treat non-approved non-pending as rejected when present.
+        $rejected = (int) (($byState->get('rejected')?->n ?? 0) + ($byState->get('void')?->n ?? 0));
+
+        $rawConversions = $pending + $approved + $rejected;
+        if ($rawConversions === 0) {
+            $rawConversions = PprRegistration::where('created_at', '>=', $since)->count()
+                + PpaApplication::where('created_at', '>=', $since)->count();
+        }
+
+        $billable = round((float) (
+            ($byState->get('approved')?->gross ?? 0)
+            + ($byState->get('payable')?->gross ?? 0)
+            + ($byState->get('paid')?->gross ?? 0)
+        ), 2);
+
+        $platformFee = round((float) (
+            ($byState->get('approved')?->fee ?? 0)
+            + ($byState->get('payable')?->fee ?? 0)
+            + ($byState->get('paid')?->fee ?? 0)
+        ), 2);
+
+        $creatorPool = round((float) (
+            ($byState->get('approved')?->net ?? 0)
+            + ($byState->get('payable')?->net ?? 0)
+            + ($byState->get('paid')?->net ?? 0)
+        ), 2);
+
+        $pendingPayouts = round((float) (
+            ($byState->get('approved')?->net ?? 0)
+            + ($byState->get('payable')?->net ?? 0)
+        ), 2);
+
+        $completedPayouts = round((float) ($byState->get('paid')?->net ?? 0), 2);
+
+        $quality = $rawConversions > 0
+            ? round(($approved / max(1, $rawConversions)) * 100)
+            : 0;
+
+        $uniquePct = $clicks > 0 ? round(($uniqueClicks / $clicks) * 100) : 0;
+        $costPerApproved = $approved > 0 ? round($billable / $approved, 2) : null;
+
+        $daysSeries = $this->dailySeries($since, $days);
+
+        $byCategory = EarningLedger::query()
+            ->from('earning_ledgers as e')
+            ->leftJoin('attribution_events as a', 'a.id', '=', 'e.attribution_event_id')
+            ->leftJoin('listings as l', 'l.id', '=', 'a.listing_id')
+            ->where('e.created_at', '>=', $since)
+            ->whereIn('e.state', ['approved', 'payable', 'paid'])
+            ->whereNotIn('e.earning_type', ['ref_bonus', 'ref_override'])
+            ->select(DB::raw("COALESCE(NULLIF(l.category,''), e.earning_type, 'Other') as category"), DB::raw('COALESCE(SUM(e.gross_usd),0) as amount'))
+            ->groupBy('category')
+            ->orderByDesc('amount')
+            ->limit(6)
+            ->get()
+            ->map(fn ($row) => [
+                'label' => (string) $row->category,
+                'amount' => round((float) $row->amount, 2),
+            ])
+            ->values()
+            ->all();
+
+        $topEarners = EarningLedger::query()
+            ->from('earning_ledgers as e')
+            ->join('creators as c', 'c.id', '=', 'e.creator_id')
+            ->where('e.created_at', '>=', $since)
+            ->whereIn('e.state', ['approved', 'payable', 'paid'])
+            ->whereNotIn('e.earning_type', ['ref_bonus', 'ref_override'])
+            ->select('c.handle', DB::raw('COALESCE(SUM(e.net_usd),0) as amount'))
+            ->groupBy('c.id', 'c.handle')
+            ->orderByDesc('amount')
+            ->limit(5)
+            ->get()
+            ->map(fn ($row) => [
+                'handle' => (string) $row->handle,
+                'amount' => round((float) $row->amount, 2),
+            ])
+            ->values()
+            ->all();
+
+        $creatorsPending = 0;
+        if (Schema::hasColumn('creators', 'approval_status')) {
+            $creatorsPending = Creator::where('approval_status', 'pending')->count();
+        }
+
+        $attention = [
+            [
+                'label' => 'Brand approvals waiting',
+                'count' => Employer::query()
+                    ->whereHas('user', fn ($q) => $q->where('is_active', false))
+                    ->count(),
+                'href' => '/admin/brands',
+                'tone' => 'warn',
+            ],
+            [
+                'label' => 'Campaigns under review',
+                'count' => Program::whereIn('status', ['pending_review', 'review'])->count(),
+                'href' => '/admin/campaigns',
+                'tone' => 'warn',
+            ],
+            [
+                'label' => 'Creators waiting for approval',
+                'count' => $creatorsPending,
+                'href' => '/admin/users/?approval=pending',
+                'tone' => 'warn',
+            ],
+            [
+                'label' => 'Conversions awaiting a decision',
+                'count' => $pending,
+                'href' => '/admin/import',
+                'tone' => 'acc',
+            ],
+            [
+                'label' => 'Payouts ready to approve',
+                'count' => $this->safeCount(
+                    fn () => WithdrawalRequest::where('status', 'pending')->count(),
+                ),
+                'href' => '/admin/payouts',
+                'tone' => 'good',
+            ],
+            [
+                'label' => 'Open fraud alerts',
+                'count' => FraudReview::where('status', 'open')->count(),
+                'href' => '/admin/fraud',
+                'tone' => 'bad',
+            ],
+            [
+                'label' => 'Publishers pending activation',
+                'count' => Publisher::whereIn('status', [
+                    Publisher::STATUS_SUBMITTED,
+                    Publisher::STATUS_EMAIL_VERIFIED,
+                    Publisher::STATUS_SOCIAL_REVIEWED,
+                    Publisher::STATUS_COMMERCIAL_APPROVED,
+                ])->count(),
+                'href' => '/admin/publishers',
+                'tone' => 'warn',
+            ],
+            [
+                'label' => 'Active XML feeds',
+                'count' => SyndicationFeed::where('is_active', true)->count(),
+                'href' => '/admin/distribution',
+                'tone' => 'acc',
+            ],
+        ];
+
+        return [
+            'period_days' => $days,
+            'timezone' => config('app.timezone', 'UTC'),
+            'commission_percent' => round($commission * 100),
+            'creator_percent' => round((1 - $commission) * 100),
+            'kpis' => [
+                'clicks' => $clicks,
+                'unique_clicks' => $uniqueClicks,
+                'unique_pct' => $uniquePct,
+                'raw_conversions' => $rawConversions,
+                'approved' => $approved,
+                'pending' => $pending,
+                'rejected' => $rejected,
+                'quality_pct' => $quality,
+                'advertiser_billable' => $billable,
+                'platform_commission' => $platformFee > 0 ? $platformFee : round($billable * $commission, 2),
+                'creator_pool' => $creatorPool,
+                'pending_payouts' => $pendingPayouts,
+                'completed_payouts' => $completedPayouts,
+                'cost_per_approved' => $costPerApproved,
+            ],
+            'days' => $daysSeries,
+            'by_category' => $byCategory,
+            'top_earners' => $topEarners,
+            'attention' => $attention,
+        ];
+    }
+
+    /**
+     * @return list<array{date: string, label: string, clicks: int, conversions: int}>
+     */
+    private function dailySeries(\Carbon\CarbonInterface $since, int $days): array
+    {
+        $clickTypes = ['click', 'job_apply', 'job_view', 'page_view', 'job_click'];
+
+        $clickRows = AttributionEvent::query()
+            ->where('created_at', '>=', $since)
+            ->whereIn('event_type', $clickTypes)
+            ->select(DB::raw('DATE(created_at) as d'), DB::raw('COUNT(*) as n'))
+            ->groupBy('d')
+            ->pluck('n', 'd');
+
+        if ($clickRows->isEmpty()) {
+            $clickRows = AttributionEvent::query()
+                ->where('created_at', '>=', $since)
+                ->select(DB::raw('DATE(created_at) as d'), DB::raw('COUNT(*) as n'))
+                ->groupBy('d')
+                ->pluck('n', 'd');
+        }
+
+        $convRows = EarningLedger::query()
+            ->where('created_at', '>=', $since)
+            ->whereNotIn('earning_type', ['ref_bonus', 'ref_override'])
+            ->select(DB::raw('DATE(created_at) as d'), DB::raw('COUNT(*) as n'))
+            ->groupBy('d')
+            ->pluck('n', 'd');
+
+        if ($convRows->isEmpty()) {
+            $ppr = PprRegistration::query()
+                ->where('created_at', '>=', $since)
+                ->select(DB::raw('DATE(created_at) as d'), DB::raw('COUNT(*) as n'))
+                ->groupBy('d')
+                ->pluck('n', 'd');
+            $ppa = PpaApplication::query()
+                ->where('created_at', '>=', $since)
+                ->select(DB::raw('DATE(created_at) as d'), DB::raw('COUNT(*) as n'))
+                ->groupBy('d')
+                ->pluck('n', 'd');
+            $merged = [];
+            foreach ($ppr as $d => $n) {
+                $merged[$d] = (int) $n;
+            }
+            foreach ($ppa as $d => $n) {
+                $merged[$d] = ((int) ($merged[$d] ?? 0)) + (int) $n;
+            }
+            $convRows = collect($merged);
+        }
+
+        $out = [];
+        for ($i = $days - 1; $i >= 0; $i--) {
+            $day = now()->subDays($i)->startOfDay();
+            $key = $day->toDateString();
+            $out[] = [
+                'date' => $key,
+                'label' => $day->format('d M'),
+                'clicks' => (int) ($clickRows[$key] ?? 0),
+                'conversions' => (int) ($convRows[$key] ?? 0),
+            ];
+        }
+
+        return $out;
     }
 
     /**
