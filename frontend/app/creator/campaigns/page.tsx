@@ -128,7 +128,7 @@ function xmlMatchesTab(job: SyndicatedJob, tab: TabId): boolean {
 
 function rateLabel(model: string) {
   if (model === "ppc") return "click";
-  if (model === "ppr") return "signup";
+  if (model === "ppr") return "sign up";
   if (model === "ppe") return "engagement";
   return "application";
 }

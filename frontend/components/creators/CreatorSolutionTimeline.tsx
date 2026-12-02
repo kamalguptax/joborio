@@ -207,7 +207,7 @@ function PlatformsCard() {
 /** 06: live numbers and a trend line. Values are illustrative. */
 const STATS: { label: string; value: string; dot: string }[] = [
   { label: "Clicks", value: "12,450", dot: "bg-blue-500" },
-  { label: "signup", value: "3,248", dot: "bg-emerald-500" },
+  { label: "sign up", value: "3,248", dot: "bg-emerald-500" },
   { label: "Verified", value: "3,120", dot: "bg-violet-600" },
 ];
 
@@ -326,7 +326,7 @@ const STEPS: { title: string; text: ReactNode; card: ReactNode }[] = [
   },
   {
     title: "Track Performance Live",
-    text: "Monitor verified clicks, signup and conversions with duplicate-click filtering.",
+    text: "Monitor verified clicks, sign up and conversions with duplicate-click filtering.",
     card: <TrackCard />,
   },
   {

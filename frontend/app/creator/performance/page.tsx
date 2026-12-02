@@ -24,7 +24,7 @@ const PROMOTE_TYPES = [
   {
     id: "ppr" as const,
     label: "Pay per registration (PPR)",
-    desc: "Email-verified signups attributed to your link.",
+    desc: "Email-verified sign up attributed to your link.",
   },
   {
     id: "ppa" as const,

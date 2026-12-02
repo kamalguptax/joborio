@@ -8,8 +8,8 @@ const columns = [
   {
     heading: "Platform",
     links: [
-      { label: "Creators", href: "/creators" },
-      { label: "Brands", href: "/brands" },
+      { label: "Creator", href: "/creators" },
+      { label: "Brand", href: "/brands" },
       { label: "Publisher", href: "/publisher" },
     ],
   },
@@ -17,7 +17,7 @@ const columns = [
     heading: "Company",
     links: [
       { label: "Home", href: "/" },
-      { label: "About", href: "/about" },
+      { label: "About us", href: "/about" },
       { label: "Blog", href: "/blog" },
       { label: "Feedback", href: "/feedback" },
       { label: "Contact", href: "/contact" },

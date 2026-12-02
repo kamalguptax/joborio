@@ -5,10 +5,8 @@ import { usePathname } from "next/navigation";
 import {
   useCallback,
   useEffect,
-  useId,
   useRef,
   useState,
-  type ReactNode,
 } from "react";
 import { Building2, LayoutDashboard, LogOut, Megaphone, Settings, Users } from "lucide-react";
 import { homePathForUser } from "@/lib/auth/redirect";
@@ -37,60 +35,14 @@ function accountLabel(user: User): string {
 /*  Nav data                                                           */
 /* ------------------------------------------------------------------ */
 
-type NavItem = {
-  label: string;
-  href: string;
-  description: string;
-  icon: ReactNode;
-};
-
-type NavGroup = {
-  id: "earn";
-  label: string;
-  items: NavItem[];
-};
-
 const topLinks = [
   { label: "Home", href: "/" },
   { label: "Creator", href: "/creators" },
   { label: "Publisher", href: "/publisher" },
   { label: "Brand", href: "/brands" },
   { label: "About us", href: "/about" },
-
+  { label: "Refer & Earn", href: "/refer-and-earn" },
 ] as const;
-
-const iconCls = "h-5 w-5";
-
-const IconRefer = () => (
-  <svg className={iconCls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <circle cx="18" cy="5" r="3" />
-    <circle cx="6" cy="12" r="3" />
-    <circle cx="18" cy="19" r="3" />
-    <path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4" />
-  </svg>
-);
-const IconPartner = () => (
-  <svg className={iconCls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
-    <circle cx="9" cy="7" r="4" />
-    <path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" />
-  </svg>
-);
-
-const navGroups: NavGroup[] = [
-  {
-    id: "earn",
-    label: "Earn",
-    items: [
-      {
-        label: "Refer & Earn",
-        href: "/refer-and-earn",
-        description: "Invite creators and earn fee share",
-        icon: <IconRefer />,
-      },
-    ],
-  },
-];
 
 const TRANSPARENT_ON_TOP = ["/"];
 
@@ -125,136 +77,6 @@ const Arrow = () => (
 );
 
 /* ------------------------------------------------------------------ */
-/*  Desktop dropdown                                                   */
-/* ------------------------------------------------------------------ */
-
-function DesktopDropdown({
-  group,
-  open,
-  onOpen,
-  onClose,
-  isItemActive,
-}: {
-  group: NavGroup;
-  open: boolean;
-  onOpen: () => void;
-  onClose: () => void;
-  isItemActive: (href: string) => boolean;
-}) {
-  const btnId = useId();
-  const panelId = useId();
-  const rootRef = useRef<HTMLLIElement>(null);
-  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const groupActive = group.items.some((i) => isItemActive(i.href));
-
-  const clearClose = () => {
-    if (closeTimer.current) {
-      clearTimeout(closeTimer.current);
-      closeTimer.current = null;
-    }
-  };
-
-  const scheduleClose = () => {
-    clearClose();
-    closeTimer.current = setTimeout(onClose, 140);
-  };
-
-  useEffect(() => () => clearClose(), []);
-
-  return (
-    <li
-      ref={rootRef}
-      className="relative"
-      onMouseEnter={() => {
-        clearClose();
-        onOpen();
-      }}
-      onMouseLeave={scheduleClose}
-    >
-      <button
-        type="button"
-        id={btnId}
-        aria-expanded={open}
-        aria-haspopup="true"
-        aria-controls={panelId}
-        onClick={() => (open ? onClose() : onOpen())}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            onOpen();
-            requestAnimationFrame(() => {
-              rootRef.current
-                ?.querySelector<HTMLElement>("[data-dropdown-item]")
-                ?.focus();
-            });
-          }
-        }}
-        className={`inline-flex items-center gap-1.5 py-2 text-[15px] font-medium transition-colors hover:text-white focus-visible:text-white focus-visible:outline-none ${
-          open || groupActive ? "text-white" : "text-indigo-200"
-        }`}
-      >
-        {group.label}
-        <Chevron open={open} />
-        <span
-          className={`absolute inset-x-0 bottom-0 h-0.5 origin-left rounded-full bg-gradient-to-r from-[#0A5FCF] to-[#2563EB] transition-transform duration-300 ${
-            open || groupActive ? "scale-x-100" : "scale-x-0"
-          }`}
-        />
-      </button>
-
-      <div
-        id={panelId}
-        role="menu"
-        aria-labelledby={btnId}
-        aria-hidden={!open}
-        className={`absolute left-1/2 top-full z-[120] w-[min(340px,calc(100vw-2rem))] -translate-x-1/2 pt-3 transition duration-150 ${
-          open
-            ? "visible pointer-events-auto translate-y-0 opacity-100"
-            : "invisible pointer-events-none -translate-y-1 opacity-0"
-        }`}
-        onMouseEnter={clearClose}
-        onMouseLeave={scheduleClose}
-      >
-        <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#0A2150]/95 p-2 shadow-2xl shadow-black/30 backdrop-blur-xl">
-          {group.items.map((item) => {
-            const active = isItemActive(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                role="menuitem"
-                data-dropdown-item
-                onClick={onClose}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") {
-                    e.preventDefault();
-                    onClose();
-                    rootRef.current?.querySelector("button")?.focus();
-                  }
-                }}
-                className={`flex items-start gap-3 rounded-xl px-3 py-3 transition hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-none ${
-                  active ? "bg-white/10" : ""
-                }`}
-              >
-                <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-500/20 text-violet-200">
-                  {item.icon}
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold text-white">{item.label}</span>
-                  <span className="mt-0.5 block text-xs leading-snug text-indigo-200/80">
-                    {item.description}
-                  </span>
-                </span>
-              </Link>
-            );
-          })}
-        </div>
-      </div>
-    </li>
-  );
-}
-
-/* ------------------------------------------------------------------ */
 /*  Header                                                             */
 /* ------------------------------------------------------------------ */
 
@@ -263,8 +85,6 @@ export default function Header() {
   const overHero = TRANSPARENT_ON_TOP.includes(pathname);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [openDropdown, setOpenDropdown] = useState<NavGroup["id"] | null>(null);
-  const [mobileAccordion, setMobileAccordion] = useState<NavGroup["id"] | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -283,7 +103,6 @@ export default function Header() {
 
   const closeAllMenus = useCallback(() => {
     setDrawerOpen(false);
-    setOpenDropdown(null);
     setAccountOpen(false);
   }, []);
 
@@ -317,7 +136,6 @@ export default function Header() {
   // Close menus on route change
   useEffect(() => {
     closeAllMenus();
-    setMobileAccordion(null);
   }, [pathname, closeAllMenus]);
 
   // Sticky blur on scroll
@@ -333,21 +151,17 @@ export default function Header() {
     };
   }, []);
 
-  // Outside click (desktop dropdowns + account)
+  // Outside click (account menu)
   useEffect(() => {
-    if (!openDropdown && !accountOpen) return;
+    if (!accountOpen) return;
     const onDoc = (e: MouseEvent) => {
-      const t = e.target as Node;
-      if (headerRef.current && !headerRef.current.contains(t)) {
-        setOpenDropdown(null);
-      }
-      if (accountRef.current && !accountRef.current.contains(t)) {
+      if (accountRef.current && !accountRef.current.contains(e.target as Node)) {
         setAccountOpen(false);
       }
     };
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
-  }, [openDropdown, accountOpen]);
+  }, [accountOpen]);
 
   // "Login / Signup" menu: close on outside click or Escape
   useEffect(() => {
@@ -379,10 +193,7 @@ export default function Header() {
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1280px)");
     const onChange = (e: MediaQueryListEvent) => {
-      if (e.matches) {
-        setDrawerOpen(false);
-        setMobileAccordion(null);
-      }
+      if (e.matches) setDrawerOpen(false);
     };
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
@@ -436,17 +247,6 @@ export default function Header() {
                 </li>
               );
             })}
-
-            {navGroups.map((group) => (
-              <DesktopDropdown
-                key={group.id}
-                group={group}
-                open={openDropdown === group.id}
-                onOpen={() => setOpenDropdown(group.id)}
-                onClose={() => setOpenDropdown((cur) => (cur === group.id ? null : cur))}
-                isItemActive={isActive}
-              />
-            ))}
           </ul>
 
           {/* Right CTAs + account */}
@@ -568,7 +368,7 @@ export default function Header() {
                     className="btn-tap inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-white/25 bg-white/10 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-white/15 sm:px-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   >
                     <span>
-                      Login<span className="hidden sm:inline">{" / Signup"}</span>
+                      Login<span className="hidden sm:inline">{" / Sign up"}</span>
                     </span>
                     <Chevron open={loginOpen} />
                   </button>
@@ -614,7 +414,6 @@ export default function Header() {
                     </div>
                   ) : null}
                 </div>
-
               </>
             ) : null}
 
@@ -671,57 +470,6 @@ export default function Header() {
                 ))}
               </ul>
 
-              <div className="mt-4 space-y-2 border-t border-white/10 pt-4">
-                {navGroups.map((group) => {
-                  const expanded = mobileAccordion === group.id;
-                  const panelId = `mobile-acc-${group.id}`;
-                  return (
-                    <div key={group.id} className="rounded-xl bg-white/5">
-                      <button
-                        type="button"
-                        aria-expanded={expanded}
-                        aria-controls={panelId}
-                        onClick={() =>
-                          setMobileAccordion((cur) => (cur === group.id ? null : group.id))
-                        }
-                        className="flex min-h-12 w-full items-center justify-between gap-3 px-4 text-left text-base font-semibold text-white"
-                      >
-                        {group.label}
-                        <Chevron open={expanded} />
-                      </button>
-                      {expanded ? (
-                        <div id={panelId} className="space-y-1 px-2 pb-2">
-                          {group.items.map((item) => (
-                            <Link
-                              key={item.href}
-                              href={item.href}
-                              onClick={() => setDrawerOpen(false)}
-                              className={`flex min-h-14 items-start gap-3 rounded-xl px-3 py-3 transition hover:bg-white/10 ${
-                                isActive(item.href) ? "bg-white/10" : ""
-                              }`}
-                            >
-                              <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-500/20 text-violet-200">
-                                {item.icon}
-                              </span>
-                              <span className="min-w-0">
-                                <span className="block text-sm font-semibold text-white">
-                                  {item.label}
-                                </span>
-                                <span className="mt-0.5 block text-xs leading-snug text-indigo-200/80">
-                                  {item.description}
-                                </span>
-                              </span>
-                            </Link>
-                          ))}
-                        </div>
-                      ) : (
-                        <div id={panelId} hidden />
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
               {authReady && user ? (
                 <div className="mt-4 space-y-2 border-t border-white/10 pt-4">
                   <p className="px-1 text-xs font-bold uppercase tracking-wide text-indigo-300">
@@ -764,7 +512,7 @@ export default function Header() {
                 Start Earning
                 <Arrow />
               </Link>
-       
+
               {authReady && !user ? (
                 <div className="space-y-2 pt-1">
                   <p className="text-center text-xs font-medium uppercase tracking-wider text-indigo-300/70">
@@ -803,9 +551,6 @@ export default function Header() {
           </div>
         </div>
       </header>
-
-      {/* Push content below the fixed header on pages without a dark hero overlay */}
-      {/* {!overHero && <div aria-hidden="true" className="h-16 sm:h-20" />} */}
     </>
   );
 }

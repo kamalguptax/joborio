@@ -332,7 +332,7 @@ export const ABOUT: AboutSection[] = [
      ],
      [
       "Operating Office",
-      "MB Arcade, 3nd Floor, Raipur Road, Dehradun, Uttarakhand 248008, India."
+      "MB Arcade, 3rd Floor, Raipur Road, Dehradun, Uttarakhand 248008, India."
      ],
      [
       "Website",

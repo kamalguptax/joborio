@@ -10,10 +10,31 @@ import SectionHeading from "@/components/layout/SectionHeading";
 /* ------------------------------------------------------------------ */
 
 const BASE_FOLLOWERS = 10_000;
-const BASE_EARNINGS = 19_800; // $ per month at BASE_FOLLOWERS
-const EXPONENT = 0.95;
+const EXPONENT = 0.9; // reach per follower dips slightly as audiences grow
+const HIGH_FACTOR = 1.45; // top of the range vs. the base estimate
 const CREATOR_KEEP = 0.75;
 const PLATFORM_FEE = 0.25;
+const INR_RATE = 84;
+
+// Monthly actions for a 10K audience: ~7% engagement x ~8 campaign posts a month.
+const BASE_ACTIONS = { clicks: 450, leads: 65, applies: 20, hires: 3 };
+
+type Prices = { clicks: number; leads: number; applies: number; hires: number };
+type Region = { key: string; label: string; inr: boolean; price: Prices };
+type Niche = { key: string; label: string; mult: number };
+
+// Blended payout per action in USD (see 2026 pricing matrix).
+const REGIONS: Region[] = [
+  { key: "in", label: "India", inr: true, price: { clicks: 0.04, leads: 0.45, applies: 1.5, hires: 6 } },
+  { key: "gulf", label: "UAE / Gulf", inr: false, price: { clicks: 0.16, leads: 1.75, applies: 5.25, hires: 18 } },
+  { key: "global", label: "US / UK / Global", inr: false, price: { clicks: 0.35, leads: 3.5, applies: 10.5, hires: 37.5 } },
+];
+
+const NICHES: Niche[] = [
+  { key: "jobs", label: "Jobs & Careers", mult: 1 },
+  { key: "courses", label: "Courses & EdTech", mult: 1.1 },
+  { key: "tools", label: "Tools & SaaS", mult: 1.2 },
+];
 
 const TICKS = [1_000, 10_000, 100_000, 1_000_000, 2_000_000];
 const TICK_LABELS = ["1K", "10K", "100K", "1M", "2M+"];
@@ -21,9 +42,21 @@ const TICK_LABELS = ["1K", "10K", "100K", "1M", "2M+"];
 const money = new Intl.NumberFormat("en-US");
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
-/** "$19,800" for normal amounts, "$36.4M" when the number would not fit a small card. */
-const usd = (v: number) => `$${money.format(Math.round(v))}`;
-const usdShort = (v: number) => (v >= 100_000 ? `$${compact.format(v)}` : usd(v));
+const inrFmt = new Intl.NumberFormat("en-IN");
+const inrCompact = new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 1 });
+
+/** Amounts are held in USD; India shows rupees. Large numbers go compact so they fit small cards. */
+function fmt(usdValue: number, inr: boolean) {
+  if (inr) {
+    const v = usdValue * INR_RATE;
+    if (v >= 100_000) return `₹${inrCompact.format(v)}`;
+    return `₹${inrFmt.format(v >= 1_000 ? Math.round(v / 100) * 100 : Math.round(v))}`;
+  }
+  return usdValue >= 100_000 ? `$${compact.format(usdValue)}` : `$${money.format(Math.round(usdValue))}`;
+}
+
+const fmtRange = (lo: number, hi: number, inr: boolean) => `${fmt(lo, inr)} – ${fmt(hi, inr)}`;
+const fmtCount = (v: number) => (v < 10 ? String(Math.round(v * 10) / 10) : money.format(Math.round(v)));
 
 function followersAt(pct: number) {
   const p = Math.min(Math.max(pct, 0), 100) / 25;
@@ -37,8 +70,20 @@ function followersAt(pct: number) {
   return Math.round(raw / step) * step;
 }
 
-function earningsFor(followers: number) {
-  return Math.round((BASE_EARNINGS * Math.pow(followers / BASE_FOLLOWERS, EXPONENT)) / 100) * 100;
+/** Monthly funnel and gross value (low/high, USD) for an audience in a region and niche. */
+function estimate(followers: number, region: Region, niche: Niche) {
+  const s = Math.pow(followers / BASE_FOLLOWERS, EXPONENT);
+  const counts = {
+    clicks: BASE_ACTIONS.clicks * s,
+    leads: BASE_ACTIONS.leads * s,
+    applies: BASE_ACTIONS.applies * s,
+    hires: BASE_ACTIONS.hires * s,
+  };
+  const p = region.price;
+  const low =
+    (counts.clicks * p.clicks + counts.leads * p.leads + counts.applies * p.applies + counts.hires * p.hires) *
+    niche.mult;
+  return { counts, low, high: low * HIGH_FACTOR };
 }
 
 function followersLabel(f: number) {
@@ -112,6 +157,8 @@ const yOf = (e: number, max: number) => 100 - Math.pow(e / max, 0.5) * (100 - Y_
 function EarningsSlider({
   pct,
   earnings,
+  tagText,
+  curve,
   label,
   active,
   touched,
@@ -119,6 +166,8 @@ function EarningsSlider({
 }: {
   pct: number;
   earnings: number;
+  tagText: string;
+  curve: (followers: number) => number;
   label: string;
   active: boolean;
   touched: boolean;
@@ -131,14 +180,14 @@ function EarningsSlider({
   const { line, area, max } = useMemo(() => {
     const pts = Array.from({ length: SAMPLES }, (_, i) => {
       const sp = (i / (SAMPLES - 1)) * 100;
-      return { sp, e: earningsFor(followersAt(sp)) };
+      return { sp, e: curve(followersAt(sp)) };
     });
     const m = pts[pts.length - 1].e;
     const l = pts
       .map((p, i) => `${i ? "L" : "M"}${p.sp.toFixed(2)} ${yOf(p.e, m).toFixed(2)}`)
       .join(" ");
     return { line: l, area: `${l} L100 100 L0 100 Z`, max: m };
-  }, []);
+  }, [curve]);
 
   const hy = yOf(earnings, max);
   const tipBelow = hy < 32;
@@ -174,7 +223,7 @@ function EarningsSlider({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(pct)}
-      aria-valuetext={`${label} followers, about ${usd(earnings)} per month`}
+      aria-valuetext={`${label} followers, you keep about ${tagText} per month`}
       onKeyDown={onKey}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -302,9 +351,53 @@ function EarningsSlider({
         >
           <span className="block text-[10px] font-semibold leading-none text-slate-500">{label} followers</span>
           <span className="mt-1 block text-[15px] font-extrabold leading-none tabular-nums text-[#0A2150]">
-            {usd(earnings)}
+            {tagText}
           </span>
         </span>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Segmented option picker (region / niche)                           */
+/* ------------------------------------------------------------------ */
+
+function Segmented({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { key: string; label: string }[];
+  value: string;
+  onChange: (key: string) => void;
+}) {
+  return (
+    <div className="min-w-0">
+      <p className="mb-1.5 text-xs font-medium text-[#8DBBFF]">{label}</p>
+      <div
+        role="group"
+        aria-label={label}
+        className="grid grid-cols-3 gap-1 rounded-2xl bg-white/[0.07] p-1 ring-1 ring-white/10"
+      >
+        {options.map((o) => {
+          const on = o.key === value;
+          return (
+            <button
+              key={o.key}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onChange(o.key)}
+              className={`btn-tap rounded-xl px-1.5 py-2 text-[12px] font-semibold leading-tight transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#4FE9D3] sm:text-[13px] ${
+                on ? "bg-white text-[#0A2150] shadow" : "text-[#BCD6FF] hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              {o.label}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
@@ -324,10 +417,32 @@ export default function EarningsCalculator() {
   const [active, setActive] = useState(false);
   const hidden = armed && !active;
 
+  const [regionKey, setRegionKey] = useState("in");
+  const [nicheKey, setNicheKey] = useState("jobs");
+  const region = REGIONS.find((r) => r.key === regionKey) ?? REGIONS[0];
+  const niche = NICHES.find((n) => n.key === nicheKey) ?? NICHES[0];
+  const inr = region.inr;
+
   const followers = followersAt(pct);
-  const earnings = earningsFor(followers);
-  const shown = useSmooth(earnings, active);
+  const est = useMemo(() => estimate(followers, region, niche), [followers, region, niche]);
+  const grossLow = Math.round(est.low);
+  const grossHigh = Math.round(est.high);
+  const shownLow = useSmooth(grossLow, active);
+  const shownHigh = useSmooth(grossHigh, active);
   const label = followersLabel(followers);
+
+  // chart plots the middle of what the creator keeps, for the chosen region and niche
+  const curve = useMemo(
+    () => (f: number) => {
+      const e = estimate(f, region, niche);
+      return ((e.low + e.high) / 2) * CREATOR_KEEP;
+    },
+    [region, niche],
+  );
+  const keepLowT = grossLow * CREATOR_KEEP;
+  const keepHighT = grossHigh * CREATOR_KEEP;
+  const keepMid = (keepLowT + keepHighT) / 2;
+  const tagText = fmtRange(keepLowT, keepHighT, inr);
 
   const change = (next: number) => {
     setPct(Math.min(100, Math.max(0, next)));
@@ -364,17 +479,14 @@ export default function EarningsCalculator() {
     };
   }, []);
 
-  const keep = shown * CREATOR_KEEP;
-  const fee = shown * PLATFORM_FEE;
+  const keepLow = shownLow * CREATOR_KEEP;
+  const keepHigh = shownHigh * CREATOR_KEEP;
+  const feeLow = shownLow * PLATFORM_FEE;
+  const feeHigh = shownHigh * PLATFORM_FEE;
 
-  // Engagement that an audience of this size can drive (rough proxies).
-  const clicks = Math.max(120, Math.round(followers * 0.042));
-  const applies = Math.max(8, Math.round(followers * 0.0018));
-  const hires = Math.max(1, Math.round(followers * 0.00022));
-
-  const perDay = Math.round(earnings / 30 / 10) * 10;
-  const perWeek = Math.round(earnings / 4.345 / 100) * 100;
-  const perYear = earnings * 12;
+  const perDay = keepMid / 30;
+  const perWeek = keepMid / 4.345;
+  const perYear = keepMid * 12;
 
   return (
     <section
@@ -386,7 +498,7 @@ export default function EarningsCalculator() {
         className="max-w-3xl min-w-0"
         eyebrow="Earnings calculator"
         title="Estimate your earnings"
-        description="Slide along the curve to see what an audience of your size can earn each month. Turn your followers into real opportunities."
+        description="Pick your region and niche, then slide along the curve to see what an audience of your size can earn each month."
       />
 
       <div
@@ -403,6 +515,27 @@ export default function EarningsCalculator() {
         <div className="relative grid gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:gap-6">
           {/* ───────── Left: audience + curve ───────── */}
           <div className="min-w-0 px-1 pb-2 pt-3 sm:px-3 sm:pt-4 lg:px-4 lg:pb-4 lg:pt-5">
+            <div className="mb-6 grid gap-3 sm:grid-cols-2">
+              <Segmented
+                label="Region"
+                options={REGIONS}
+                value={regionKey}
+                onChange={(k) => {
+                  setRegionKey(k);
+                  setTouched(true);
+                }}
+              />
+              <Segmented
+                label="Niche"
+                options={NICHES}
+                value={nicheKey}
+                onChange={(k) => {
+                  setNicheKey(k);
+                  setTouched(true);
+                }}
+              />
+            </div>
+
             <div className="flex items-end justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-sm font-medium text-[#8DBBFF]">Audience size</p>
@@ -436,7 +569,9 @@ export default function EarningsCalculator() {
             <div className="mt-8 sm:mt-10">
               <EarningsSlider
                 pct={pct}
-                earnings={earnings}
+                earnings={keepMid}
+                tagText={tagText}
+                curve={curve}
                 label={label}
                 active={active}
                 touched={touched}
@@ -469,16 +604,18 @@ export default function EarningsCalculator() {
             </div>
 
             {/* what this audience can drive */}
-            <dl className="mt-5 grid grid-cols-3 gap-2 sm:gap-3">
+            <p className="mt-5 text-xs font-medium text-[#8DBBFF]">What this audience drives each month</p>
+            <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
               {[
-                { k: "Clicks", v: clicks },
-                { k: "Applies", v: applies },
-                { k: "Hires", v: hires },
+                { k: "Valid clicks", v: est.counts.clicks },
+                { k: "Signups / leads", v: est.counts.leads },
+                { k: "Applications", v: est.counts.applies },
+                { k: "Hires / sales", v: est.counts.hires },
               ].map((s) => (
                 <div key={s.k} className="min-w-0 rounded-2xl bg-white/[0.07] px-3 py-3 ring-1 ring-white/10 sm:px-4">
-                  <dt className="text-xs font-medium text-[#8DBBFF]">{s.k} / month</dt>
+                  <dt className="text-xs font-medium text-[#8DBBFF]">{s.k}</dt>
                   <dd className="mt-1 truncate text-lg font-bold tabular-nums text-white sm:text-xl">
-                    {money.format(s.v)}
+                    {fmtCount(s.v)}
                   </dd>
                 </div>
               ))}
@@ -489,7 +626,7 @@ export default function EarningsCalculator() {
           <div className="min-w-0">
             <div className="relative flex h-full flex-col rounded-3xl bg-white p-5 text-[#0A2150] shadow-[0_30px_60px_-30px_rgba(0,0,0,0.6)] sm:p-7">
               <div className="flex items-center justify-between gap-3">
-                <p className="text-sm font-semibold text-slate-500">Estimated earnings</p>
+                <p className="text-sm font-semibold text-slate-500">You keep (estimated)</p>
                 <span className="rounded-full bg-[#EEF5FF] px-3 py-1 text-xs font-semibold text-[#0A5FCF]">
                   Per month
                 </span>
@@ -497,11 +634,21 @@ export default function EarningsCalculator() {
 
               <p
                 aria-live="polite"
-                className="mt-3 text-[clamp(2.4rem,9vw,3.5rem)] font-extrabold leading-none tracking-tight tabular-nums"
+                className="mt-3 text-[clamp(1.75rem,6vw,2.5rem)] font-extrabold leading-tight tracking-tight tabular-nums"
               >
-                {usd(shown)}
+                {fmtRange(keepLow, keepHigh, inr)}
               </p>
-              <p className="mt-2 text-sm text-slate-500">for {label} followers</p>
+              <p className="mt-2 text-sm text-slate-500">
+                for {label} followers · {region.label} · {niche.label}
+              </p>
+              {inr && (
+                <p className="mt-0.5 text-xs text-slate-400">≈ {fmtRange(keepLow, keepHigh, false)} (USD)</p>
+              )}
+
+              <div className="mt-5 flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2.5 text-sm">
+                <span className="font-medium text-slate-500">Total value generated</span>
+                <span className="font-bold tabular-nums">{fmtRange(shownLow, shownHigh, inr)}</span>
+              </div>
 
               {/* 75 / 25 */}
               <div className="mt-6">
@@ -518,14 +665,14 @@ export default function EarningsCalculator() {
                       <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#0A5FCF]" />
                       You keep 75%
                     </span>
-                    <span className="font-bold tabular-nums">{usd(keep)}</span>
+                    <span className="font-bold tabular-nums">{fmtRange(keepLow, keepHigh, inr)}</span>
                   </li>
                   <li className="flex items-center justify-between gap-3 text-slate-500">
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#4FE9D3]" />
-                      Platform fee 25%
+                      Upclift fee 25%
                     </span>
-                    <span className="font-semibold tabular-nums">{usd(fee)}</span>
+                    <span className="font-semibold tabular-nums">{fmtRange(feeLow, feeHigh, inr)}</span>
                   </li>
                 </ul>
               </div>
@@ -539,9 +686,9 @@ export default function EarningsCalculator() {
 
               <dl className="grid grid-cols-3 gap-2 text-center sm:gap-3">
                 {[
-                  { k: "Per day", v: usdShort(perDay) },
-                  { k: "Per week", v: usdShort(perWeek) },
-                  { k: "Per year", v: usdShort(perYear) },
+                  { k: "Per day", v: `~${fmt(perDay, inr)}` },
+                  { k: "Per week", v: `~${fmt(perWeek, inr)}` },
+                  { k: "Per year", v: `~${fmt(perYear, inr)}` },
                 ].map((s) => (
                   <div key={s.k} className="min-w-0">
                     <dt className="text-xs font-medium text-slate-500">{s.k}</dt>
@@ -564,7 +711,7 @@ export default function EarningsCalculator() {
                 <span className="mt-px shrink-0 text-slate-400">
                   <Icon name="info" />
                 </span>
-                Estimates vary by niche, engagement, audience quality and platform performance.
+                Based on ~7% engagement across ~8 campaign posts a month, with blended payouts per click, signup, application and hire. Actual earnings vary by niche, engagement and audience quality.
               </p>
             </div>
           </div>

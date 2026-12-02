@@ -359,7 +359,7 @@ export default function Hero() {
                       S
                     </span>
                     <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-[#0B3D91]">
+                      <p className="truncate text-xs font-bold text-[#0B3D91] blur-[5px]">
                         Sneha Verma <span className="text-sky-500">●</span>
                       </p>
                       <p className="truncate text-[11px] text-slate-500">Career &amp; Job Updates</p>

@@ -215,7 +215,7 @@ export default function AdminPlatformSettingsPage() {
           <section className="rounded-2xl border border-white/10 bg-zinc-900/50 p-6">
             <h2 className="text-lg font-bold">Payout structure</h2>
             <p className="mt-1 text-sm text-zinc-400">
-              Click, signup, and application rates, the platform fee, hold days, and the minimum payout. New earnings use these numbers.
+              Click, sign up, and application rates, the platform fee, hold days, and the minimum payout. New earnings use these numbers.
             </p>
             <label className="mt-4 block max-w-md text-sm font-semibold text-zinc-300">
               Currency
@@ -237,11 +237,11 @@ export default function AdminPlatformSettingsPage() {
                   ["Platform fee %", feePercent, setFeePercent, "0.1", "0", "100"],
                   [`Minimum payout (${currency})`, minPayout, setMinPayout, "0.01", "0", "100000"],
                   [`Click rate PPC (${currency})`, ppcRate, setPpcRate, "0.0001", "0", "100000"],
-                  [`Signup rate PPR (${currency})`, pprRate, setPprRate, "0.01", "0", "100000"],
+                  [`Sign up rate PPR (${currency})`, pprRate, setPprRate, "0.01", "0", "100000"],
                   [`Application rate PPA (${currency})`, ppaRate, setPpaRate, "0.01", "0", "100000"],
                   ["Click hold, new creators (days)", ppcHold, setPpcHold, "1", "0", "365"],
                   ["Click hold, Micro and above (days)", ppcHoldHigher, setPpcHoldHigher, "1", "0", "365"],
-                  ["Signup hold (days)", pprHold, setPprHold, "1", "0", "365"],
+                  ["Sign up hold (days)", pprHold, setPprHold, "1", "0", "365"],
                   ["Application hold (days)", ppaHold, setPpaHold, "1", "0", "365"],
                 ] as const
               ).map(([label, value, setValue, step, min, max]) => (

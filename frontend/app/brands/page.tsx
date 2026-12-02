@@ -54,14 +54,13 @@ const brandStats = [
   { value: "5", label: "Campaign models: PPC, PPR, PPL, PPA and PPE" },
   { value: "1", label: "Tracked link for every creator and publisher" },
   { value: "Verified", label: "Rewards become payable only after verification" },
-  { value: "Live", label: "Clicks, signup and spend reporting" },
+  { value: "Live", label: "Clicks, sign up and spend reporting" },
 ];
 
 export default function Page() {
   return (
     <>
       <BrandsHero />
-      <StatsStrip items={brandStats} />
       <BrandsAdvertisers />
       <BrandsGoalsModels />
       <BrandsHowItWorks />

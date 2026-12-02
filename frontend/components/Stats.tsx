@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import type { PointerEvent } from "react";
+import Image from "next/image";
 
 /* ------------------------------------------------------------------ */
 /*  Data                                                               */
@@ -13,6 +14,8 @@ const tones = {
   orange: { bg: "bg-orange-100", fg: "text-orange-500", line: "#F97316", spot: "rgba(249,115,22,0.10)" },
   green: { bg: "bg-emerald-100", fg: "text-emerald-500", line: "#34D399", spot: "rgba(52,211,153,0.12)" },
 } as const;
+
+const AVATARS = ["/images/profile01.jpg", "/images/profile02.jpg", "/images/profile03.jpg"];
 
 type Stat = {
   icon: "users" | "wave" | "case" | "shield";
@@ -247,8 +250,16 @@ export default function Stats() {
 
                 {idx === 0 ? (
                   <div className="absolute bottom-4 left-4 flex items-center sm:bottom-6 sm:left-6">
-                    {["from-amber-400 to-rose-500", "from-slate-700 to-slate-900", "from-sky-300 to-indigo-400"].map((g, i) => (
-                      <span key={i} className={`-ml-2 hidden h-9 w-9 rounded-full bg-gradient-to-br ring-2 ring-white first:ml-0 sm:block ${g}`} />
+                    {AVATARS.map((src, i) => (
+                      <Image
+                        key={src}
+                        src={src}
+                        alt=""
+                        width={36}
+                        height={36}
+                        className="-ml-2 hidden h-9 w-9 rounded-full object-cover ring-2 ring-white first:ml-0 sm:block"
+                        style={{ zIndex: AVATARS.length - i }}
+                      />
                     ))}
                     <span className="text-[10px] text-slate-500 sm:ml-3 sm:text-xs">+ 1.25K creators</span>
                   </div>

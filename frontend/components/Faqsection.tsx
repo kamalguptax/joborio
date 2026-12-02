@@ -102,7 +102,7 @@ type Props = {
 export default function FAQSection({
   items = defaultFaqs,
   title = "Frequently Asked Questions",
-  description = "Earnings, referrals, and how Upclift pays creators.",
+  description = "Earnings, referral, and how Upclift pays creators.",
   cta = defaultCta,
   id = "faq",
 }: Props) {

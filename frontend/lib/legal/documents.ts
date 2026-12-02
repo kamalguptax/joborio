@@ -2320,7 +2320,7 @@ export const COMPANY: { title: string; sections: CompanySection[] } = {
    "blocks": [
     {
      "t": "p",
-     "text": "Vigyapanam, MB Arcade, 3nd Floor, Raipur Road, Dehradun, Uttarakhand 248008, India."
+     "text": "Vigyapanam, MB Arcade, 3rd Floor, Raipur Road, Dehradun, Uttarakhand 248008, India."
     },
     {
      "t": "p",
@@ -2331,7 +2331,7 @@ export const COMPANY: { title: string; sections: CompanySection[] } = {
      "rows": [
       [
        "Postal Address",
-       "Vigyapanam, MB Arcade, 3nd Floor, Raipur Road, Dehradun, Uttarakhand 248008, India."
+       "Vigyapanam, MB Arcade, 3rd Floor, Raipur Road, Dehradun, Uttarakhand 248008, India."
       ]
      ]
     }

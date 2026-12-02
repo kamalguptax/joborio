@@ -34,7 +34,7 @@ export const BRAND_MODELS: BrandModel[] = [
     icon: UserPlus,
     tile: "border-blue-100 bg-blue-50/80",
     iconTone: "text-blue-600",
-    bestFor: "Course enrolments, hackathon and event signup, new user accounts.",
+    bestFor: "Course enrolments, hackathon and event sign up, new user accounts.",
     youPay: "When someone completes a registration through a creator's link and the registration is verified.",
     verified: "Registrations are verified before they count, and every one is traced back to its creator.",
     example: "A bootcamp pays for each learner who enrols, not for every visit.",

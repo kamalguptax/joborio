@@ -417,10 +417,14 @@ export const pages = {
     ],
     faqs: {
       items: [
+        { q: "How does Refer & Earn work?", a: "Share your invite link or personal referral code with other creators. When someone signs up through you and starts earning, you receive a share of Upclift's platform fee on their earnings for a limited override period." },
+        { q: "How much can I earn from a referral?", a: "You earn about 2–5% of Upclift's platform fee on the referred creator's earnings. For example, if they generate $100 in qualified revenue, the platform fee is about $25, so your share is roughly $0.50–$1.25 for that revenue." },
         { q: "Who pays the referral share?", a: "It is paid from Upclift's platform fee, not from the earnings of the creator you referred." },
-        { q: "Does referring someone reduce what they earn?", a: "No. The referred creator keeps their share of the revenue as normal." },
+        { q: "Does referring someone reduce what they earn?", a: "No. The referred creator keeps their share of the revenue as normal, typically about 75%." },
         { q: "Where do I find my referral link and code?", a: "After you join as a creator, open Referrals in your dashboard to copy your invite link and personal code." },
+        { q: "Where does the person I refer enter my code?", a: "On signup they can type your code in the optional referral field, or simply open your invite link, which includes ?ref=CODE. The code is saved and applied when they finish creator onboarding." },
         { q: "How long does the override last?", a: "The override applies for a limited period after the person you referred starts earning. Your dashboard shows the details." },
+        { q: "When do I get paid my referral earnings?", a: "Referral earnings go through the same short hold window as other earnings, then become payable. Once you reach the minimum payout threshold, you can withdraw to your linked payout method." },
       ],
     },
   },
