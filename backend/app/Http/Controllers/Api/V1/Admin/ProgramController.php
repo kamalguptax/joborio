@@ -47,6 +47,8 @@ class ProgramController extends Controller
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
+            'employer_id' => ['required', 'integer', 'exists:employers,id'],
+            'wallet_topup_usd' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'destination_url' => ['required', 'url', 'max:2000'],
@@ -97,13 +99,39 @@ class ProgramController extends Controller
             return $this->error('VALIDATION', 'Rate must be at least 0.01 for paid campaigns.', 422);
         }
 
+        $employer = Employer::query()->with('user:id,email,name')->findOrFail((int) $data['employer_id']);
+        unset($data['employer_id']);
+
+        if (empty($data['company_name'])) {
+            $data['company_name'] = $employer->company_name
+                ?: ($employer->trading_name ?? null)
+                ?: $employer->user?->name;
+        }
+
+        $walletTopup = round((float) ($data['wallet_topup_usd'] ?? 0), 4);
+        unset($data['wallet_topup_usd']);
+
         $data['source'] = 'manual';
         $data['force_active'] = true;
         $data['skip_billing_gate'] = true;
 
-        $program = $this->programs->create($this->platformEmployer($request->user()), $data);
+        $program = $this->programs->create($employer, $data);
 
-        return $this->success(['program' => $program], 201);
+        $wallet = null;
+        if ($walletTopup > 0) {
+            $wallet = $employer->creditPrepaid(
+                $walletTopup,
+                'Admin campaign launch top-up',
+                'admin:'.$request->user()->id.':program:'.$program->id,
+            );
+        }
+
+        return $this->success([
+            'program' => $program->load(['employer', 'listing']),
+            'wallet_credit_usd' => $walletTopup > 0 ? $walletTopup : null,
+            'prepaid_balance_usd' => round((float) ($employer->fresh()?->prepaid_balance_usd ?? 0), 4),
+            'ledger_entry' => $wallet,
+        ], 201);
     }
 
     public function show(Program $program): JsonResponse

@@ -313,6 +313,10 @@ export function adminListPrograms(page = 1, promotionType?: string) {
 }
 
 export function adminCreateProgram(body: {
+  /** Brand that owns this campaign. */
+  employer_id: number;
+  /** Optional wallet top-up for that brand on create. */
+  wallet_topup_usd?: number;
   title: string;
   description?: string;
   destination_url: string;
@@ -337,14 +341,15 @@ export function adminCreateProgram(body: {
   qualification_rules?: string;
   auto_pause_on_budget?: boolean;
 }) {
-  return apiFetch<{ program: Record<string, unknown> }>(
-    "/api/v1/admin/programs",
-    {
-      method: "POST",
-      auth: true,
-      body: JSON.stringify(body),
-    },
-  );
+  return apiFetch<{
+    program: Record<string, unknown>;
+    wallet_credit_usd?: number | null;
+    prepaid_balance_usd?: number;
+  }>("/api/v1/admin/programs", {
+    method: "POST",
+    auth: true,
+    body: JSON.stringify(body),
+  });
 }
 
 export function adminGetProgram(programId: number) {
@@ -1074,5 +1079,134 @@ export function adminActivatePublisher(id: number) {
   }>(`/api/v1/admin/publishers/${id}/activate`, {
     method: "POST",
     auth: true,
+  });
+}
+
+export type AdminBrandCreateInput = {
+  company_name: string;
+  trading_name?: string;
+  email: string;
+  password?: string;
+  website?: string;
+  country_code?: string;
+  entity_region?: string;
+  primary_contact?: string;
+  phone?: string;
+  business_email?: string;
+  billing_address?: string;
+  gst_number?: string;
+  pan_number?: string;
+  tax_id?: string;
+  initial_wallet_usd?: number;
+};
+
+export type AdminBrandDetail = {
+  employer: {
+    id: number;
+    company_name: string;
+    trading_name?: string | null;
+    website?: string | null;
+    country_code?: string | null;
+    entity_region?: string | null;
+    business_email?: string | null;
+    phone?: string | null;
+    primary_contact?: string | null;
+    prepaid_balance_usd?: number | string | null;
+    verified_at?: string | null;
+    created_at?: string;
+    user_id?: number;
+  };
+  user: AdminUserRow | null;
+  kpis: {
+    wallet_usd: number;
+    campaigns: number;
+    active_campaigns: number;
+    budget_total_usd: number;
+    approved_spend_usd: number;
+    clicks: number;
+    conversions: number;
+    ppa_pending: number;
+    ppa_approved: number;
+    ppa_rejected: number;
+    ppr_total: number;
+  };
+  programs: Array<{
+    id: number;
+    title: string;
+    status: string;
+    pricing_model?: string | null;
+    promotion_type?: string | null;
+    rate_usd?: number | string | null;
+    budget_total_usd?: number | string | null;
+    budget_spent_usd?: number | string | null;
+    listing_id?: number | null;
+    created_at?: string;
+  }>;
+  conversions: {
+    ppa: Array<Record<string, unknown>>;
+    ppr: Array<Record<string, unknown>>;
+    events: Array<Record<string, unknown>>;
+  };
+  ledger: Array<{
+    id: number;
+    code: string;
+    entry_type: string;
+    debit_usd: number | string;
+    credit_usd: number | string;
+    reference?: string | null;
+    created_at?: string;
+  }>;
+};
+
+export type AdminBrandListItem = {
+  id: number;
+  company_name: string;
+  trading_name?: string | null;
+  email?: string | null;
+  prepaid_balance_usd: number;
+  user_id?: number;
+  is_active?: boolean;
+};
+
+export function adminListBrands(search?: string) {
+  const q = new URLSearchParams();
+  if (search) q.set("search", search);
+  const query = q.toString();
+  return apiFetch<{ brands: AdminBrandListItem[] }>(
+    `/api/v1/admin/brands${query ? `?${query}` : ""}`,
+    { auth: true },
+  );
+}
+
+export function adminCreateBrand(body: AdminBrandCreateInput) {
+  return apiFetch<{
+    user: AdminUserRow;
+    employer: AdminBrandDetail["employer"];
+    temporary_password: string | null;
+  }>("/api/v1/admin/brands", {
+    method: "POST",
+    auth: true,
+    body: JSON.stringify(body),
+  });
+}
+
+export function adminGetBrand(employerId: number) {
+  return apiFetch<AdminBrandDetail>(`/api/v1/admin/brands/${employerId}`, {
+    auth: true,
+  });
+}
+
+export function adminCreditBrandWallet(
+  employerId: number,
+  body: { amount_usd: number; note?: string },
+) {
+  return apiFetch<{
+    employer: AdminBrandDetail["employer"];
+    entry: AdminBrandDetail["ledger"][number];
+    prepaid_balance_usd: number;
+  }>(`/api/v1/admin/brands/${employerId}/wallet/credit`, {
+    method: "POST",
+    auth: true,
+    body: JSON.stringify(body),
   });
 }

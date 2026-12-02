@@ -6,6 +6,9 @@ use App\Support\EmployerBilling;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class Employer extends Model
 {
@@ -102,5 +105,36 @@ class Employer extends Model
     public function billingMissingLabels(): array
     {
         return EmployerBilling::missingLabels($this);
+    }
+
+    /** Credit prepaid wallet (admin top-up / campaign launch). */
+    public function creditPrepaid(
+        float $amountUsd,
+        string $entryType = 'Wallet top-up',
+        ?string $reference = null,
+    ): EmployerLedgerEntry {
+        if ($amountUsd <= 0) {
+            throw ValidationException::withMessages([
+                'amount_usd' => ['Amount must be greater than zero.'],
+            ]);
+        }
+
+        return DB::transaction(function () use ($amountUsd, $entryType, $reference) {
+            $locked = static::query()->whereKey($this->id)->lockForUpdate()->firstOrFail();
+            $locked->update([
+                'prepaid_balance_usd' => round((float) $locked->prepaid_balance_usd + $amountUsd, 4),
+            ]);
+
+            return EmployerLedgerEntry::create([
+                'employer_id' => $locked->id,
+                'program_id' => null,
+                'code' => 'ADM-'.Str::upper(Str::random(6)),
+                'entry_type' => $entryType,
+                'debit_usd' => 0,
+                'credit_usd' => $amountUsd,
+                'reference' => $reference,
+                'meta' => ['source' => 'admin_credit'],
+            ]);
+        });
     }
 }

@@ -78,6 +78,7 @@ export const adminNavGroups: AdminNavGroup[] = [
   {
     label: "Control",
     items: [
+      { href: "/admin/blog", label: "Blog", desc: "Publish guides & posts" },
       { href: "/admin/reports", label: "Reports", desc: "Exports & masters" },
       { href: "/admin/fraud", label: "Fraud & complaints", desc: "Review flags" },
       { href: "/admin/disputes", label: "Disputes", desc: "Open cases" },
@@ -145,6 +146,7 @@ export const adminSidebarGroups: AdminNavGroup[] = [
   {
     label: "Control",
     items: [
+      { href: "/admin/blog", label: "Blog", desc: "Publish guides" },
       { href: "/admin/reports", label: "Reports", desc: "Exports" },
       { href: "/admin/fraud", label: "Fraud & complaints", desc: "Fraud queue" },
       { href: "/admin/disputes", label: "Disputes", desc: "Open cases" },

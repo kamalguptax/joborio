@@ -97,6 +97,25 @@ export default function PostBody({ blocks }: { blocks: BlogBlock[] }) {
                 </div>
               </aside>
             );
+
+          case "image":
+            if (!b.src) return null;
+            return (
+              <figure key={i} className="my-10 overflow-hidden rounded-3xl border border-slate-200 bg-slate-50">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={b.src}
+                  alt={b.alt || b.caption || ""}
+                  loading="lazy"
+                  className="h-auto w-full object-cover"
+                />
+                {b.caption ? (
+                  <figcaption className="px-4 py-3 text-center text-sm text-slate-500">
+                    {b.caption}
+                  </figcaption>
+                ) : null}
+              </figure>
+            );
         }
       })}
     </div>

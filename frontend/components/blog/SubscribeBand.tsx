@@ -2,33 +2,34 @@
 
 import { useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
-
-/**
- * TODO: connect to your newsletter provider / backend.
- * Right now this only simulates a successful request so the UI can be reviewed.
- */
-async function subscribe(email: string): Promise<void> {
-  void email;
-  await new Promise((r) => setTimeout(r, 400));
-}
+import { submitNewsletter } from "@/lib/api/public";
 
 export default function SubscribeBand() {
   const [email, setEmail] = useState("");
+  const [honeypot, setHoneypot] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
+  const [errorMsg, setErrorMsg] = useState("Please enter a valid email address.");
 
   const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const v = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) {
+      setErrorMsg("Please enter a valid email address.");
       setStatus("error");
       return;
     }
     setStatus("loading");
     try {
-      await subscribe(v);
+      await submitNewsletter({
+        email: v,
+        source: "blog",
+        page_url: typeof window !== "undefined" ? window.location.href : undefined,
+        website: honeypot,
+      });
       setStatus("done");
       setEmail("");
-    } catch {
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not subscribe. Try again.");
       setStatus("error");
     }
   };
@@ -62,6 +63,14 @@ export default function SubscribeBand() {
             <label htmlFor="blog-subscribe" className="sr-only">
               Email address
             </label>
+            <div className="absolute -left-[9999px] h-0 w-0 overflow-hidden" aria-hidden="true">
+              <input
+                tabIndex={-1}
+                autoComplete="off"
+                value={honeypot}
+                onChange={(e) => setHoneypot(e.target.value)}
+              />
+            </div>
             <div className="flex items-center gap-2 rounded-full bg-white p-1.5 shadow-[0_18px_40px_-18px_rgba(255,255,255,0.35)] focus-within:ring-4 focus-within:ring-violet-300/50">
               <input
                 id="blog-subscribe"
@@ -103,7 +112,7 @@ export default function SubscribeBand() {
               }`}
             >
               {status === "error"
-                ? "Please enter a valid email address."
+                ? errorMsg
                 : status === "done"
                   ? "Thanks, you are on the list."
                   : ""}

@@ -77,9 +77,28 @@ export function submitContact(payload: ContactPayload) {
 
   return apiFetch<{ received: boolean }>("/api/v1/contact", {
     method: "POST",
-    auth: true,
+    auth: false,
     body,
   });
+}
+
+export type NewsletterPayload = {
+  email: string;
+  source?: "website" | "blog" | "footer" | "other";
+  page_url?: string;
+  /** Honeypot — must stay empty. */
+  website?: string;
+};
+
+export function submitNewsletter(payload: NewsletterPayload) {
+  return apiFetch<{ subscribed: boolean; already?: boolean }>(
+    "/api/v1/newsletter/subscribe",
+    {
+      method: "POST",
+      auth: false,
+      body: JSON.stringify(payload),
+    },
+  );
 }
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };

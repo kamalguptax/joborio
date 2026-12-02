@@ -8,6 +8,8 @@ use App\Http\Controllers\Api\V1\Admin\AdminDisputeController;
 use App\Http\Controllers\Api\V1\Admin\AdminJobMasterController;
 use App\Http\Controllers\Api\V1\Admin\AdminSyndicationFeedController;
 use App\Http\Controllers\Api\V1\Admin\AdminTrackedWebsiteController;
+use App\Http\Controllers\Api\V1\Admin\AdminBlogController;
+use App\Http\Controllers\Api\V1\Admin\AdminBrandController;
 use App\Http\Controllers\Api\V1\Admin\AdminUserController;
 use App\Http\Controllers\Api\V1\Admin\FraudQueueController;
 use App\Http\Controllers\Api\V1\Admin\PayoutController;
@@ -83,7 +85,10 @@ use App\Http\Controllers\Api\V1\Admin\AdminGeoController;
 use App\Http\Controllers\Api\V1\Admin\PlatformSettingsController;
 use App\Http\Controllers\Api\V1\Public\ListingController;
 use App\Http\Controllers\Api\V1\Public\MapsController;
+use App\Http\Controllers\Api\V1\Public\BlogController;
+use App\Http\Controllers\Api\V1\Public\ContactController;
 use App\Http\Controllers\Api\V1\Public\FeedbackController;
+use App\Http\Controllers\Api\V1\Public\NewsletterController;
 use App\Http\Controllers\Api\V1\Public\ChatbotController;
 use App\Http\Controllers\Api\V1\Public\LeaderboardController;
 use App\Http\Controllers\Api\V1\Public\WebsiteTrackingController;
@@ -118,6 +123,13 @@ Route::prefix('v1')->group(function () {
 
     Route::post('/feedback', [FeedbackController::class, 'store'])
         ->middleware('throttle:5,1');
+    Route::post('/contact', [ContactController::class, 'store'])
+        ->middleware('throttle:5,1');
+    Route::post('/newsletter/subscribe', [NewsletterController::class, 'store'])
+        ->middleware('throttle:8,1');
+    Route::get('/blog/posts', [BlogController::class, 'index']);
+    Route::get('/blog/posts/{slug}', [BlogController::class, 'show'])
+        ->where('slug', '[A-Za-z0-9_\-]+');
     Route::post('/chatbot/message', [ChatbotController::class, 'message'])
         ->middleware('throttle:20,1');
 
@@ -329,6 +341,16 @@ Route::prefix('v1')->group(function () {
             Route::post('/users/bulk-approve', [AdminUserController::class, 'bulkApprove']);
             Route::get('/users/{user}', [AdminUserController::class, 'show']);
             Route::patch('/users/{user}', [AdminUserController::class, 'update']);
+            Route::get('/brands', [AdminBrandController::class, 'index']);
+            Route::post('/brands', [AdminBrandController::class, 'store']);
+            Route::get('/brands/{employer}', [AdminBrandController::class, 'show']);
+            Route::post('/brands/{employer}/wallet/credit', [AdminBrandController::class, 'creditWallet']);
+            Route::get('/blog/posts', [AdminBlogController::class, 'index']);
+            Route::post('/blog/posts', [AdminBlogController::class, 'store']);
+            Route::post('/blog/upload', [AdminBlogController::class, 'uploadImage']);
+            Route::get('/blog/posts/{blogPost}', [AdminBlogController::class, 'show']);
+            Route::patch('/blog/posts/{blogPost}', [AdminBlogController::class, 'update']);
+            Route::delete('/blog/posts/{blogPost}', [AdminBlogController::class, 'destroy']);
             Route::get('/activity', [AdminActivityController::class, 'index']);
             Route::get('/geo/traffic-map', [AdminGeoController::class, 'trafficMap']);
             Route::get('/platform-settings', [PlatformSettingsController::class, 'show']);

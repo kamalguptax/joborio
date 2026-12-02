@@ -1,7 +1,20 @@
 import Link from "next/link";
 import { ArrowUpRight, Clock } from "lucide-react";
-import { blogPath, formatPostDate, readingMinutes, type BlogPost } from "@/lib/blog";
+import {
+  blogPath,
+  formatPostDate,
+  getPost,
+  readingMinutes,
+  type BlogPost,
+} from "@/lib/blog";
 import PostCover from "./PostCover";
+
+/** Prefer pretty URL when the post is baked into the static build; else live article route. */
+export function postHref(post: BlogPost): string {
+  return getPost(post.slug)
+    ? blogPath(post.slug)
+    : `/blog/article/?slug=${encodeURIComponent(post.slug)}`;
+}
 
 /** Category pill used on cards and the post page. */
 export function CategoryPill({ category }: { category: string }) {
@@ -34,7 +47,7 @@ export default function BlogCard({ post }: { post: BlogPost }) {
 
         <h3 className="text-card-heading mt-4 text-balance">
           <Link
-            href={blogPath(post.slug)}
+            href={postHref(post)}
             className="after:absolute after:inset-0 after:content-[''] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-500"
           >
             {post.title}
