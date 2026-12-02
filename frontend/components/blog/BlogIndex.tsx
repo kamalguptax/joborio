@@ -5,13 +5,12 @@ import { useMemo, useState } from "react";
 import { ArrowRight, Clock, Search, X } from "lucide-react";
 import {
   BLOG_CATEGORIES,
-  blogPath,
   formatPostDate,
   readingMinutes,
   type BlogCategory,
   type BlogPost,
 } from "@/lib/blog";
-import BlogCard, { CategoryPill } from "./BlogCard";
+import BlogCard, { CategoryPill, postHref } from "./BlogCard";
 import PostCover from "./PostCover";
 
 const PAGE_SIZE = 6;
@@ -37,7 +36,7 @@ function FeaturedPost({ post }: { post: BlogPost }) {
 
         <h2 className="mt-5 text-balance text-2xl font-bold leading-[1.15] tracking-tight text-[#0A2150] sm:text-3xl lg:text-[2.125rem]">
           <Link
-            href={blogPath(post.slug)}
+            href={postHref(post)}
             className="after:absolute after:inset-0 after:content-[''] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-500"
           >
             {post.title}

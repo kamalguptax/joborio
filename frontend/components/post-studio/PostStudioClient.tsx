@@ -44,9 +44,11 @@ export default function PostStudioClient({
   error,
   emptyHint,
   audienceLabel,
-  /** Total jobs matching creator prefs (from API), may be > currently loaded. */
+  /** Total jobs available to load (live feed), may be > currently loaded. */
   totalJobs,
   totalInFeed,
+  /** How many loaded jobs match saved preferences (sorted to top). */
+  preferredCount,
   hasMore,
   loadingMore,
   onLoadMore,
@@ -58,6 +60,7 @@ export default function PostStudioClient({
   audienceLabel: string;
   totalJobs?: number | null;
   totalInFeed?: number | null;
+  preferredCount?: number | null;
   hasMore?: boolean;
   loadingMore?: boolean;
   onLoadMore?: () => void;
@@ -171,23 +174,23 @@ export default function PostStudioClient({
             ? "Select opportunities to estimate"
             : `Earn up to $${earnPotential.toFixed(2)} per share`}
         </p>
-        {totalJobs != null || totalInFeed != null ? (
+        {totalJobs != null || totalInFeed != null || preferredCount != null ? (
           <p className="mt-2 text-sm text-slate-600">
-            {totalJobs != null ? (
+            {totalInFeed != null || totalJobs != null ? (
               <>
                 <span className="font-semibold text-[#172b63]">
-                  {totalJobs.toLocaleString()}
-                </span>{" "}
-                jobs match your preferences
-              </>
-            ) : null}
-            {totalJobs != null && totalInFeed != null ? " · " : null}
-            {totalInFeed != null ? (
-              <>
-                <span className="font-semibold text-[#172b63]">
-                  {totalInFeed.toLocaleString()}
+                  {(totalInFeed ?? totalJobs)!.toLocaleString()}
                 </span>{" "}
                 in live feed
+              </>
+            ) : null}
+            {preferredCount != null ? (
+              <>
+                {" · "}
+                <span className="font-semibold text-[#172b63]">
+                  {preferredCount.toLocaleString()}
+                </span>{" "}
+                match preferences (shown first)
               </>
             ) : null}
             {jobItemsLoaded > 0 ? (
@@ -262,7 +265,7 @@ export default function PostStudioClient({
                     <span className="font-semibold text-[#172b63]">
                       {totalJobs.toLocaleString()}
                     </span>{" "}
-                    matching jobs
+                    live jobs
                   </>
                 ) : (
                   <> opportunities</>

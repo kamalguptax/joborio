@@ -7,11 +7,14 @@ import {
   adminCreateProgram,
   adminExportProgramLeads,
   adminGetProgram,
+  adminListBrands,
   adminListPrograms,
   adminPauseProgram,
   adminUpdateProgram,
+  type AdminBrandListItem,
   type CampaignTypeId,
 } from "@/lib/api/admin";
+import { formatMoney } from "@/lib/money";
 import {
   AdminAlert,
   AdminButton,
@@ -54,6 +57,8 @@ const COUNTRY_OPTS = [
 ];
 
 const emptyForm = {
+  employer_id: "" as string,
+  wallet_topup_usd: "",
   title: "",
   description: "",
   destination_url: "https://",
@@ -82,6 +87,7 @@ export default function AdminManualCampaignsPage() {
   const [programs, setPrograms] = useState<Array<Record<string, unknown>>>([]);
   const [allPrograms, setAllPrograms] = useState<Array<Record<string, unknown>>>([]);
   const [niches, setNiches] = useState<Niche[]>([]);
+  const [brands, setBrands] = useState<AdminBrandListItem[]>([]);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -100,14 +106,20 @@ export default function AdminManualCampaignsPage() {
   const isPpe = selected.pricing_model === "ppe" || selected.promotion_type === "post_promote";
   const needsSchedule = pricingNeedsSchedule(selected.pricing_model);
 
+  const selectedBrand = brands.find(
+    (b) => String(b.id) === form.employer_id,
+  );
+
   const load = () => {
     Promise.all([
       adminListPrograms(1, type),
       adminListPrograms(1),
+      adminListBrands().catch(() => ({ brands: [] as AdminBrandListItem[] })),
     ])
-      .then(([typed, all]) => {
+      .then(([typed, all, brandRes]) => {
         setPrograms(typed.data);
         setAllPrograms(all.data);
+        setBrands(brandRes.brands ?? []);
       })
       .catch(() => setError("Could not load campaigns."));
   };
@@ -181,12 +193,17 @@ export default function AdminManualCampaignsPage() {
     const cat = launchCategoryForOption(option.id);
     setCategoryId(cat.id);
     setLaunchId(option.id);
+    const employer = (p.employer ?? {}) as Record<string, unknown>;
     setEditingId(Number(p.id));
     setForm({
+      employer_id: String(p.employer_id ?? employer.id ?? ""),
+      wallet_topup_usd: "",
       title: String(p.title ?? ""),
       description: String(p.description ?? ""),
       destination_url: String(listing.destination_url ?? "https://"),
-      company_name: String(listing.company_name ?? ""),
+      company_name: String(
+        listing.company_name ?? employer.company_name ?? "",
+      ),
       rate_usd: String(p.rate_usd ?? option.defaultRate),
       budget_total_usd: String(p.budget_total_usd ?? option.defaultBudget),
       country_code: String(
@@ -262,6 +279,11 @@ export default function AdminManualCampaignsPage() {
     setError(null);
     setBusy(true);
     try {
+      if (!editingId && !form.employer_id) {
+        setError("Select the brand this campaign belongs to.");
+        setBusy(false);
+        return;
+      }
       if (isPpe && !form.post_url.trim()) {
         setError("PPE / post promote needs the social post URL.");
         setBusy(false);
@@ -285,11 +307,15 @@ export default function AdminManualCampaignsPage() {
       const country = form.country_code.trim().toUpperCase() || "IN";
       const nicheId = form.niche_id ? Number(form.niche_id) : null;
       const nicheName = niches.find((n) => n.id === nicheId)?.name;
+      const walletTopup = Number(form.wallet_topup_usd);
       const payload = {
         title: form.title.trim(),
         description: form.description.trim() || undefined,
         destination_url: form.destination_url.trim(),
-        company_name: form.company_name.trim() || undefined,
+        company_name:
+          form.company_name.trim() ||
+          selectedBrand?.company_name ||
+          undefined,
         promotion_type: selected.promotion_type,
         pricing_model: selected.pricing_model,
         rate_usd: Number(form.rate_usd),
@@ -319,11 +345,21 @@ export default function AdminManualCampaignsPage() {
         setEditingId(null);
         toast.success("Campaign updated.");
       } else {
-        await adminCreateProgram(payload);
+        const created = await adminCreateProgram({
+          ...payload,
+          employer_id: Number(form.employer_id),
+          wallet_topup_usd:
+            Number.isFinite(walletTopup) && walletTopup > 0
+              ? walletTopup
+              : undefined,
+        });
+        const credited = Number(created.wallet_credit_usd ?? 0);
         toast.success(
-          isTrial
-            ? `Trial ${category.label} post (no IP) launched.`
-            : `${category.label} · ${selected.label} added.`,
+          credited > 0
+            ? `${category.label} · ${selected.label} added under ${selectedBrand?.company_name ?? "brand"}. Wallet +${formatMoney(credited)}.`
+            : isTrial
+              ? `Trial ${category.label} post (no IP) launched.`
+              : `${category.label} · ${selected.label} added under ${selectedBrand?.company_name ?? "brand"}.`,
         );
       }
       {
@@ -463,6 +499,80 @@ export default function AdminManualCampaignsPage() {
         }
       >
         <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+          {editingId && form.employer_id ? (
+            <p className="sm:col-span-2 rounded-lg border border-zinc-800 bg-zinc-950/60 px-3 py-2 text-sm text-zinc-300">
+              Brand:{" "}
+              <span className="font-semibold text-zinc-100">
+                {selectedBrand?.company_name ||
+                  form.company_name ||
+                  `EMP-${form.employer_id}`}
+              </span>
+              <span className="text-zinc-500">
+                {" "}
+                (brand stays fixed when editing)
+              </span>
+            </p>
+          ) : null}
+          {!editingId ? (
+            <>
+              <label className="block text-sm sm:col-span-2">
+                <span className="text-zinc-400">Brand (required)</span>
+                <AdminSelect
+                  required
+                  value={form.employer_id}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    const brand = brands.find((b) => String(b.id) === id);
+                    setForm({
+                      ...form,
+                      employer_id: id,
+                      company_name: brand?.company_name || form.company_name,
+                      wallet_topup_usd:
+                        form.wallet_topup_usd ||
+                        (form.trial_without_ip ? "" : form.budget_total_usd),
+                    });
+                  }}
+                >
+                  <option value="">Select brand…</option>
+                  {brands.map((b) => (
+                    <option key={b.id} value={String(b.id)}>
+                      {b.company_name}
+                      {b.email ? ` · ${b.email}` : ""}
+                      {` · wallet ${formatMoney(b.prepaid_balance_usd)}`}
+                    </option>
+                  ))}
+                </AdminSelect>
+                <span className="mt-1 block text-[11px] text-zinc-500">
+                  Campaign is created under this brand.{" "}
+                  {brands.length === 0
+                    ? "No brands yet — onboard one in Admin → Brands first."
+                    : selectedBrand
+                      ? `Current wallet: ${formatMoney(selectedBrand.prepaid_balance_usd)}.`
+                      : null}
+                </span>
+              </label>
+              <label className="block text-sm sm:col-span-2">
+                <span className="text-zinc-400">
+                  Add funds to brand wallet (USD, optional)
+                </span>
+                <AdminInput
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={form.wallet_topup_usd}
+                  onChange={(e) =>
+                    setForm({ ...form, wallet_topup_usd: e.target.value })
+                  }
+                  placeholder="e.g. match campaign budget"
+                  disabled={form.trial_without_ip}
+                />
+                <span className="mt-1 block text-[11px] text-zinc-500">
+                  Credits this brand&apos;s prepaid wallet when the campaign is
+                  created. Leave blank to skip.
+                </span>
+              </label>
+            </>
+          ) : null}
           <label className="block text-sm sm:col-span-2">
             <span className="text-zinc-400">
               {category.id === "job"
@@ -545,13 +655,13 @@ export default function AdminManualCampaignsPage() {
             </>
           ) : null}
           <label className="block text-sm">
-            <span className="text-zinc-400">Brand / company</span>
+            <span className="text-zinc-400">Display company name</span>
             <AdminInput
               value={form.company_name}
               onChange={(e) =>
                 setForm({ ...form, company_name: e.target.value })
               }
-              placeholder="Optional"
+              placeholder={selectedBrand?.company_name || "From brand"}
             />
           </label>
           <label className="block text-sm">

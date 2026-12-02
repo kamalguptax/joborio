@@ -18,11 +18,43 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
-use Illuminate\Validation\ValidationException;
 
 class AdminBrandController extends Controller
 {
     use ApiResponse;
+
+    /** Lightweight brand picker for campaign launch, etc. */
+    public function index(Request $request): JsonResponse
+    {
+        $search = trim((string) $request->query('search', ''));
+        $query = Employer::query()
+            ->with(['user:id,email,name,is_active'])
+            ->orderBy('company_name');
+
+        if ($search !== '') {
+            $like = '%'.$search.'%';
+            $query->where(function ($q) use ($like) {
+                $q->where('company_name', 'like', $like)
+                    ->orWhere('trading_name', 'like', $like)
+                    ->orWhere('business_email', 'like', $like)
+                    ->orWhereHas('user', function ($uq) use ($like) {
+                        $uq->where('email', 'like', $like)->orWhere('name', 'like', $like);
+                    });
+            });
+        }
+
+        $brands = $query->limit(200)->get()->map(fn (Employer $e) => [
+            'id' => $e->id,
+            'company_name' => $e->company_name,
+            'trading_name' => $e->trading_name,
+            'email' => $e->business_email ?: $e->user?->email,
+            'prepaid_balance_usd' => round((float) ($e->prepaid_balance_usd ?? 0), 4),
+            'user_id' => $e->user_id,
+            'is_active' => (bool) ($e->user?->is_active ?? true),
+        ]);
+
+        return $this->success(['brands' => $brands]);
+    }
 
     /**
      * Admin-created brand: user + employer profile, already verified/active.
@@ -96,8 +128,7 @@ class AdminBrandController extends Controller
 
             $initial = round((float) ($data['initial_wallet_usd'] ?? 0), 4);
             if ($initial > 0) {
-                $this->creditWalletInternal(
-                    $employer,
+                $employer->creditPrepaid(
                     $initial,
                     'Admin onboard top-up',
                     'admin:'.$request->user()->id,
@@ -218,14 +249,11 @@ class AdminBrandController extends Controller
         ]);
 
         $amount = round((float) $data['amount_usd'], 4);
-        $entry = DB::transaction(function () use ($employer, $amount, $data, $request) {
-            return $this->creditWalletInternal(
-                $employer,
-                $amount,
-                $data['note'] ?? 'Admin wallet top-up',
-                'admin:'.$request->user()->id,
-            );
-        });
+        $entry = $employer->creditPrepaid(
+            $amount,
+            $data['note'] ?? 'Admin wallet top-up',
+            'admin:'.$request->user()->id,
+        );
 
         $fresh = $employer->fresh();
 
@@ -233,35 +261,6 @@ class AdminBrandController extends Controller
             'employer' => $fresh,
             'entry' => $entry,
             'prepaid_balance_usd' => round((float) ($fresh?->prepaid_balance_usd ?? 0), 4),
-        ]);
-    }
-
-    private function creditWalletInternal(
-        Employer $employer,
-        float $amountUsd,
-        string $entryType,
-        ?string $reference,
-    ): EmployerLedgerEntry {
-        if ($amountUsd <= 0) {
-            throw ValidationException::withMessages([
-                'amount_usd' => ['Amount must be greater than zero.'],
-            ]);
-        }
-
-        $locked = Employer::query()->whereKey($employer->id)->lockForUpdate()->firstOrFail();
-        $locked->update([
-            'prepaid_balance_usd' => round((float) $locked->prepaid_balance_usd + $amountUsd, 4),
-        ]);
-
-        return EmployerLedgerEntry::create([
-            'employer_id' => $locked->id,
-            'program_id' => null,
-            'code' => 'ADM-'.Str::upper(Str::random(6)),
-            'entry_type' => $entryType,
-            'debit_usd' => 0,
-            'credit_usd' => $amountUsd,
-            'reference' => $reference,
-            'meta' => ['source' => 'admin_credit'],
         ]);
     }
 }

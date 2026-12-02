@@ -205,6 +205,7 @@ class AdminDashboardController extends Controller
 
         $daysSeries = $this->dailySeries($since, $days);
 
+        // Group by real columns (ONLY_FULL_GROUP_BY), then coalesce labels in PHP.
         $byCategory = EarningLedger::query()
             ->from('earning_ledgers as e')
             ->leftJoin('attribution_events as a', 'a.id', '=', 'e.attribution_event_id')
@@ -212,14 +213,28 @@ class AdminDashboardController extends Controller
             ->where('e.created_at', '>=', $since)
             ->whereIn('e.state', ['approved', 'payable', 'paid'])
             ->whereNotIn('e.earning_type', ['ref_bonus', 'ref_override'])
-            ->select(DB::raw("COALESCE(NULLIF(l.category,''), e.earning_type, 'Other') as category"), DB::raw('COALESCE(SUM(e.gross_usd),0) as amount'))
-            ->groupBy('category')
-            ->orderByDesc('amount')
-            ->limit(6)
+            ->select(
+                'l.category as listing_category',
+                'e.earning_type',
+                DB::raw('COALESCE(SUM(e.gross_usd),0) as amount'),
+            )
+            ->groupBy('l.category', 'e.earning_type')
             ->get()
-            ->map(fn ($row) => [
-                'label' => (string) $row->category,
-                'amount' => round((float) $row->amount, 2),
+            ->reduce(function (array $carry, $row) {
+                $listing = trim((string) ($row->listing_category ?? ''));
+                $label = $listing !== ''
+                    ? $listing
+                    : (trim((string) ($row->earning_type ?? '')) ?: 'Other');
+                $carry[$label] = ($carry[$label] ?? 0) + (float) $row->amount;
+
+                return $carry;
+            }, []);
+        arsort($byCategory);
+        $byCategory = collect($byCategory)
+            ->take(6)
+            ->map(fn ($amount, $label) => [
+                'label' => (string) $label,
+                'amount' => round((float) $amount, 2),
             ])
             ->values()
             ->all();

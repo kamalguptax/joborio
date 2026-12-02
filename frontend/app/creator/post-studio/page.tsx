@@ -20,9 +20,9 @@ import {
 import { fetchPublicXmlJobs } from "@/lib/syndication/publicXmlFeed";
 import { shareJobUrl } from "@/lib/tracking/subid";
 
-const PAGE_SIZE = 24;
-/** Cap parallel preference searches so Load more stays snappy. */
-const MAX_PREF_TERMS = 4;
+const PAGE_SIZE = 50;
+/** Prefetch a few pages so Post Studio opens with a full board. */
+const INITIAL_PAGES = 3;
 
 function campaignListingId(program: CreatorCampaignRow["program"]): number {
   const nested = Number(program.listing?.id ?? 0);
@@ -72,6 +72,94 @@ function preferenceTerms(prefs: {
   return out;
 }
 
+/** Keep aligned with campaigns / preferences matching. */
+function prefNeedles(term: string): string[] {
+  const key = term.trim().toLowerCase().replace(/[_/]+/g, " ");
+  const map: Record<string, string[]> = {
+    engineering: ["engineer", "engineering"],
+    marketing: ["marketing", "marketer"],
+    sales: ["sales", "seller", "business development"],
+    technology: [
+      "technology",
+      "software",
+      "developer",
+      "engineer",
+      "tech",
+      "it ",
+    ],
+    finance: ["finance", "financial", "accountant", "accounting"],
+    accounting: ["account", "accounting", "accountant"],
+    healthcare: ["health", "nurse", "medical", "clinical", "healthcare"],
+    education: ["education", "teacher", "tutor", "academic", "school", "college"],
+    "e-commerce": [
+      "e-commerce",
+      "ecommerce",
+      "e commerce",
+      "retail",
+      "marketplace",
+      "shopify",
+      "amazon",
+    ],
+    ecommerce: [
+      "e-commerce",
+      "ecommerce",
+      "e commerce",
+      "retail",
+      "marketplace",
+    ],
+    "content writing": ["content", "copywrit", "writer", "writing", "blog"],
+    "data & analytics": ["data", "analytics", "analyst", "bi ", "sql"],
+    "data analyst": ["data analyst", "analytics", "analyst"],
+    devops: ["devops", "sre", "kubernetes", "docker", "ci/cd"],
+    "customer support": ["support", "customer success", "helpdesk", "bpo"],
+    "business development": ["business development", "bdm", "bde", "sales"],
+    design: ["design", "designer", "ui", "ux"],
+    hr: ["hr", "recruiter", "talent", "human resources"],
+    qa: ["qa", "quality", "tester", "test engineer", "assurance"],
+    quality: ["qa", "quality", "tester", "test engineer", "assurance"],
+  };
+  if (map[key]) return map[key];
+  const compact = key.replace(/[\s-]+/g, "");
+  if (map[compact]) return map[compact];
+  const parts = key.split(/\s+/).filter((p) => p.length >= 3);
+  return parts.length > 0 ? [key, ...parts] : [key];
+}
+
+function jobHaystack(job: SyndicatedJob): string {
+  return [
+    job.title,
+    job.company,
+    job.category,
+    job.jobtype,
+    job.location,
+    job.location_label,
+    job.description_text,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+}
+
+function jobMatchesAnyPref(job: SyndicatedJob, terms: string[]): boolean {
+  if (terms.length === 0) return true;
+  const hay = jobHaystack(job);
+  return terms.some((term) =>
+    prefNeedles(term).some((n) => hay.includes(n.toLowerCase())),
+  );
+}
+
+function sortPreferredFirst(
+  jobs: SyndicatedJob[],
+  terms: string[],
+): SyndicatedJob[] {
+  if (terms.length === 0) return jobs;
+  return [...jobs].sort((a, b) => {
+    const aHit = jobMatchesAnyPref(a, terms) ? 1 : 0;
+    const bHit = jobMatchesAnyPref(b, terms) ? 1 : 0;
+    return bHit - aHit;
+  });
+}
+
 export default function CreatorPostStudioPage() {
   const [campaigns, setCampaigns] = useState<CreatorCampaignRow[]>([]);
   const [xmlJobs, setXmlJobs] = useState<SyndicatedJob[]>([]);
@@ -84,68 +172,47 @@ export default function CreatorPostStudioPage() {
   const [hasMore, setHasMore] = useState(false);
   const [totalJobs, setTotalJobs] = useState<number | null>(null);
   const [totalInFeed, setTotalInFeed] = useState<number | null>(null);
+  const [preferredCount, setPreferredCount] = useState<number | null>(null);
   const [searchTerms, setSearchTerms] = useState<string[]>([]);
 
-  const loadPreferencePage = useCallback(
-    async (nextPage: number, terms: string[], append: boolean) => {
-      const active = terms.slice(0, MAX_PREF_TERMS);
-      if (active.length === 0) {
-        const res = await fetchPublicXmlJobs({
-          page: nextPage,
-          per_page: PAGE_SIZE,
-          auth: true,
-          for_creator: false,
-        });
-        setXmlJobs((prev) =>
-          append ? mergeJobs(prev, res.jobs) : mergeJobs([], res.jobs),
-        );
-        setPage(nextPage);
-        setHasMore(Boolean(res.meta.has_more));
-        setTotalJobs(
-          res.meta.total != null ? Number(res.meta.total) : res.jobs.length,
-        );
-        setTotalInFeed(
-          res.meta.total_in_feed != null
-            ? Number(res.meta.total_in_feed)
-            : null,
-        );
-        return res.jobs.length;
-      }
+  const loadFeedPage = useCallback(
+    async (
+      nextPage: number,
+      terms: string[],
+      append: boolean,
+    ): Promise<{ count: number; hasMore: boolean }> => {
+      // Full live feed — preferences only reorder matches to the top.
+      // Preference-only search was capping Post Studio (~40) while hundreds sat in feed.
+      const res = await fetchPublicXmlJobs({
+        page: nextPage,
+        per_page: PAGE_SIZE,
+        auth: true,
+        for_creator: false,
+      });
 
-      // Same matching idea as Preferences counts: text search per industry/keyword.
-      const results = await Promise.all(
-        active.map((term) =>
-          fetchPublicXmlJobs({
-            page: nextPage,
-            per_page: Math.max(8, Math.floor(PAGE_SIZE / active.length)),
-            search: term,
-            auth: true,
-            for_creator: false,
-          }),
-        ),
-      );
-
-      let merged: SyndicatedJob[] = [];
-      let maxTotal = 0;
-      let inFeed: number | null = null;
-      let anyMore = false;
-      for (const res of results) {
-        merged = mergeJobs(merged, res.jobs);
-        maxTotal = Math.max(maxTotal, Number(res.meta.total ?? 0));
-        if (res.meta.total_in_feed != null) {
-          inFeed = Number(res.meta.total_in_feed);
-        }
-        if (res.meta.has_more) anyMore = true;
-      }
-
-      setXmlJobs((prev) =>
-        append ? mergeJobs(prev, merged) : mergeJobs([], merged),
-      );
+      const sorted = sortPreferredFirst(res.jobs, terms);
+      setXmlJobs((prev) => {
+        const merged = append
+          ? mergeJobs(prev, sorted)
+          : mergeJobs([], sorted);
+        return sortPreferredFirst(merged, terms);
+      });
       setPage(nextPage);
-      setHasMore(anyMore);
-      setTotalJobs(maxTotal > 0 ? maxTotal : merged.length);
-      setTotalInFeed(inFeed);
-      return merged.length;
+      const more = Boolean(res.meta.has_more);
+      setHasMore(more);
+      const feedTotal =
+        res.meta.total_in_feed != null
+          ? Number(res.meta.total_in_feed)
+          : res.meta.total != null
+            ? Number(res.meta.total)
+            : null;
+      setTotalInFeed(feedTotal);
+      // Jobs tab / load-more use the full feed size.
+      setTotalJobs(
+        feedTotal ??
+          (res.meta.total != null ? Number(res.meta.total) : res.jobs.length),
+      );
+      return { count: res.jobs.length, hasMore: more };
     },
     [],
   );
@@ -166,30 +233,45 @@ export default function CreatorPostStudioPage() {
 
         const terms = preferenceTerms(prefs);
         setSearchTerms(terms);
+        if (terms.length === 0) setPreferredCount(null);
 
-        // Prefer industry/keyword search (matches Preferences counts). for_creator
-        // alone was returning ~1 job when niches were narrow / targeting unused.
-        const loaded = await loadPreferencePage(1, terms, false).catch(
-          () => 0,
-        );
+        let loaded = 0;
+        for (let p = 1; p <= INITIAL_PAGES; p += 1) {
+          const batch = await loadFeedPage(p, terms, p > 1).catch(() => ({
+            count: 0,
+            hasMore: false,
+          }));
+          loaded += batch.count;
+          if (!batch.hasMore || batch.count === 0) break;
+        }
 
         if (!camp.length && loaded === 0) {
           setError(
-            "No campaigns or jobs yet. Save industry & keywords in Preferences, then refresh.",
+            "No campaigns or jobs yet. Check the live feed, or save preferences and refresh.",
           );
         }
       })
       .catch(() => setError("Could not load Post Studio data."))
       .finally(() => setLoading(false));
-  }, [loadPreferencePage]);
+  }, [loadFeedPage]);
+
+  useEffect(() => {
+    if (searchTerms.length === 0) {
+      setPreferredCount(null);
+      return;
+    }
+    setPreferredCount(
+      xmlJobs.filter((job) => jobMatchesAnyPref(job, searchTerms)).length,
+    );
+  }, [xmlJobs, searchTerms]);
 
   const onLoadMore = useCallback(() => {
     if (loadingMore || !hasMore) return;
     setLoadingMore(true);
-    loadPreferencePage(page + 1, searchTerms, true)
+    loadFeedPage(page + 1, searchTerms, true)
       .catch(() => undefined)
       .finally(() => setLoadingMore(false));
-  }, [hasMore, loadPreferencePage, loadingMore, page, searchTerms]);
+  }, [hasMore, loadFeedPage, loadingMore, page, searchTerms]);
 
   useEffect(() => {
     let cancelled = false;
@@ -263,10 +345,18 @@ export default function CreatorPostStudioPage() {
       const rate = Number(job.ppc_rate_usd ?? 0.01);
       const location = job.location_label || job.location || "";
       const code = publicCode || "CREATOR";
+      const preferred =
+        searchTerms.length > 0 && jobMatchesAnyPref(job, searchTerms);
       out.push({
         id: `xml-${job.reference_id}`,
         title: job.title,
-        subtitle: [job.company, location].filter(Boolean).join(" · "),
+        subtitle: [
+          preferred ? "Matches preferences" : null,
+          job.company,
+          location,
+        ]
+          .filter(Boolean)
+          .join(" · "),
         badge,
         rateText: `${formatMoney(rate)} / click`,
         shareUrl: shareJobUrl(code, job.reference_id),
@@ -285,7 +375,7 @@ export default function CreatorPostStudioPage() {
     }
 
     return out;
-  }, [campaigns, xmlJobs, publicCode, trackUrls]);
+  }, [campaigns, xmlJobs, publicCode, trackUrls, searchTerms]);
 
   return (
     <PostStudioClient
@@ -295,10 +385,11 @@ export default function CreatorPostStudioPage() {
       audienceLabel="creators"
       totalJobs={totalJobs}
       totalInFeed={totalInFeed}
+      preferredCount={preferredCount}
       hasMore={hasMore}
       loadingMore={loadingMore}
       onLoadMore={onLoadMore}
-      emptyHint="No jobs matched your filters. Save industry & keywords in Preferences, then refresh Post Studio."
+      emptyHint="No jobs in the live feed right now. Try again shortly, or open Campaigns."
     />
   );
 }

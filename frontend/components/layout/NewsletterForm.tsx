@@ -2,33 +2,34 @@
 
 import { useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
-
-/**
- * TODO: connect to your newsletter backend / provider.
- * Right now this only simulates a successful request so the UI can be reviewed.
- */
-async function subscribeToNewsletter(email: string): Promise<void> {
-  void email;
-  await new Promise((resolve) => setTimeout(resolve, 400));
-}
+import { submitNewsletter } from "@/lib/api/public";
 
 export default function NewsletterForm() {
   const [email, setEmail] = useState("");
+  const [honeypot, setHoneypot] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
+  const [errorMsg, setErrorMsg] = useState("Please enter a valid email address.");
 
   const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const value = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+      setErrorMsg("Please enter a valid email address.");
       setStatus("error");
       return;
     }
     setStatus("loading");
     try {
-      await subscribeToNewsletter(value);
+      await submitNewsletter({
+        email: value,
+        source: "footer",
+        page_url: typeof window !== "undefined" ? window.location.href : undefined,
+        website: honeypot,
+      });
       setStatus("done");
       setEmail("");
-    } catch {
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not subscribe. Try again.");
       setStatus("error");
     }
   };
@@ -38,6 +39,15 @@ export default function NewsletterForm() {
       <label htmlFor="footer-newsletter" className="text-sm font-semibold text-white sm:text-base">
         Subscribe to our newsletter
       </label>
+
+      <div className="absolute -left-[9999px] h-0 w-0 overflow-hidden" aria-hidden="true">
+        <input
+          tabIndex={-1}
+          autoComplete="off"
+          value={honeypot}
+          onChange={(e) => setHoneypot(e.target.value)}
+        />
+      </div>
 
       <div className="mt-4 flex items-center gap-2 rounded-2xl bg-white/[0.06] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] ring-1 ring-white/10 transition focus-within:ring-2 focus-within:ring-violet-400/70">
         <input
@@ -73,7 +83,7 @@ export default function NewsletterForm() {
         }`}
       >
         {status === "error"
-          ? "Please enter a valid email address."
+          ? errorMsg
           : status === "done"
             ? "Thanks! You’re on the list."
             : "Unsubscribe anytime."}

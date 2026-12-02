@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
             SyndicationFeedSeeder::class,
             DemoSeeder::class,
             PublisherDemoSeeder::class,
+            BlogPostSeeder::class,
         ]);
     }
 }

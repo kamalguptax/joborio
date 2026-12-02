@@ -11,7 +11,37 @@ export type BlogBlock =
   | { t: "ul"; items: string[] }
   | { t: "ol"; items: string[] }
   | { t: "quote"; text: string; cite?: string }
-  | { t: "tip"; title: string; text: string };
+  | { t: "tip"; title: string; text: string }
+  | { t: "image"; src: string; alt?: string; caption?: string };
+
+export const BLOG_BLOCK_TYPES: Array<BlogBlock["t"]> = [
+  "p",
+  "h2",
+  "h3",
+  "ul",
+  "ol",
+  "quote",
+  "tip",
+  "image",
+];
+
+export function emptyBlogBlock(type: BlogBlock["t"] = "p"): BlogBlock {
+  switch (type) {
+    case "h2":
+    case "h3":
+    case "p":
+      return { t: type, text: "" };
+    case "ul":
+    case "ol":
+      return { t: type, items: [""] };
+    case "quote":
+      return { t: "quote", text: "", cite: "" };
+    case "tip":
+      return { t: "tip", title: "Tip", text: "" };
+    case "image":
+      return { t: "image", src: "", alt: "", caption: "" };
+  }
+}
 
 export type BlogCategory = "Creators" | "Brands" | "Earnings" | "Guides" | "Platform";
 
@@ -460,6 +490,7 @@ export function readingMinutes(post: BlogPost): number {
     .map((b) => {
       if (b.t === "ul" || b.t === "ol") return b.items.join(" ");
       if (b.t === "tip") return `${b.title} ${b.text}`;
+      if (b.t === "image") return `${b.alt ?? ""} ${b.caption ?? ""}`;
       return b.text;
     })
     .join(" ")

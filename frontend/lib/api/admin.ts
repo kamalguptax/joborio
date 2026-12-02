@@ -313,6 +313,10 @@ export function adminListPrograms(page = 1, promotionType?: string) {
 }
 
 export function adminCreateProgram(body: {
+  /** Brand that owns this campaign. */
+  employer_id: number;
+  /** Optional wallet top-up for that brand on create. */
+  wallet_topup_usd?: number;
   title: string;
   description?: string;
   destination_url: string;
@@ -337,14 +341,15 @@ export function adminCreateProgram(body: {
   qualification_rules?: string;
   auto_pause_on_budget?: boolean;
 }) {
-  return apiFetch<{ program: Record<string, unknown> }>(
-    "/api/v1/admin/programs",
-    {
-      method: "POST",
-      auth: true,
-      body: JSON.stringify(body),
-    },
-  );
+  return apiFetch<{
+    program: Record<string, unknown>;
+    wallet_credit_usd?: number | null;
+    prepaid_balance_usd?: number;
+  }>("/api/v1/admin/programs", {
+    method: "POST",
+    auth: true,
+    body: JSON.stringify(body),
+  });
 }
 
 export function adminGetProgram(programId: number) {
@@ -1152,6 +1157,26 @@ export type AdminBrandDetail = {
     created_at?: string;
   }>;
 };
+
+export type AdminBrandListItem = {
+  id: number;
+  company_name: string;
+  trading_name?: string | null;
+  email?: string | null;
+  prepaid_balance_usd: number;
+  user_id?: number;
+  is_active?: boolean;
+};
+
+export function adminListBrands(search?: string) {
+  const q = new URLSearchParams();
+  if (search) q.set("search", search);
+  const query = q.toString();
+  return apiFetch<{ brands: AdminBrandListItem[] }>(
+    `/api/v1/admin/brands${query ? `?${query}` : ""}`,
+    { auth: true },
+  );
+}
 
 export function adminCreateBrand(body: AdminBrandCreateInput) {
   return apiFetch<{
