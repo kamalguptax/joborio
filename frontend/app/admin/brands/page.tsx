@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
+  adminCreateBrand,
   adminListUsers,
   type AdminUserRow,
 } from "@/lib/api/admin";
@@ -10,18 +11,33 @@ import {
   AdminButton,
   AdminInput,
   AdminPageHeader,
+  AdminSelect,
   AdminTableWrap,
 } from "@/components/admin/admin-ui";
 import AdminDetailDrawer, {
   AdminPill,
 } from "@/components/admin/AdminDetailDrawer";
-import AdminPartnerDetail from "@/components/admin/details/AdminPartnerDetail";
+import AdminBrandDetail from "@/components/admin/details/AdminBrandDetail";
 import AdminCampaignDetail from "@/components/admin/details/AdminCampaignDetail";
+import { toast } from "@/components/ui/Toast";
+import { formatMoney } from "@/lib/money";
 
 type Detail =
-  | { kind: "partner"; id: number }
+  | { kind: "brand"; employerId: number }
   | { kind: "campaign"; id: number }
   | null;
+
+const emptyForm = {
+  company_name: "",
+  trading_name: "",
+  email: "",
+  password: "",
+  website: "",
+  primary_contact: "",
+  phone: "",
+  entity_region: "IN",
+  initial_wallet_usd: "",
+};
 
 export default function AdminBrandsPage() {
   const [users, setUsers] = useState<AdminUserRow[]>([]);
@@ -32,6 +48,9 @@ export default function AdminBrandsPage() {
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [detail, setDetail] = useState<Detail>(null);
+  const [showCreate, setShowCreate] = useState(false);
+  const [form, setForm] = useState(emptyForm);
+  const [creating, setCreating] = useState(false);
 
   const load = () => {
     setError(null);
@@ -54,12 +73,159 @@ export default function AdminBrandsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, query]);
 
+  const openBrand = (u: AdminUserRow) => {
+    const employerId = u.employer?.id;
+    if (!employerId) {
+      toast.error("This brand has no employer profile.");
+      return;
+    }
+    setDetail({ kind: "brand", employerId });
+  };
+
+  const submitCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.company_name.trim() || !form.email.trim()) {
+      toast.error("Company name and email are required.");
+      return;
+    }
+    setCreating(true);
+    try {
+      const wallet = Number(form.initial_wallet_usd);
+      const res = await adminCreateBrand({
+        company_name: form.company_name.trim(),
+        trading_name: form.trading_name.trim() || undefined,
+        email: form.email.trim(),
+        password: form.password.trim() || undefined,
+        website: form.website.trim() || undefined,
+        primary_contact: form.primary_contact.trim() || undefined,
+        phone: form.phone.trim() || undefined,
+        entity_region: form.entity_region || "IN",
+        initial_wallet_usd:
+          Number.isFinite(wallet) && wallet > 0 ? wallet : undefined,
+      });
+      toast.success(
+        res.temporary_password
+          ? `Brand created. Temp password: ${res.temporary_password}`
+          : "Brand created.",
+      );
+      setForm(emptyForm);
+      setShowCreate(false);
+      load();
+      if (res.employer?.id) {
+        setDetail({ kind: "brand", employerId: res.employer.id });
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Could not create brand.";
+      toast.error(msg);
+    } finally {
+      setCreating(false);
+    }
+  };
+
   return (
     <>
       <AdminPageHeader
         title="Brands"
-        description="Click a brand for profile, campaigns, results and approval — Control Room style."
+        description="Onboard brands, fund wallets, and open each brand dashboard with campaigns and conversions."
+        actions={
+          <AdminButton
+            variant="primary"
+            onClick={() => setShowCreate((v) => !v)}
+          >
+            {showCreate ? "Close form" : "Create brand"}
+          </AdminButton>
+        }
       />
+
+      {showCreate ? (
+        <form
+          onSubmit={submitCreate}
+          className="mt-4 grid gap-3 rounded-xl border border-[#1e2128] bg-[#0b0c0f] p-4 sm:grid-cols-2"
+        >
+          <AdminInput
+            required
+            placeholder="Company name *"
+            value={form.company_name}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, company_name: e.target.value }))
+            }
+          />
+          <AdminInput
+            placeholder="Trading name"
+            value={form.trading_name}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, trading_name: e.target.value }))
+            }
+          />
+          <AdminInput
+            required
+            type="email"
+            placeholder="Login email *"
+            value={form.email}
+            onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+          />
+          <AdminInput
+            type="password"
+            placeholder="Password (auto if blank)"
+            value={form.password}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, password: e.target.value }))
+            }
+          />
+          <AdminInput
+            placeholder="Primary contact"
+            value={form.primary_contact}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, primary_contact: e.target.value }))
+            }
+          />
+          <AdminInput
+            placeholder="Phone"
+            value={form.phone}
+            onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+          />
+          <AdminInput
+            placeholder="Website"
+            value={form.website}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, website: e.target.value }))
+            }
+          />
+          <AdminInput
+            type="number"
+            min="0"
+            step="0.01"
+            placeholder="Initial wallet USD"
+            value={form.initial_wallet_usd}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, initial_wallet_usd: e.target.value }))
+            }
+          />
+          <AdminSelect
+            value={form.entity_region}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, entity_region: e.target.value }))
+            }
+          >
+            <option value="IN">India</option>
+            <option value="UK">UK</option>
+            <option value="US">US</option>
+            <option value="OTHER">Other</option>
+          </AdminSelect>
+          <div className="flex items-end gap-2 sm:col-span-2">
+            <AdminButton type="submit" disabled={creating}>
+              {creating ? "Creating…" : "Create profile"}
+            </AdminButton>
+            {form.initial_wallet_usd ? (
+              <span className="text-sm text-[#9096a1]">
+                Wallet seed:{" "}
+                {formatMoney(Number(form.initial_wallet_usd) || 0)}
+              </span>
+            ) : null}
+          </div>
+        </form>
+      ) : null}
 
       <form
         className="mt-4 flex flex-wrap gap-2"
@@ -105,10 +271,12 @@ export default function AdminBrandsPage() {
               <tr
                 key={u.id}
                 className="cursor-pointer border-t border-[#1e2128] hover:bg-[#111317]"
-                onClick={() => setDetail({ kind: "partner", id: u.id })}
+                onClick={() => openBrand(u)}
               >
                 <td className="px-3 py-2.5 font-mono text-[12px] text-[#9096a1]">
-                  {u.public_code || `BR-${u.id}`}
+                  {u.employer?.id
+                    ? `EMP-${u.employer.id}`
+                    : u.public_code || `BR-${u.id}`}
                 </td>
                 <td className="px-3 py-2.5 font-semibold text-[#ecedef]">
                   {u.employer?.company_name || u.name}
@@ -151,9 +319,9 @@ export default function AdminBrandsPage() {
       ) : null}
 
       <AdminDetailDrawer open={!!detail} onClose={() => setDetail(null)}>
-        {detail?.kind === "partner" ? (
-          <AdminPartnerDetail
-            userId={detail.id}
+        {detail?.kind === "brand" ? (
+          <AdminBrandDetail
+            employerId={detail.employerId}
             onOpenCampaign={(id) => setDetail({ kind: "campaign", id })}
             onChanged={load}
           />
@@ -161,7 +329,14 @@ export default function AdminBrandsPage() {
         {detail?.kind === "campaign" ? (
           <AdminCampaignDetail
             programId={detail.id}
-            onOpenBrand={(id) => setDetail({ kind: "partner", id })}
+            onOpenBrand={(userId) => {
+              const match = users.find((u) => u.id === userId);
+              if (match?.employer?.id) {
+                setDetail({ kind: "brand", employerId: match.employer.id });
+                return;
+              }
+              toast.error("Open this brand from the brands list.");
+            }}
             onChanged={load}
           />
         ) : null}

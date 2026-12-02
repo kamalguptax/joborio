@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\Admin\AdminDisputeController;
 use App\Http\Controllers\Api\V1\Admin\AdminJobMasterController;
 use App\Http\Controllers\Api\V1\Admin\AdminSyndicationFeedController;
 use App\Http\Controllers\Api\V1\Admin\AdminTrackedWebsiteController;
+use App\Http\Controllers\Api\V1\Admin\AdminBrandController;
 use App\Http\Controllers\Api\V1\Admin\AdminUserController;
 use App\Http\Controllers\Api\V1\Admin\FraudQueueController;
 use App\Http\Controllers\Api\V1\Admin\PayoutController;
@@ -329,6 +330,9 @@ Route::prefix('v1')->group(function () {
             Route::post('/users/bulk-approve', [AdminUserController::class, 'bulkApprove']);
             Route::get('/users/{user}', [AdminUserController::class, 'show']);
             Route::patch('/users/{user}', [AdminUserController::class, 'update']);
+            Route::post('/brands', [AdminBrandController::class, 'store']);
+            Route::get('/brands/{employer}', [AdminBrandController::class, 'show']);
+            Route::post('/brands/{employer}/wallet/credit', [AdminBrandController::class, 'creditWallet']);
             Route::get('/activity', [AdminActivityController::class, 'index']);
             Route::get('/geo/traffic-map', [AdminGeoController::class, 'trafficMap']);
             Route::get('/platform-settings', [PlatformSettingsController::class, 'show']);

@@ -153,41 +153,108 @@ function cleanPrefList(values: string[] | undefined): string[] {
   return out;
 }
 
-/** Title words that mean a preference term (Engineering → engineer). */
-function prefTitleNeedles(term: string): string[] {
-  const key = term.trim().toLowerCase();
+/**
+ * Words that mean a preference term. Must stay aligned with API search +
+ * client filter so chip counts and the job list never disagree.
+ */
+function prefNeedles(term: string): string[] {
+  const key = term.trim().toLowerCase().replace(/[_/]+/g, " ");
   const map: Record<string, string[]> = {
     engineering: ["engineer", "engineering"],
     marketing: ["marketing", "marketer"],
-    sales: ["sales", "seller"],
-    technology: ["technology", "software", "developer", "engineer", "tech"],
+    sales: ["sales", "seller", "business development"],
+    technology: ["technology", "software", "developer", "engineer", "tech", "it "],
     finance: ["finance", "financial", "accountant", "accounting"],
     accounting: ["account", "accounting", "accountant"],
     healthcare: ["health", "nurse", "medical", "clinical", "healthcare"],
+    education: ["education", "teacher", "tutor", "academic", "school", "college"],
+    "e-commerce": [
+      "e-commerce",
+      "ecommerce",
+      "e commerce",
+      "retail",
+      "marketplace",
+      "shopify",
+      "amazon",
+    ],
+    ecommerce: [
+      "e-commerce",
+      "ecommerce",
+      "e commerce",
+      "retail",
+      "marketplace",
+    ],
+    "content writing": ["content", "copywrit", "writer", "writing", "blog"],
+    "data & analytics": ["data", "analytics", "analyst", "bi ", "sql"],
+    "data analyst": ["data analyst", "analytics", "analyst"],
+    devops: ["devops", "sre", "kubernetes", "docker", "ci/cd"],
+    "customer support": ["support", "customer success", "helpdesk", "bpo"],
+    "business development": ["business development", "bdm", "bde", "sales"],
     design: ["design", "designer", "ui", "ux"],
     hr: ["hr", "recruiter", "talent", "human resources"],
     qa: ["qa", "quality", "tester", "test engineer", "assurance"],
     quality: ["qa", "quality", "tester", "test engineer", "assurance"],
   };
   if (map[key]) return map[key];
-  // Custom keyword: match the word itself in the title.
-  return [key];
+  // Also try without spaces/hyphens (E-commerce → ecommerce).
+  const compact = key.replace(/[\s-]+/g, "");
+  if (map[compact]) return map[compact];
+  const parts = key.split(/\s+/).filter((p) => p.length >= 3);
+  return parts.length > 0 ? [key, ...parts] : [key];
 }
 
-/** API search string biased toward title matches (Engineering → engineer). */
+/** API search string biased toward preference needles. */
 function prefSearchQuery(term: string): string {
-  const needles = prefTitleNeedles(term);
+  const needles = prefNeedles(term);
   return needles[0] || term.trim();
 }
 
-function titleMatchesPrefTerm(title: string, term: string): boolean {
-  const t = title.toLowerCase();
-  return prefTitleNeedles(term).some((n) => t.includes(n));
+/** Same fields the syndication API uses for `search`. */
+function jobPrefHaystack(job: {
+  title?: string | null;
+  company?: string | null;
+  category?: string | null;
+  jobtype?: string | null;
+  location?: string | null;
+  location_label?: string | null;
+  description_text?: string | null;
+}): string {
+  return [
+    job.title,
+    job.company,
+    job.category,
+    job.jobtype,
+    job.location,
+    job.location_label,
+    job.description_text,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
 }
 
-function titleMatchesAnyPref(title: string, terms: string[]): boolean {
+function jobMatchesPrefTerm(
+  job: {
+    title?: string | null;
+    company?: string | null;
+    category?: string | null;
+    jobtype?: string | null;
+    location?: string | null;
+    location_label?: string | null;
+    description_text?: string | null;
+  },
+  term: string,
+): boolean {
+  const hay = jobPrefHaystack(job);
+  return prefNeedles(term).some((n) => hay.includes(n.toLowerCase()));
+}
+
+function jobMatchesAnyPref(
+  job: Parameters<typeof jobMatchesPrefTerm>[0],
+  terms: string[],
+): boolean {
   if (terms.length === 0) return true;
-  return terms.some((term) => titleMatchesPrefTerm(title, term));
+  return terms.some((term) => jobMatchesPrefTerm(job, term));
 }
 
 function mergeXmlJobs(
@@ -241,7 +308,7 @@ export default function CreatorCampaignsPage() {
   );
 
   const prefCountCacheKey = (terms: string[]) =>
-    `upclift_pref_counts_v1:${terms.map((t) => t.toLowerCase()).sort().join("|")}`;
+    `upclift_pref_counts_v2:${terms.map((t) => t.toLowerCase()).sort().join("|")}`;
 
   const activeXmlTerms = useMemo(() => {
     if (prefFilter) return [prefFilter];
@@ -319,10 +386,10 @@ export default function CreatorCampaignsPage() {
             inFeed = Number(res.meta.total_in_feed);
           }
           if (res.meta.has_more) pageHasMore = true;
-          const titled = res.jobs.filter((job) =>
-            titleMatchesPrefTerm(job.title, term),
+          const matched = res.jobs.filter((job) =>
+            jobMatchesPrefTerm(job, term),
           );
-          batch = mergeXmlJobs(batch, titled);
+          batch = mergeXmlJobs(batch, matched);
         }
         hasMore = pageHasMore;
         if (!pageHasMore) break;
@@ -365,15 +432,28 @@ export default function CreatorCampaignsPage() {
     const rows = await Promise.all(
       terms.map(async (term) => {
         try {
+          // Pull a real page and count with the same matcher as the list,
+          // so chip totals never disagree with "Jobs for you".
           const res = await fetchPublicXmlJobs({
             page: 1,
-            per_page: 1,
+            per_page: 50,
             search: prefSearchQuery(term),
             auth: true,
             for_creator: false,
           });
+          const matched = res.jobs.filter((job) =>
+            jobMatchesPrefTerm(job, term),
+          ).length;
+          const apiTotal =
+            res.meta.total != null ? Number(res.meta.total) : matched;
+          // Prefer API total when the first page is full of matches;
+          // otherwise use the matched sample so empty chips stay honest.
           const total =
-            res.meta.total != null ? Number(res.meta.total) : 0;
+            matched === 0
+              ? 0
+              : res.jobs.length > 0 && matched < res.jobs.length
+                ? matched
+                : Math.max(matched, apiTotal);
           return [term, total] as const;
         } catch {
           return [term, 0] as const;
@@ -567,30 +647,18 @@ export default function CreatorCampaignsPage() {
   }, [campaigns, tab, q, activeFilterFields, filterState]);
 
   const filteredXml = useMemo(() => {
-    const titleTerms = prefFilter
-      ? [prefFilter]
-      : allPrefTerms;
+    const prefTerms = prefFilter ? [prefFilter] : allPrefTerms;
     const list = xmlJobs.filter((job) => {
       if (!xmlMatchesTab(job, tab)) return false;
-      // Preference chips: only jobs whose title matches (e.g. Engineering → engineer).
-      if (titleTerms.length > 0 && !titleMatchesAnyPref(job.title, titleTerms)) {
+      // Same matcher as chip counts + XML load (title/company/category/body).
+      if (prefTerms.length > 0 && !jobMatchesAnyPref(job, prefTerms)) {
         return false;
       }
-      const hay = feedItemHaystack([
-        job.title,
-        job.jobtype,
-        job.company,
-        job.location,
-        job.location_label,
-        job.category,
-        job.description_text,
-      ]);
+      const hay = jobPrefHaystack(job);
       if (!matchesCampaignFilters(hay, activeFilterFields, filterState)) {
         return false;
       }
-      if (q) {
-        if (!hay.toLowerCase().includes(q)) return false;
-      }
+      if (q && !hay.includes(q)) return false;
       return true;
     });
     return [...list].sort((a, b) => xmlSortTs(b) - xmlSortTs(a));
