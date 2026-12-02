@@ -329,7 +329,7 @@ export default function CreatorRegisterForm() {
                 Privacy Policy
               </Link>
               , and{" "}
-              <Link href="/payout-policy" className={authLink}>
+              <Link href="/policies#payout-policy" className={authLink}>
                 Payout Policy
               </Link>
             </span>

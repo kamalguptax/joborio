@@ -8,7 +8,7 @@ type Props = {
   eyebrow: string;
   title: string;
   highlight?: string;
-  description: string;
+  description?: string;
   primary?: Action;
   secondary?: Action;
   points?: string[];

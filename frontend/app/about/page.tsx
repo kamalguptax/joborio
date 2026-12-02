@@ -1,9 +1,16 @@
 import type { Metadata } from "next";
-import PageTemplate from "@/components/layout/PageTemplate";
-import { pages } from "@/lib/pages";
+import AboutPage from "@/components/about/AboutPage";
+import { ABOUT } from "@/lib/legal/about";
 
-export const metadata: Metadata = { title: "About", description: pages.about.description };
+const first = ABOUT[0].blocks[0];
+const description = first && first.t === "p" ? first.text : undefined;
+
+export const metadata: Metadata = {
+  title: "About",
+  description,
+  alternates: { canonical: "/about" },
+};
 
 export default function Page() {
-  return <PageTemplate c={pages.about} />;
+  return <AboutPage />;
 }
