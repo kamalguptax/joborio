@@ -49,7 +49,7 @@ export default function OnboardingShell({
 }: Props) {
   const step = steps[current];
   return (
-    <div className="flex min-h-svh flex-col bg-[#F8F8FB] text-slate-900">
+    <div className="flex min-h-svh flex-col bg-[#f8f9fb] text-slate-900">
       <header className="flex shrink-0 items-center justify-between border-b border-slate-200/70 bg-white px-5 py-3.5 sm:px-8">
         <Logo tone="dark" compact />
         <Link
@@ -66,7 +66,7 @@ export default function OnboardingShell({
           aria-label="Setup progress"
           className="hidden border-r border-white/70 bg-[linear-gradient(165deg,#EAEEFF_0%,#F1ECFF_55%,#FBEAF6_100%)] p-8 lg:block xl:p-10"
         >
-          <p className="flex items-start gap-2.5 text-[13px] text-[#26385D]">
+          <p className="flex items-start gap-2.5 text-[13px] text-[#1a3a63]">
             <Info size={16} className="mt-0.5 shrink-0 text-slate-500" aria-hidden="true" />
             {intro}
           </p>
@@ -96,7 +96,7 @@ export default function OnboardingShell({
                     {done ? <Check size={18} aria-hidden="true" /> : <Icon size={18} aria-hidden="true" />}
                   </span>
                   <div className="min-w-0 pt-0.5">
-                    <p className={`text-[15px] font-bold ${active || done ? "text-[#0A2150]" : "text-slate-500"}`}>
+                    <p className={`text-[15px] font-bold ${active || done ? "text-[#041b55]" : "text-slate-500"}`}>
                       {s.title}
                     </p>
                     <p className="mt-1 text-[13px] leading-relaxed text-slate-500">{s.description}</p>
@@ -112,7 +112,7 @@ export default function OnboardingShell({
             <p className="text-xs font-bold text-violet-600">
               Step {current + 1} of {steps.length}
             </p>
-            <h1 className="mt-2 text-[1.75rem] font-bold leading-tight tracking-tight text-[#0A2150] sm:text-[2rem]">
+            <h1 className="mt-2 text-[1.75rem] font-bold leading-tight tracking-tight text-[#041b55] sm:text-[2rem]">
               {step.title}
             </h1>
             <p className="mt-2.5 max-w-xl text-[15px] leading-relaxed text-slate-600">{step.description}</p>

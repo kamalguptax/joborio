@@ -4,18 +4,18 @@ namespace App\Support;
 
 /**
  * Public share URLs for /r/{token} clicks.
- * Use the marketing domain (joborio.com), never the API host (api.joborio.com).
+ * Use the marketing domain (upclift.com), never the API host (api.upclift.com).
  */
 final class TrackingPublicUrl
 {
     public static function base(): string
     {
         $configured = (string) config(
-            'joborio.tracking_public_url',
-            config('joborio.frontend_url', 'https://joborio.com'),
+            'upclift.tracking_public_url',
+            config('upclift.frontend_url', 'https://upclift.com'),
         );
 
-        return rtrim($configured !== '' ? $configured : 'https://joborio.com', '/');
+        return rtrim($configured !== '' ? $configured : 'https://upclift.com', '/');
     }
 
     public static function forToken(string $token): string

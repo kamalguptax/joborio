@@ -17,28 +17,28 @@ import PublisherWhyChoose from "@/components/publisher/landing/PublisherWhyChoos
 /*  Illustrations (same style as the creator art)                      */
 /* ------------------------------------------------------------------ */
 
-const BLUE = "#2563EB";
-const LIGHT = "#DBE9FF";
-const PALE = "#EEF5FF";
-const STROKE = "#BCD6FF";
+const BLUE = "#0b5fd0";
+const LIGHT = "#d2e5fd";
+const PALE = "#eef5fd";
+const STROKE = "#b6d4fc";
 
 function Scene({ alt, children }: { alt: string; children: ReactNode }) {
   return (
     <svg viewBox="0 0 240 180" role="img" aria-label={alt} className="h-full w-full">
-      <ellipse cx="120" cy="168" rx="86" ry="8" fill="#0a5fcf" opacity=".08" />
+      <ellipse cx="120" cy="168" rx="86" ry="8" fill="#0b5fd0" opacity=".08" />
       {children}
       <defs>
         <linearGradient id="pw-a" x1="0" y1="0" x2="1" y2="1">
-          <stop stopColor="#0A5FCF" />
-          <stop offset="1" stopColor="#2563EB" />
+          <stop stopColor="#0b5fd0" />
+          <stop offset="1" stopColor="#0b5fd0" />
         </linearGradient>
         <linearGradient id="pw-v" x1="0" y1="0" x2="1" y2="1">
-          <stop stopColor="#8B5CF6" />
-          <stop offset="1" stopColor="#6D28D9" />
+          <stop stopColor="#0b5fd0" />
+          <stop offset="1" stopColor="#2875d9" />
         </linearGradient>
         <linearGradient id="pw-g" x1="0" y1="0" x2="0" y2="1">
-          <stop stopColor="#FFD86B" />
-          <stop offset="1" stopColor="#F59E0B" />
+          <stop stopColor="#ffd86b" />
+          <stop offset="1" stopColor="#f59e0b" />
         </linearGradient>
       </defs>
     </svg>
@@ -57,7 +57,7 @@ function Person({ x, y, s = 1, fill = "url(#pw-a)" }: { x: number; y: number; s?
 function Badge({ x, y, plus = false }: { x: number; y: number; plus?: boolean }) {
   return (
     <g>
-      <circle cx={x} cy={y} r="14" fill="#22C55E" stroke="#fff" strokeWidth="3" />
+      <circle cx={x} cy={y} r="14" fill="#22c55e" stroke="#fff" strokeWidth="3" />
       {plus ? (
         <path d={`M${x - 6} ${y}h12M${x} ${y - 6}v12`} stroke="#fff" strokeWidth="3" strokeLinecap="round" />
       ) : (
@@ -73,9 +73,9 @@ const art = {
       <path d="M70 128h100l12 14H58z" fill={LIGHT} stroke={STROKE} strokeWidth="2" strokeLinejoin="round" />
       <rect x="64" y="40" width="112" height="88" rx="10" fill="#fff" stroke={BLUE} strokeWidth="3" />
       <Person x={106} y={84} s={0.8} />
-      <Person x={134} y={84} s={0.8} fill="#60A5FA" />
+      <Person x={134} y={84} s={0.8} fill="#8bb7ec" />
       <Person x={120} y={78} s={1} />
-      <path d="M150 36l6-14 8 8 8-8 6 14z" fill="url(#pw-g)" stroke="#F59E0B" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M150 36l6-14 8 8 8-8 6 14z" fill="url(#pw-g)" stroke="#f59e0b" strokeWidth="1.5" strokeLinejoin="round" />
     </Scene>
   ),
   profile: (alt: string) => (
@@ -96,8 +96,8 @@ const art = {
       <circle cx="104" cy="76" r="25" fill={BLUE} />
       <circle cx="104" cy="76" r="14" fill="#fff" />
       <circle cx="104" cy="76" r="6" fill={BLUE} />
-      <path d="M104 76L170 20" stroke="#F59E0B" strokeWidth="5" strokeLinecap="round" />
-      <path d="M160 18l14-2-2 14z" fill="#F59E0B" />
+      <path d="M104 76L170 20" stroke="#f59e0b" strokeWidth="5" strokeLinecap="round" />
+      <path d="M160 18l14-2-2 14z" fill="#f59e0b" />
       {[
         ["Education", 28],
         ["Jobs", 100],
@@ -105,7 +105,7 @@ const art = {
       ].map(([label, x]) => (
         <g key={label as string}>
           <rect x={x as number} y="138" width={label === "Education" ? 64 : 42} height="22" rx="11" fill="#fff" stroke={STROKE} strokeWidth="2" />
-          <text x={(x as number) + (label === "Education" ? 32 : 21)} y="153" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#0A2150">
+          <text x={(x as number) + (label === "Education" ? 32 : 21)} y="153" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#041b55">
             {label}
           </text>
         </g>
@@ -125,16 +125,16 @@ const art = {
   campaigns: (alt: string) => (
     <Scene alt={alt}>
       <path d="M56 78l76-38v96l-76-38z" fill="url(#pw-a)" />
-      <rect x="40" y="70" width="26" height="32" rx="8" fill="#1D4ED8" />
-      <path d="M64 108l12 40a6 6 0 0 0 10-2l-6-34z" fill="#1D4ED8" />
-      <path d="M150 62l22-10M154 88h28M150 114l22 10" stroke="#F59E0B" strokeWidth="5" strokeLinecap="round" />
-      <rect x="150" y="124" width="46" height="34" rx="9" fill="#F59E0B" />
+      <rect x="40" y="70" width="26" height="32" rx="8" fill="#0849a8" />
+      <path d="M64 108l12 40a6 6 0 0 0 10-2l-6-34z" fill="#0849a8" />
+      <path d="M150 62l22-10M154 88h28M150 114l22 10" stroke="#f59e0b" strokeWidth="5" strokeLinecap="round" />
+      <rect x="150" y="124" width="46" height="34" rx="9" fill="#f59e0b" />
       <path d="M168 132v18l14-9z" fill="#fff" />
     </Scene>
   ),
   share: (alt: string) => (
     <Scene alt={alt}>
-      {["#25D366", "#FF0000", "#229ED9", "#E1306C", "#0A66C2", "#2563EB"].map((c, i) => {
+      {["#25d366", "#ff0000", "#229ed9", "#E1306C", "#0a66c2", "#0b5fd0"].map((c, i) => {
         const x = 40 + (i % 3) * 56;
         const y = 38 + Math.floor(i / 3) * 58;
         return (
@@ -153,8 +153,8 @@ const art = {
       {[44, 62, 52, 80, 70, 96].map((h, i) => (
         <rect key={i} x={54 + i * 24} y={134 - h} width="14" height={h} rx="5" fill={i === 5 ? "url(#pw-a)" : LIGHT} />
       ))}
-      <path d="M60 100l24-14 24 6 24-24 24 8 20-24" stroke="#1FD6BF" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <rect x="146" y="30" width="48" height="22" rx="11" fill="#DDF6EC" />
+      <path d="M60 100l24-14 24 6 24-24 24 8 20-24" stroke="#2a7de1" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <rect x="146" y="30" width="48" height="22" rx="11" fill="#ddf6ec" />
       <text x="170" y="45" textAnchor="middle" fontSize="12" fontWeight="700" fill="#059669">
         Live
       </text>
@@ -163,13 +163,13 @@ const art = {
   earn: (alt: string) => (
     <Scene alt={alt}>
       <path d="M88 40h64v32c0 24-14 38-32 38S88 96 88 72z" fill="url(#pw-g)" />
-      <path d="M88 52H70c0 22 8 34 22 36M152 52h18c0 22-8 34-22 36" stroke="#F59E0B" strokeWidth="6" strokeLinecap="round" fill="none" />
-      <rect x="112" y="108" width="16" height="16" fill="#F59E0B" />
-      <rect x="92" y="124" width="56" height="14" rx="5" fill="#B45309" />
+      <path d="M88 52H70c0 22 8 34 22 36M152 52h18c0 22-8 34-22 36" stroke="#f59e0b" strokeWidth="6" strokeLinecap="round" fill="none" />
+      <rect x="112" y="108" width="16" height="16" fill="#f59e0b" />
+      <rect x="92" y="124" width="56" height="14" rx="5" fill="#b45309" />
       <path d="M120 54l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z" fill="#fff" />
-      <circle cx="68" cy="40" r="3.5" fill="#22C55E" />
+      <circle cx="68" cy="40" r="3.5" fill="#22c55e" />
       <circle cx="176" cy="34" r="3.5" fill="#F43F5E" />
-      <circle cx="186" cy="84" r="3" fill="#8B5CF6" />
+      <circle cx="186" cy="84" r="3" fill="#0b5fd0" />
     </Scene>
   ),
 };

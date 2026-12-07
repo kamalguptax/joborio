@@ -94,7 +94,7 @@ class AdminDashboardController extends Controller
             'syndication_feeds' => $feeds,
             'recent_clicks' => $recentClicks,
             'recent_signups' => $recentSignups,
-            'click_dedup_minutes' => (int) config('joborio.click_dedup_minutes', 10),
+            'click_dedup_minutes' => (int) config('upclift.click_dedup_minutes', 10),
         ]);
     }
 
@@ -106,7 +106,7 @@ class AdminDashboardController extends Controller
     private function opsSnapshot(int $days = 30): array
     {
         $since = now()->subDays(max(1, $days))->startOfDay();
-        $feePct = (float) config('joborio.platform_fee_percent', 30);
+        $feePct = (float) config('upclift.platform_fee_percent', 30);
         $commission = max(0, min(1, $feePct / 100));
 
         $clickTypes = ['click', 'job_apply', 'job_view', 'page_view', 'job_click'];

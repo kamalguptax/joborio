@@ -1,7 +1,7 @@
 import { publicCodeForUser } from "@/lib/tracking/subid";
 
-const TOKEN_KEY = "joborio_auth_token";
-const CODE_KEY = "joborio_public_code";
+const TOKEN_KEY = "upclift_auth_token";
+const CODE_KEY = "upclift_public_code";
 
 export function rememberPublicCode(user: {
   id: number;

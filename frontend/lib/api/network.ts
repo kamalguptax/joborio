@@ -160,7 +160,7 @@ export function acceptJoinInvitation(input: {
     method: "POST",
     auth: Boolean(
       typeof window !== "undefined" &&
-        localStorage.getItem("joborio_auth_token"),
+        localStorage.getItem("upclift_auth_token"),
     ),
     body: JSON.stringify(input),
   });

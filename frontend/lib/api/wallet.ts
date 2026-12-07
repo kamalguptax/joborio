@@ -1,4 +1,4 @@
-import { apiFetch } from "@/lib/api/client";
+import { apiFetch, apiFetchWithMeta } from "@/lib/api/client";
 
 export type WalletEvidence = {
   has_evidence: boolean;
@@ -151,11 +151,56 @@ export function cancelWalletWithdrawal(
   );
 }
 
-export function fetchWalletStatement(role: AccountWallet["role"]) {
-  return apiFetch<{
-    role: string;
-    available_usd: number;
-    min_payout_usd: number;
+export type WalletStatementQuery = {
+  page?: number;
+  per_page?: number;
+  /** credit = money in, debit = money out */
+  direction?: "credit" | "debit" | "";
+  status?: string;
+  /** Inclusive YYYY-MM-DD */
+  from?: string;
+  to?: string;
+  q?: string;
+  /** Every matching row (used for the PDF download). */
+  all?: boolean;
+};
+
+export type WalletStatementPage = {
+  rows: WalletStatementRow[];
+  totals: { count: number; credit_usd: number; debit_usd: number };
+  statuses: string[];
+  page: number;
+  lastPage: number;
+  perPage: number;
+  total: number;
+};
+
+export async function fetchWalletStatement(
+  role: AccountWallet["role"],
+  query: WalletStatementQuery = {},
+): Promise<WalletStatementPage> {
+  const p = new URLSearchParams();
+  if (query.page) p.set("page", String(query.page));
+  if (query.per_page) p.set("per_page", String(query.per_page));
+  if (query.direction) p.set("direction", query.direction);
+  if (query.status) p.set("status", query.status);
+  if (query.from) p.set("from", query.from);
+  if (query.to) p.set("to", query.to);
+  if (query.q?.trim()) p.set("q", query.q.trim());
+  if (query.all) p.set("all", "1");
+  const qs = p.toString();
+  const { data, meta } = await apiFetchWithMeta<{
     rows: WalletStatementRow[];
-  }>(`${baseForRole(role)}/wallet/statement`, { auth: true });
+    totals?: WalletStatementPage["totals"];
+    statuses?: string[];
+  }>(`${baseForRole(role)}/wallet/statement${qs ? `?${qs}` : ""}`, { auth: true });
+  return {
+    rows: data.rows ?? [],
+    totals: data.totals ?? { count: data.rows?.length ?? 0, credit_usd: 0, debit_usd: 0 },
+    statuses: data.statuses ?? [],
+    page: Number(meta.current_page ?? 1),
+    lastPage: Number(meta.last_page ?? 1),
+    perPage: Number(meta.per_page ?? 10),
+    total: Number(meta.total ?? data.rows?.length ?? 0),
+  };
 }

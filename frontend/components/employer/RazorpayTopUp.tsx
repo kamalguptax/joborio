@@ -145,7 +145,7 @@ export default function RazorpayTopUp({
                 onClick={() => setAmountUsd(value)}
                 className={`rounded-full px-4 py-2 text-sm font-semibold ${
                   Number(amountUsd) === value
-                    ? "bg-[#172b63] text-white"
+                    ? "bg-[#2a4570] text-white"
                     : "border border-slate-200 text-slate-700"
                 }`}
               >
@@ -176,7 +176,7 @@ export default function RazorpayTopUp({
             type="button"
             disabled={busy || !enabled}
             onClick={pay}
-            className="mt-4 rounded-full bg-[#172b63] px-6 py-3 text-sm font-bold text-white disabled:opacity-60"
+            className="mt-4 rounded-full bg-[#2a4570] px-6 py-3 text-sm font-bold text-white disabled:opacity-60"
           >
             {busy ? "Opening Razorpay…" : "Pay with Razorpay"}
           </button>

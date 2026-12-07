@@ -29,7 +29,7 @@ const BLUR = "pointer-events-none select-none blur-[5px]";
 function VerifiedIcon() {
   return (
     <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" aria-label="Verified">
-      <circle cx="12" cy="12" r="11" fill="#1D8CF8" />
+      <circle cx="12" cy="12" r="11" fill="#1d8cf8" />
       <path
         d="M7 12.5l3.2 3.2L17 9"
         stroke="#fff"
@@ -150,11 +150,11 @@ function OpportunityCard({ o }: { o: Opportunity }) {
   const match = Math.min(100, Math.max(0, Number(o.match) || 0));
 
   return (
-    <article className="opportunity-card group relative flex h-full flex-col overflow-hidden rounded-3xl border border-indigo-100 bg-white shadow-[0_10px_30px_-18px_rgba(10,61,145,0.25)] transition-[box-shadow,border-color] duration-300 hover:border-indigo-200 hover:shadow-[0_22px_50px_-20px_rgba(79,70,229,0.4)]">
+    <article className="opportunity-card group relative flex h-full flex-col overflow-hidden rounded-3xl border border-indigo-100 bg-white shadow-[0_10px_30px_-18px_rgba(1,48,111,0.25)] transition-[box-shadow,border-color] duration-300 hover:border-indigo-200 hover:shadow-[0_22px_50px_-20px_rgba(11,95,208,0.4)]">
       {/* accent line */}
       <div
         aria-hidden="true"
-        className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#0A5FCF] via-[#6366F1] to-[#A855F7] opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+        className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#0b5fd0] via-[#63a1f1] to-[#559bf7] opacity-0 transition-opacity duration-300 group-hover:opacity-100"
       />
 
       {/* header band */}
@@ -166,7 +166,7 @@ function OpportunityCard({ o }: { o: Opportunity }) {
 
         <div className="relative flex items-center gap-3">
           <span
-            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white bg-white text-xl font-bold shadow-[0_6px_18px_-8px_rgba(10,61,145,0.35)] ring-1 ring-slate-100 ${o.logoColor}`}
+            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white bg-white text-xl font-bold shadow-[0_6px_18px_-8px_rgba(1,48,111,0.35)] ring-1 ring-slate-100 ${o.logoColor}`}
           >
             <span aria-hidden="true" className={BLUR}>
               {maskText(o.initial || "X")}
@@ -196,7 +196,7 @@ function OpportunityCard({ o }: { o: Opportunity }) {
             className={`tap-target flex h-11 w-11 shrink-0 items-center justify-center self-start rounded-full border transition ${
               saved
                 ? "border-violet-200 bg-violet-50 text-violet-600"
-                : "border-slate-200 bg-white text-[#1E3A8A] hover:border-indigo-200 hover:bg-indigo-50"
+                : "border-slate-200 bg-white text-[#2a4570] hover:border-indigo-200 hover:bg-indigo-50"
             }`}
           >
             <BookmarkIcon filled={saved} />
@@ -206,7 +206,7 @@ function OpportunityCard({ o }: { o: Opportunity }) {
 
       {/* body */}
       <div className="flex flex-1 flex-col p-5 sm:p-6">
-        <h3 className="text-card-heading line-clamp-2 min-h-[2.5rem] font-bold leading-snug text-[#0A1F5C]">
+        <h3 className="text-card-heading line-clamp-2 min-h-[2.5rem] font-bold leading-snug text-[#041b55]">
           <span aria-hidden="true" className={BLUR}>
             {maskText(o.title)}
           </span>
@@ -220,13 +220,13 @@ function OpportunityCard({ o }: { o: Opportunity }) {
 
         <ul className="mt-4 grid gap-2 text-sm text-slate-600">
           <li className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-[#2F4F9D]">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-[#0849a8]">
               <PinIcon />
             </span>
             <span className="truncate">{o.location}</span>
           </li>
           <li className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-[#2F4F9D]">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-[#0849a8]">
               <BriefcaseIcon />
             </span>
             <span className="truncate">{o.type}</span>
@@ -270,7 +270,7 @@ function OpportunityCard({ o }: { o: Opportunity }) {
             <ViewJobLink
               href={o.href}
               ariaLabel="View opportunity"
-              className="group/btn inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-gradient-to-r from-[#0A5FCF] to-[#4F46E5] pl-5 pr-4 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
+              className="group/btn inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-gradient-to-r from-[#0b5fd0] to-[#2a7de1] pl-5 pr-4 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
             >
               View
               <ArrowIcon className="h-4 w-4 transition-transform duration-200 group-hover/btn:translate-x-0.5" />
@@ -403,7 +403,7 @@ export default function OpportunitiesSlider() {
   return (
     <section
       aria-label="Opportunities worth sharing"
-      className="section-pad relative overflow-x-clip bg-gradient-to-b from-[#F7F8FC] via-[#F4F6FF] to-[#F7F8FC]"
+      className="section-pad relative overflow-x-clip bg-gradient-to-b from-[#f8fafd] via-[#f4f9ff] to-[#f8fafd]"
     >
       {/* soft background accents */}
       <div
@@ -445,7 +445,7 @@ export default function OpportunitiesSlider() {
                     move(-1);
                   }}
                   aria-label="Previous opportunities"
-                  className="flex h-11 w-11 items-center justify-center rounded-full border border-indigo-100 bg-white text-[#1E3A8A] shadow-[0_6px_20px_rgba(10,61,145,0.12)] transition hover:bg-indigo-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
+                  className="flex h-11 w-11 items-center justify-center rounded-full border border-indigo-100 bg-white text-[#2a4570] shadow-[0_6px_20px_rgba(1,48,111,0.12)] transition hover:bg-indigo-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
                 >
                   <ChevronIcon dir="left" />
                 </button>
@@ -456,7 +456,7 @@ export default function OpportunitiesSlider() {
                     move(1);
                   }}
                   aria-label="Next opportunities"
-                  className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-r from-[#0A5FCF] to-[#4F46E5] text-white shadow-lg shadow-indigo-500/25 transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
+                  className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-r from-[#0b5fd0] to-[#2a7de1] text-white shadow-lg shadow-indigo-500/25 transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
                 >
                   <ChevronIcon dir="right" />
                 </button>
@@ -522,7 +522,7 @@ export default function OpportunitiesSlider() {
                       }}
                       className={`h-2 rounded-full transition-all duration-300 motion-reduce:transition-none ${
                         dots.active === i
-                          ? "w-7 bg-gradient-to-r from-[#0A5FCF] to-[#08A9B0]"
+                          ? "w-7 bg-gradient-to-r from-[#0b5fd0] to-[#0b5fd0]"
                           : "w-2 bg-slate-300 hover:bg-slate-400"
                       }`}
                     />

@@ -24,7 +24,7 @@ class AiPostStudioService
             throw ValidationException::withMessages(['platform' => ['Invalid platform.']]);
         }
 
-        $cap = (int) config('joborio.ai_studio.monthly_cap', 5);
+        $cap = (int) config('upclift.ai_studio.monthly_cap', 5);
         $used = $this->monthlyUsageCount($creator);
         if ($used >= $cap) {
             throw ValidationException::withMessages([
@@ -60,7 +60,7 @@ class AiPostStudioService
      */
     public function quota(Creator $creator): array
     {
-        $cap = (int) config('joborio.ai_studio.monthly_cap', 5);
+        $cap = (int) config('upclift.ai_studio.monthly_cap', 5);
         $used = $this->monthlyUsageCount($creator);
 
         return [

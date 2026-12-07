@@ -26,7 +26,7 @@ class ChatbotService
     private const KNOWLEDGE = [
         [
             'id' => 'how',
-            'keywords' => ['how does', 'how it works', 'kaise', 'work', 'kaam', 'what is joborio', 'joborio kya'],
+            'keywords' => ['how does', 'how it works', 'kaise', 'work', 'kaam', 'what is upclift', 'upclift kya'],
             'answer' => 'You share tracked job, course and campaign links with your audience. When someone clicks, signs up or applies through your link, you earn for those qualified actions. The more relevant shares you make, the more you can earn.',
         ],
         [
@@ -72,7 +72,7 @@ class ChatbotService
         [
             'id' => 'contact',
             'keywords' => ['contact', 'support', 'help', 'email', 'human', 'agent', 'madad'],
-            'answer' => 'You can reach the team at hello@joborio.com or through /contact. Include your account email and public creator code so we can help faster.',
+            'answer' => 'You can reach the team at hello@upclift.com or through /contact. Include your account email and public creator code so we can help faster.',
         ],
     ];
 
@@ -183,7 +183,7 @@ class ChatbotService
             ."Rules:\n"
             ."- Answer only about Upclift and using the site. For anything unrelated, politely say you can only help with Upclift.\n"
             ."- Reply in the same language the user writes in (English, Hindi or Hinglish). Keep answers short, at most 4 sentences.\n"
-            ."- Use only the facts below. Never invent prices, percentages, dates or policies. If you are not sure, say so and point to /contact (hello@joborio.com).\n"
+            ."- Use only the facts below. Never invent prices, percentages, dates or policies. If you are not sure, say so and point to /contact (hello@upclift.com).\n"
             ."- For account-specific, payment or security problems, ask the user to contact support via /contact. Never ask for passwords or OTPs.\n"
             ."- Useful pages: /signup, /jobs, /opportunities, /refer-and-earn, /brands, /partners, /feedback, /contact.\n\n"
             ."Facts:\n".$facts;
@@ -217,7 +217,7 @@ class ChatbotService
             return $best['answer'];
         }
 
-        return "I am not sure about that one. I can help with earnings, Refer & Earn, payouts, jobs and signing up. For anything else, write to hello@joborio.com or use /contact, and the team will get back to you.";
+        return "I am not sure about that one. I can help with earnings, Refer & Earn, payouts, jobs and signing up. For anything else, write to hello@upclift.com or use /contact, and the team will get back to you.";
     }
 
     private function fallbackIntro(): string

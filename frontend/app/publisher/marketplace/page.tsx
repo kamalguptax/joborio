@@ -237,7 +237,7 @@ export default function PublisherMarketplacePage() {
                 key={c.id}
                 className="flex h-full flex-col rounded-2xl border border-slate-100 bg-slate-50 p-4"
               >
-                <p className="font-bold text-[#172b63]">{c.title}</p>
+                <p className="font-bold text-[#2a4570]">{c.title}</p>
                 <p className="mt-2 text-sm text-slate-500">
                   {String(c.pricing_model).toUpperCase()}{" "}
                   {formatMoney(Number(c.rate_usd), "USD")}
@@ -291,7 +291,7 @@ export default function PublisherMarketplacePage() {
                 className="flex h-full flex-col rounded-2xl border border-slate-200 bg-slate-50 p-4 shadow-sm"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <p className="line-clamp-2 font-bold text-[#172b63]">
+                  <p className="line-clamp-2 font-bold text-[#2a4570]">
                     {a.program?.title ?? "Campaign"}
                   </p>
                   <span
@@ -312,7 +312,7 @@ export default function PublisherMarketplacePage() {
                       ).toUpperCase()}`
                     : ""}
                 </p>
-                <p className="mt-1 text-sm font-semibold text-[#172b63]">
+                <p className="mt-1 text-sm font-semibold text-[#2a4570]">
                   Locked {formatMoney(Number(a.accepted_rate_usd ?? 0), "USD")}
                   {a.rate_version != null ? ` · v${a.rate_version}` : ""}
                 </p>
@@ -366,7 +366,7 @@ export default function PublisherMarketplacePage() {
                 </p>
                 <h3
                   id="assign-campaign-title"
-                  className="mt-1 text-lg font-bold text-[#172b63]"
+                  className="mt-1 text-lg font-bold text-[#2a4570]"
                 >
                   {assignFor.title}
                 </h3>
@@ -414,7 +414,7 @@ export default function PublisherMarketplacePage() {
                           onChange={() => toggleCommunity(c.id)}
                         />
                         <span className="min-w-0 flex-1">
-                          <span className="block font-semibold text-[#172b63]">
+                          <span className="block font-semibold text-[#2a4570]">
                             {c.name}
                           </span>
                           <span className="mt-0.5 block text-xs text-slate-500">

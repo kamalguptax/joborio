@@ -210,7 +210,7 @@ export default function EmployerReportsPage() {
             <p className="text-xs font-semibold uppercase text-slate-400">
               {s.l}
             </p>
-            <p className="mt-2 text-2xl font-bold text-[#0A2150]">{s.v}</p>
+            <p className="mt-2 text-2xl font-bold text-[#041b55]">{s.v}</p>
           </div>
         ))}
       </div>
@@ -279,7 +279,7 @@ export default function EmployerReportsPage() {
       {sel ? (
         <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-start justify-between gap-3">
-            <h2 className="text-lg font-bold text-[#0A2150]">
+            <h2 className="text-lg font-bold text-[#041b55]">
               {sel.id}{" "}
               <span
                 className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${statusPill(sel.status)}`}
@@ -310,11 +310,11 @@ export default function EmployerReportsPage() {
                 <dt className="text-[10px] font-bold uppercase text-slate-400">
                   {k}
                 </dt>
-                <dd className="break-all font-medium text-[#0A2150]">{v}</dd>
+                <dd className="break-all font-medium text-[#041b55]">{v}</dd>
               </div>
             ))}
           </dl>
-          <h3 className="mt-5 text-sm font-bold text-[#0A2150]">
+          <h3 className="mt-5 text-sm font-bold text-[#041b55]">
             Status workflow
           </h3>
           <div className="mt-2 flex flex-wrap gap-1">
@@ -339,7 +339,7 @@ export default function EmployerReportsPage() {
               );
             })}
           </div>
-          <h3 className="mt-5 text-sm font-bold text-[#0A2150]">
+          <h3 className="mt-5 text-sm font-bold text-[#041b55]">
             Updates from Upclift
           </h3>
           <ul className="mt-2 space-y-2 text-sm">
@@ -361,7 +361,7 @@ export default function EmployerReportsPage() {
       {modal ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4">
           <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-            <h2 className="text-xl font-bold text-[#0A2150]">
+            <h2 className="text-xl font-bold text-[#041b55]">
               Report promotional content
             </h2>
             <p className="mt-1 text-sm text-slate-500">
@@ -370,7 +370,7 @@ export default function EmployerReportsPage() {
             </p>
 
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <label className="block text-sm font-semibold text-[#0A2150]">
+              <label className="block text-sm font-semibold text-[#041b55]">
                 Related campaign
                 <select
                   className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-normal outline-none focus:border-violet-400"
@@ -388,7 +388,7 @@ export default function EmployerReportsPage() {
                 </select>
               </label>
 
-              <label className="block text-sm font-semibold text-[#0A2150]">
+              <label className="block text-sm font-semibold text-[#041b55]">
                 Issue category
                 <select
                   className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-normal outline-none focus:border-violet-400"
@@ -406,7 +406,7 @@ export default function EmployerReportsPage() {
                 </select>
               </label>
 
-              <label className="block text-sm font-semibold text-[#0A2150] sm:col-span-2">
+              <label className="block text-sm font-semibold text-[#041b55] sm:col-span-2">
                 Promotional post URL
                 <input
                   type="url"
@@ -419,7 +419,7 @@ export default function EmployerReportsPage() {
                 />
               </label>
 
-              <label className="block text-sm font-semibold text-[#0A2150]">
+              <label className="block text-sm font-semibold text-[#041b55]">
                 Platform or channel
                 <select
                   className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-normal outline-none focus:border-violet-400"
@@ -434,7 +434,7 @@ export default function EmployerReportsPage() {
                 </select>
               </label>
 
-              <label className="block text-sm font-semibold text-[#0A2150]">
+              <label className="block text-sm font-semibold text-[#041b55]">
                 Date discovered
                 <input
                   type="date"
@@ -446,7 +446,7 @@ export default function EmployerReportsPage() {
                 />
               </label>
 
-              <label className="block text-sm font-semibold text-[#0A2150] sm:col-span-2">
+              <label className="block text-sm font-semibold text-[#041b55] sm:col-span-2">
                 Urgency (optional)
                 <select
                   className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-normal outline-none focus:border-violet-400"
@@ -461,7 +461,7 @@ export default function EmployerReportsPage() {
                 </select>
               </label>
 
-              <label className="block text-sm font-semibold text-[#0A2150] sm:col-span-2">
+              <label className="block text-sm font-semibold text-[#041b55] sm:col-span-2">
                 Describe the issue
                 <textarea
                   rows={3}
@@ -474,7 +474,7 @@ export default function EmployerReportsPage() {
                 />
               </label>
 
-              <label className="block text-sm font-semibold text-[#0A2150] sm:col-span-2">
+              <label className="block text-sm font-semibold text-[#041b55] sm:col-span-2">
                 Additional URLs (one per line)
                 <textarea
                   rows={2}
@@ -487,7 +487,7 @@ export default function EmployerReportsPage() {
               </label>
 
               <div className="sm:col-span-2">
-                <p className="text-sm font-semibold text-[#0A2150]">
+                <p className="text-sm font-semibold text-[#041b55]">
                   Evidence (sample upload)
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
@@ -503,7 +503,7 @@ export default function EmployerReportsPage() {
                       className={`rounded-lg border px-3 py-2 text-sm font-semibold ${
                         form.evidence.includes(label)
                           ? "border-violet-500 bg-violet-50 text-violet-800"
-                          : "border-sky-300 text-[#0A2150]"
+                          : "border-sky-300 text-[#041b55]"
                       }`}
                     >
                       {label}
@@ -517,7 +517,7 @@ export default function EmployerReportsPage() {
               <button
                 type="button"
                 onClick={() => setModal(false)}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-[#0A2150]"
+                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-[#041b55]"
               >
                 Cancel
               </button>

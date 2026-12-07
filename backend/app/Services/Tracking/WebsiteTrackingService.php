@@ -77,8 +77,8 @@ class WebsiteTrackingService
             return false;
         }
 
-        $minutes = (int) config('joborio.website_tracking.pageview_dedup_minutes', 2);
-        $key = 'joborio:webtrack:'.$site->id.':'.md5($ip.'|'.$pageUrl);
+        $minutes = (int) config('upclift.website_tracking.pageview_dedup_minutes', 2);
+        $key = 'upclift:webtrack:'.$site->id.':'.md5($ip.'|'.$pageUrl);
 
         return Cache::has($key);
     }
@@ -89,8 +89,8 @@ class WebsiteTrackingService
             return;
         }
 
-        $minutes = (int) config('joborio.website_tracking.pageview_dedup_minutes', 2);
-        $key = 'joborio:webtrack:'.$site->id.':'.md5($ip.'|'.$pageUrl);
+        $minutes = (int) config('upclift.website_tracking.pageview_dedup_minutes', 2);
+        $key = 'upclift:webtrack:'.$site->id.':'.md5($ip.'|'.$pageUrl);
         Cache::put($key, true, now()->addMinutes($minutes));
     }
 
@@ -131,8 +131,8 @@ class WebsiteTrackingService
             : '0';
         return <<<JS
 (function (w, d, hitUrl) {
-  if (w.__joborioTrack) return;
-  w.__joborioTrack = 1;
+  if (w.__upcliftTrack) return;
+  w.__upcliftTrack = 1;
   function payload(type, extra) {
     var p = {
       event: type || "pageview",
@@ -175,7 +175,7 @@ class WebsiteTrackingService
       { maximumAge: 300000, timeout: 8000, enableHighAccuracy: false }
     );
   }
-  w.joborioTrack = function (eventName, data) { send(eventName || "custom", data); };
+  w.upcliftTrack = function (eventName, data) { send(eventName || "custom", data); };
 })(window, document, "{$hitUrl}");
 JS;
     }

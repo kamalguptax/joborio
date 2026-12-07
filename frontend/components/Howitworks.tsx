@@ -38,7 +38,7 @@ export type Step = {
 
 export const themes: Record<string, Theme> = {
   violet: {
-    card: "from-[#4f93f5] to-[#dbe9ff]",
+    card: "from-[#4f93f5] to-[#d2e5fd]",
     ring: "ring-violet-200/70",
     chip: "bg-violet-600 text-white",
     panel: "from-violet-200/80 via-violet-100/60 to-white",
@@ -48,17 +48,17 @@ export const themes: Record<string, Theme> = {
     dot: "bg-violet-600",
   },
   sky: {
-    card: "from-[#F1F9FF] to-[#1a86fc]",
-    ring: "ring-sky-200/70",
-    chip: "bg-sky-600 text-white",
-    panel: "from-sky-200/80 via-sky-100/60 to-white",
-    glow: "bg-sky-400/30",
-    num: "text-sky-600/[0.10]",
-    check: "bg-sky-600",
-    dot: "bg-sky-600",
+    card: "from-[#f1f9ff] to-[#1a86fc]",
+    ring: "ring-blue-200/70",
+    chip: "bg-blue-600 text-white",
+    panel: "from-blue-200/80 via-blue-100/60 to-white",
+    glow: "bg-blue-400/30",
+    num: "text-blue-600/[0.10]",
+    check: "bg-blue-600",
+    dot: "bg-blue-600",
   },
   pink: {
-    card: "from-[#FFF3FA] to-[#4fe9d3]",
+    card: "from-[#f3f8ff] to-[#8bb7ec]",
     ring: "ring-pink-200/70",
     chip: "bg-pink-600 text-white",
     panel: "from-pink-200/80 via-pink-100/60 to-white",
@@ -68,27 +68,27 @@ export const themes: Record<string, Theme> = {
     dot: "bg-pink-600",
   },
   emerald: {
-    card: "from-[#F0FCF6] to-[#9cfbcb]",
-    ring: "ring-emerald-200/70",
-    chip: "bg-emerald-600 text-white",
-    panel: "from-emerald-200/80 via-emerald-100/60 to-white",
-    glow: "bg-emerald-400/30",
-    num: "text-emerald-600/[0.10]",
-    check: "bg-emerald-600",
-    dot: "bg-emerald-600",
+    card: "from-[#f0fcf6] to-[#9cfbcb]",
+    ring: "ring-blue-200/70",
+    chip: "bg-blue-600 text-white",
+    panel: "from-blue-200/80 via-blue-100/60 to-white",
+    glow: "bg-blue-400/30",
+    num: "text-blue-600/[0.10]",
+    check: "bg-blue-600",
+    dot: "bg-blue-600",
   },
   amber: {
-    card: "from-[#FFF9EC] to-[#ffaf00]",
-    ring: "ring-amber-200/70",
-    chip: "bg-amber-600 text-white",
-    panel: "from-amber-200/80 via-amber-100/60 to-white",
-    glow: "bg-amber-400/30",
-    num: "text-amber-600/[0.11]",
-    check: "bg-amber-600",
-    dot: "bg-amber-600",
+    card: "from-[#fff9ec] to-[#ffaf00]",
+    ring: "ring-blue-200/70",
+    chip: "bg-blue-600 text-white",
+    panel: "from-blue-200/80 via-blue-100/60 to-white",
+    glow: "bg-blue-400/30",
+    num: "text-blue-600/[0.11]",
+    check: "bg-blue-600",
+    dot: "bg-blue-600",
   },
   indigo: {
-    card: "from-[#F2F3FF] to-[#979fff]",
+    card: "from-[#f3f8fe] to-[#9bc5fb]",
     ring: "ring-indigo-200/70",
     chip: "bg-indigo-600 text-white",
     panel: "from-indigo-200/80 via-indigo-100/60 to-white",
@@ -98,25 +98,25 @@ export const themes: Record<string, Theme> = {
     dot: "bg-indigo-600",
   },
   rose: {
-    card: "from-[#FFF1F4] to-[#fda4b8]",
-    ring: "ring-rose-200/70",
-    chip: "bg-rose-600 text-white",
-    panel: "from-rose-200/80 via-rose-100/60 to-white",
-    glow: "bg-rose-400/30",
-    num: "text-rose-600/[0.10]",
-    check: "bg-rose-600",
-    dot: "bg-rose-600",
+    card: "from-[#fff1f4] to-[#fda4b8]",
+    ring: "ring-blue-200/70",
+    chip: "bg-blue-600 text-white",
+    panel: "from-blue-200/80 via-blue-100/60 to-white",
+    glow: "bg-blue-400/30",
+    num: "text-blue-600/[0.10]",
+    check: "bg-blue-600",
+    dot: "bg-blue-600",
   },
   // 7th step theme
   teal: {
-    card: "from-[#F0FDFA] to-[#5eead4]",
-    ring: "ring-teal-200/70",
-    chip: "bg-teal-600 text-white",
-    panel: "from-teal-200/80 via-teal-100/60 to-white",
-    glow: "bg-teal-400/30",
-    num: "text-teal-600/[0.10]",
-    check: "bg-teal-600",
-    dot: "bg-teal-600",
+    card: "from-[#f0fdfa] to-[#5eead4]",
+    ring: "ring-blue-200/70",
+    chip: "bg-blue-600 text-white",
+    panel: "from-blue-200/80 via-blue-100/60 to-white",
+    glow: "bg-blue-400/30",
+    num: "text-blue-600/[0.10]",
+    check: "bg-blue-600",
+    dot: "bg-blue-600",
   },
 };
 
@@ -213,33 +213,33 @@ const stickyTop = (i: number) => NAV_H + i * PEEK;
 function StepArt({ n, alt }: { n: number; alt: string }) {
   return (
     <svg viewBox="0 0 240 180" role="img" aria-label={alt} className="h-full w-full">
-      <ellipse cx="120" cy="168" rx="86" ry="8" fill="#0a5fcf" opacity=".08" />
+      <ellipse cx="120" cy="168" rx="86" ry="8" fill="#0b5fd0" opacity=".08" />
 
       {/* 01 — Join as Creator */}
       {n === 0 && (
         <>
-          <rect x="62" y="22" width="116" height="132" rx="18" fill="#fff" stroke="#2563EB" strokeWidth="2.5" />
-          <circle cx="160" cy="40" r="9" fill="#2563EB" />
+          <rect x="62" y="22" width="116" height="132" rx="18" fill="#fff" stroke="#0b5fd0" strokeWidth="2.5" />
+          <circle cx="160" cy="40" r="9" fill="#0b5fd0" />
           <path d="M155.5 40l3 3 5-6" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
           <circle cx="120" cy="72" r="18" fill="url(#hw-a)" />
           <path d="M94 114c4-18 48-18 52 0" fill="url(#hw-a)" />
-          <rect x="88" y="124" width="64" height="8" rx="4" fill="#DBE9FF" />
-          <rect x="102" y="138" width="36" height="6" rx="3" fill="#EEF5FF" />
+          <rect x="88" y="124" width="64" height="8" rx="4" fill="#d2e5fd" />
+          <rect x="102" y="138" width="36" height="6" rx="3" fill="#eef5fd" />
         </>
       )}
 
       {/* 02 — Profile */}
       {n === 1 && (
         <>
-          <rect x="52" y="22" width="136" height="132" rx="18" fill="#fff" stroke="#BCD6FF" strokeWidth="2" />
+          <rect x="52" y="22" width="136" height="132" rx="18" fill="#fff" stroke="#b6d4fc" strokeWidth="2" />
           <circle cx="120" cy="62" r="22" fill="url(#hw-a)" />
           <circle cx="120" cy="56" r="8" fill="#fff" opacity=".9" />
           <path d="M106 78c3-9 25-9 28 0" stroke="#fff" strokeWidth="6" strokeLinecap="round" fill="none" opacity=".9" />
-          <rect x="84" y="96" width="72" height="8" rx="4" fill="#DBE9FF" />
-          <rect x="98" y="110" width="44" height="6" rx="3" fill="#EEF5FF" />
-          <circle cx="94" cy="134" r="9" fill="#1FD6BF" />
-          <circle cx="120" cy="134" r="9" fill="#2563EB" />
-          <circle cx="146" cy="134" r="9" fill="#34D399" />
+          <rect x="84" y="96" width="72" height="8" rx="4" fill="#d2e5fd" />
+          <rect x="98" y="110" width="44" height="6" rx="3" fill="#eef5fd" />
+          <circle cx="94" cy="134" r="9" fill="#2a7de1" />
+          <circle cx="120" cy="134" r="9" fill="#0b5fd0" />
+          <circle cx="146" cy="134" r="9" fill="#34d399" />
         </>
       )}
 
@@ -257,9 +257,9 @@ function StepArt({ n, alt }: { n: number; alt: string }) {
             ] as const
           ).map(([x, y, w], i) => (
             <g key={i}>
-              <rect x={x} y={y} width={w} height="28" rx="14" fill={i === 0 ? "#DBE9FF" : "#fff"} stroke={i === 0 ? "#2563EB" : "#BCD6FF"} strokeWidth="2" />
-              <circle cx={x + 16} cy={y + 14} r="6" fill={i === 0 ? "#2563EB" : "#94A3B8"} />
-              <rect x={x + 28} y={y + 11} width={w - 44} height="6" rx="3" fill={i === 0 ? "#2563EB" : "#DBE9FF"} />
+              <rect x={x} y={y} width={w} height="28" rx="14" fill={i === 0 ? "#d2e5fd" : "#fff"} stroke={i === 0 ? "#0b5fd0" : "#b6d4fc"} strokeWidth="2" />
+              <circle cx={x + 16} cy={y + 14} r="6" fill={i === 0 ? "#0b5fd0" : "#94a3b8"} />
+              <rect x={x + 28} y={y + 11} width={w - 44} height="6" rx="3" fill={i === 0 ? "#0b5fd0" : "#d2e5fd"} />
             </g>
           ))}
         </>
@@ -270,17 +270,17 @@ function StepArt({ n, alt }: { n: number; alt: string }) {
         <>
           {(
             [
-              ["PPC", "#DBEAFE", "#2563EB"],
-              ["PPR", "#FFE4E6", "#F43F5E"],
-              ["PPA", "#E0F2FE", "#0284C7"],
-              ["PPE", "#FEF3C7", "#F59E0B"],
+              ["PPC", "#dbeafe", "#0b5fd0"],
+              ["PPR", "#ffe4e6", "#F43F5E"],
+              ["PPA", "#e0f2fe", "#0b5fd0"],
+              ["PPE", "#fef3c7", "#f59e0b"],
             ] as const
           ).map(([label, bg, fg], i) => (
             <g key={label} transform={`translate(${14 + i * 56} 0)`}>
-              <rect x="0" y="46" width="48" height="88" rx="12" fill="#fff" stroke="#BCD6FF" strokeWidth="2" />
+              <rect x="0" y="46" width="48" height="88" rx="12" fill="#fff" stroke="#b6d4fc" strokeWidth="2" />
               <circle cx="24" cy="80" r="15" fill={bg} />
               <circle cx="24" cy="80" r="6" fill={fg} />
-              <text x="24" y="116" textAnchor="middle" fontSize="11" fontWeight="700" fill="#0A2150">
+              <text x="24" y="116" textAnchor="middle" fontSize="11" fontWeight="700" fill="#041b55">
                 {label}
               </text>
             </g>
@@ -291,14 +291,14 @@ function StepArt({ n, alt }: { n: number; alt: string }) {
       {/* 05 — Platforms */}
       {n === 4 && (
         <>
-          {["#25D366", "#229ED9", "#E1306C", "#FF0000", "#0A66C2", "#2563EB"].map((c, i) => {
+          {["#25d366", "#229ed9", "#E1306C", "#ff0000", "#0a66c2", "#0b5fd0"].map((c, i) => {
             const x = 40 + (i % 3) * 56;
             const y = 38 + Math.floor(i / 3) * 58;
             return (
               <g key={c}>
-                <rect x={x} y={y} width="48" height="48" rx="11" fill="#fff" stroke="#BCD6FF" strokeWidth="2" />
+                <rect x={x} y={y} width="48" height="48" rx="11" fill="#fff" stroke="#b6d4fc" strokeWidth="2" />
                 <circle cx={x + 24} cy={y + 19} r="11" fill={c} />
-                <rect x={x + 12} y={y + 36} width="24" height="4" rx="2" fill="#DBE9FF" />
+                <rect x={x + 12} y={y + 36} width="24" height="4" rx="2" fill="#d2e5fd" />
               </g>
             );
           })}
@@ -308,38 +308,38 @@ function StepArt({ n, alt }: { n: number; alt: string }) {
       {/* 06 — Track performance */}
       {n === 5 && (
         <>
-          <rect x="36" y="22" width="168" height="128" rx="18" fill="#fff" stroke="#BCD6FF" strokeWidth="2" />
+          <rect x="36" y="22" width="168" height="128" rx="18" fill="#fff" stroke="#b6d4fc" strokeWidth="2" />
           {[44, 62, 52, 80, 70, 96].map((h, i) => (
-            <rect key={i} x={54 + i * 24} y={134 - h} width="14" height={h} rx="5" fill={i === 5 ? "url(#hw-a)" : "#DBE9FF"} />
+            <rect key={i} x={54 + i * 24} y={134 - h} width="14" height={h} rx="5" fill={i === 5 ? "url(#hw-a)" : "#d2e5fd"} />
           ))}
-          <path d="M60 100l24-14 24 6 24-24 24 8 20-24" stroke="#1FD6BF" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-          <rect x="146" y="30" width="48" height="22" rx="11" fill="#DDF6EC" />
-          <text x="170" y="45" textAnchor="middle" fontSize="12" fontWeight="700" fill="#059669">+32%</text>
+          <path d="M60 100l24-14 24 6 24-24 24 8 20-24" stroke="#2a7de1" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          <rect x="146" y="30" width="48" height="22" rx="11" fill="#e3eefb" />
+          <text x="170" y="45" textAnchor="middle" fontSize="12" fontWeight="700" fill="#0b5fd0">+32%</text>
         </>
       )}
 
       {/* 07 — Earn & withdraw */}
       {n === 6 && (
         <>
-          <rect x="30" y="30" width="110" height="110" rx="18" fill="#fff" stroke="#BCD6FF" strokeWidth="2" />
-          <path d="M44 120l24-20 20 10 28-34 14 6" stroke="#0A5FCF" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-          <rect x="44" y="46" width="52" height="8" rx="4" fill="#DBE9FF" />
-          <rect x="44" y="60" width="32" height="6" rx="3" fill="#EEF5FF" />
+          <rect x="30" y="30" width="110" height="110" rx="18" fill="#fff" stroke="#b6d4fc" strokeWidth="2" />
+          <path d="M44 120l24-20 20 10 28-34 14 6" stroke="#0b5fd0" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          <rect x="44" y="46" width="52" height="8" rx="4" fill="#d2e5fd" />
+          <rect x="44" y="60" width="32" height="6" rx="3" fill="#eef5fd" />
           {[0, 1, 2].map((i) => (
             <g key={i}>
-              <ellipse cx="180" cy={138 - i * 14} rx="30" ry="11" fill="#FFAD6D" />
-              <ellipse cx="180" cy={134 - i * 14} rx="30" ry="11" fill="#FFC98F" />
+              <ellipse cx="180" cy={138 - i * 14} rx="30" ry="11" fill="#8bb7ec" />
+              <ellipse cx="180" cy={134 - i * 14} rx="30" ry="11" fill="#ffc98f" />
             </g>
           ))}
-          <circle cx="180" cy="72" r="22" fill="#FFC98F" stroke="#FFAD6D" strokeWidth="4" />
-          <text x="180" y="81" textAnchor="middle" fontSize="24" fontWeight="800" fill="#C2701F">₹</text>
+          <circle cx="180" cy="72" r="22" fill="#ffc98f" stroke="#8bb7ec" strokeWidth="4" />
+          <text x="180" y="81" textAnchor="middle" fontSize="24" fontWeight="800" fill="#c2701f">₹</text>
         </>
       )}
 
       <defs>
         <linearGradient id="hw-a" x1="0" y1="0" x2="1" y2="1">
-          <stop stopColor="#0A5FCF" />
-          <stop offset="1" stopColor="#2563EB" />
+          <stop stopColor="#0b5fd0" />
+          <stop offset="1" stopColor="#0b5fd0" />
         </linearGradient>
       </defs>
     </svg>
@@ -422,7 +422,7 @@ function StepCard({
         <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-t-[inherit]">
           <div className={`absolute -left-24 top-1/4 h-80 w-80 rounded-full blur-[90px] ${t.glow}`} />
           <div className={`absolute -right-24 bottom-0 h-96 w-96 rounded-full blur-[110px] ${t.glow}`} />
-          <div className="absolute inset-0 opacity-40 [background-image:radial-gradient(rgba(10,61,145,0.14)_1px,transparent_1.5px)] [background-size:22px_22px] [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]" />
+          <div className="absolute inset-0 opacity-40 [background-image:radial-gradient(rgba(1,48,111,0.14)_1px,transparent_1.5px)] [background-size:22px_22px] [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]" />
         </div>
 
         <div className="relative mx-auto grid h-full max-w-[1400px] grid-rows-[minmax(0,1fr)_auto] gap-4 px-5 pb-8 pt-12 sm:px-8 sm:pt-14 md:grid-cols-2 md:grid-rows-1 md:items-center md:gap-10 md:px-12 lg:gap-20 lg:px-16 [@media(min-width:768px)_and_(min-height:640px)]:pb-8 [@media(min-width:768px)_and_(min-height:640px)]:pt-24">
@@ -435,7 +435,7 @@ function StepCard({
             </div>
 
             {item.time ? (
-              <span className="absolute bottom-2 left-2 inline-flex items-center gap-2 rounded-full bg-white/75 px-4 py-2 text-sm font-semibold text-[#2A2A40] shadow-[0_10px_30px_-10px_rgba(10,45,110,0.35)] backdrop-blur-md sm:bottom-4 sm:left-4">
+              <span className="absolute bottom-2 left-2 inline-flex items-center gap-2 rounded-full bg-white/75 px-4 py-2 text-sm font-semibold text-[#2a3440] shadow-[0_10px_30px_-10px_rgba(1,48,111,0.35)] backdrop-blur-md sm:bottom-4 sm:left-4">
                 <span className={`flex h-6 w-6 items-center justify-center rounded-full text-white ${t.check}`}>
                   <ClockIcon />
                 </span>
@@ -461,7 +461,7 @@ function StepCard({
               <h3 className="text-section-heading mt-4 max-w-[20ch] sm:mt-6">
                 {item.title}
               </h3>
-              <p className="mt-3 max-w-xl text-sm leading-6 text-[#5E5E74] sm:mt-5 sm:text-base sm:leading-7 lg:text-lg lg:leading-8">
+              <p className="mt-3 max-w-xl text-sm leading-6 text-[#5e6874] sm:mt-5 sm:text-base sm:leading-7 lg:text-lg lg:leading-8">
                 {item.description}
               </p>
 
@@ -469,7 +469,7 @@ function StepCard({
                 {(item.points ?? []).map((p) => (
                   <li
                     key={p}
-                    className="flex items-center gap-3 rounded-2xl bg-white/65 px-4 py-3 text-sm font-medium text-[#2A2A40] shadow-[0_8px_24px_-12px_rgba(10,45,110,0.25)] backdrop-blur-sm sm:text-base"
+                    className="flex items-center gap-3 rounded-2xl bg-white/65 px-4 py-3 text-sm font-medium text-[#2a3440] shadow-[0_8px_24px_-12px_rgba(1,48,111,0.25)] backdrop-blur-sm sm:text-base"
                   >
                     <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-white ${t.check}`}>
                       <CheckIcon />
@@ -482,7 +482,7 @@ function StepCard({
               {item.cta ? (
                 <Link
                   href={item.cta.href}
-                  className="group/cta mt-6 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/80 bg-white/80 px-5 py-2.5 text-sm font-semibold text-[#0A2150] shadow-[0_8px_24px_-12px_rgba(10,45,110,0.35)] backdrop-blur-sm transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 sm:mt-8"
+                  className="group/cta mt-6 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/80 bg-white/80 px-5 py-2.5 text-sm font-semibold text-[#041b55] shadow-[0_8px_24px_-12px_rgba(1,48,111,0.35)] backdrop-blur-sm transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 sm:mt-8"
                 >
                   {item.cta.label}
                   <svg viewBox="0 0 24 24" className="h-4 w-4 transition-transform duration-200 group-hover/cta:translate-x-0.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -572,30 +572,30 @@ export function HowItWorksSection({
             {eyebrow}
           </span>
 
-          <h2 className="relative mt-5 text-4xl font-extrabold leading-[1.1] tracking-tight text-[#0A1F5C] sm:text-5xl lg:text-6xl">
+          <h2 className="relative mt-5 text-4xl font-extrabold leading-[1.1] tracking-tight text-[#041b55] sm:text-5xl lg:text-6xl">
             {titleLead}{" "}
-            <span className="bg-gradient-to-r from-[#2563EB] to-[#7C3AED] bg-clip-text text-transparent">
+            <span className="bg-[#0b5fd0] bg-clip-text text-transparent">
               {titleAccent}
             </span>
           </h2>
 
-          <p className="relative mt-4 max-w-2xl text-base leading-7 text-[#5E5E74] sm:text-lg sm:leading-8">
+          <p className="relative mt-4 max-w-2xl text-base leading-7 text-[#5e6874] sm:text-lg sm:leading-8">
             {description}
           </p>
 
           {/* accent line */}
           <div aria-hidden className="relative mt-6 flex items-center gap-1.5">
             <span className="h-1 w-10 rounded-full bg-violet-200" />
-            <span className="h-1 w-16 rounded-full bg-gradient-to-r from-[#2563EB] to-[#7C3AED]" />
+            <span className="h-1 w-16 rounded-full bg-gradient-to-r from-[#0b5fd0] to-[#0b5fd0]" />
             <span className="h-1 w-10 rounded-full bg-violet-200" />
           </div>
 
           {/* quick stats */}
-          <ul className="relative mt-8 flex flex-wrap items-center justify-center gap-3 text-sm font-medium text-[#2A2A40]">
+          <ul className="relative mt-8 flex flex-wrap items-center justify-center gap-3 text-sm font-medium text-[#2a3440]">
             {(stats ?? [`${steps.length} simple steps`, "Free to join", "Track every click live"]).map((t) => (
               <li
                 key={t}
-                className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 shadow-[0_6px_20px_-10px_rgba(10,45,110,0.25)]"
+                className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 shadow-[0_6px_20px_-10px_rgba(1,48,111,0.25)]"
               >
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-violet-600 text-white">
                   <CheckIcon />

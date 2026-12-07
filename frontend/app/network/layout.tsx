@@ -47,11 +47,11 @@ function NetworkWalletChip() {
     };
     load();
     window.addEventListener("focus", load);
-    window.addEventListener("joborio:wallet-updated", load);
+    window.addEventListener("upclift:wallet-updated", load);
     return () => {
       alive = false;
       window.removeEventListener("focus", load);
-      window.removeEventListener("joborio:wallet-updated", load);
+      window.removeEventListener("upclift:wallet-updated", load);
     };
   }, []);
 
@@ -139,7 +139,7 @@ export default function NetworkLayout({
   }
 
   return (
-    <div className="min-h-svh bg-[#f5f7ff] text-[#172b63]">
+    <div className="min-h-svh bg-[#f5f9ff] text-[#2a4570]">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-5 py-4">
           <div>

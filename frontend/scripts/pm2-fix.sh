@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 mkdir -p logs
 
 echo "==> Stop crash loop"
-pm2 delete joborio-web 2>/dev/null || true
+pm2 delete upclift-web 2>/dev/null || true
 
 echo "==> Check Node"
 node -v
@@ -41,4 +41,4 @@ pm2 start ecosystem.config.js
 pm2 save
 pm2 status
 echo ""
-echo "If it crashes again, run:  pm2 logs joborio-web --err --lines 100"
+echo "If it crashes again, run:  pm2 logs upclift-web --err --lines 100"

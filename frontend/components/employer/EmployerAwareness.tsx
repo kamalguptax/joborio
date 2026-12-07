@@ -87,7 +87,7 @@ export default function EmployerAwareness({
   className = "",
 }: Props) {
   return (
-    <div className={`text-[#172b63] ${className}`}>
+    <div className={`text-[#2a4570] ${className}`}>
       <section className={compact ? "mb-8" : "mb-14"}>
         <p className="text-center text-xs font-bold uppercase tracking-[0.14em] text-violet-600">
           Who can advertise on Upclift?

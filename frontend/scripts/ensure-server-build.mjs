@@ -34,7 +34,7 @@ if (/["']output["']\s*:\s*["']export["']/.test(text)) {
     "Fix:",
     "  rm -rf .next out dist",
     "  npm run build",
-    "  pm2 delete joborio || true",
+    "  pm2 delete upclift || true",
     "  pm2 start ecosystem.config.js",
   ]);
 }
@@ -47,7 +47,7 @@ if (!existsSync(chunksDir)) {
     "  rm -rf .next",
     "  npm run build",
     "  ls .next/static/chunks/*.css   # must list files",
-    "  pm2 restart joborio --update-env",
+    "  pm2 restart upclift --update-env",
   ]);
 }
 
@@ -57,7 +57,7 @@ if (css.length < 1 || js.length < 5) {
   fail([
     `Broken static assets: ${css.length} css, ${js.length} js in .next/static/chunks`,
     "Rebuild on THIS server (do not copy only HTML):",
-    "  rm -rf .next && npm run build && pm2 restart joborio",
+    "  rm -rf .next && npm run build && pm2 restart upclift",
   ]);
 }
 
@@ -65,5 +65,5 @@ const buildId = readFileSync(buildIdPath, "utf8").trim();
 const sampleCss = path.join(chunksDir, css[0]);
 const size = statSync(sampleCss).size;
 console.log(
-  `[joborio] server build OK  BUILD_ID=${buildId}  chunks=${js.length}js/${css.length}css  sample=${css[0]} (${size}b)`,
+  `[upclift] server build OK  BUILD_ID=${buildId}  chunks=${js.length}js/${css.length}css  sample=${css[0]} (${size}b)`,
 );

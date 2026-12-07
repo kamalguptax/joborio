@@ -32,6 +32,8 @@ export type User = {
     } | null;
   }>;
   roles?: Array<{ name: string }>;
+  /** True only when this token came from /admin/login (master dashboard). */
+  admin_session?: boolean;
 };
 
 export type Creator = {

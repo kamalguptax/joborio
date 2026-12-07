@@ -122,7 +122,7 @@ class BrandAuthController extends Controller
                 ['token' => Hash::make($token), 'created_at' => now()],
             );
 
-            $frontend = rtrim((string) config('joborio.frontend_url', 'https://joborio.com'), '/');
+            $frontend = rtrim((string) config('upclift.frontend_url', 'https://upclift.com'), '/');
             $url = $frontend.'/reset-password?email='.urlencode($email).'&token='.urlencode($token);
 
             try {

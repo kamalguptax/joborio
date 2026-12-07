@@ -27,7 +27,7 @@ declare global {
       reset: (widgetId?: string) => void;
       remove: (widgetId?: string) => void;
     };
-    onJoborioTurnstileLoad?: () => void;
+    onUpcliftTurnstileLoad?: () => void;
   }
 }
 
@@ -230,7 +230,7 @@ export default function MathCaptcha({
   if (provider === "loading") {
     return (
       <div className={className}>
-        <p className="text-[13px] font-semibold text-[#26385D]">Security check</p>
+        <p className="text-[13px] font-semibold text-[#1a3a63]">Security check</p>
         <Skeleton className="mt-2 h-11 w-full rounded-lg" />
       </div>
     );
@@ -240,7 +240,7 @@ export default function MathCaptcha({
     return (
       <div className={className}>
         <div className="mb-2 flex items-center justify-between gap-2">
-          <p className="text-[13px] font-semibold text-[#26385D]">
+          <p className="text-[13px] font-semibold text-[#1a3a63]">
             Security check
           </p>
           <button
@@ -273,7 +273,7 @@ export default function MathCaptcha({
   return (
     <div className={className}>
       <div className="flex flex-wrap items-end gap-3">
-        <label className="min-w-0 flex-1 text-[13px] font-semibold text-[#26385D]">
+        <label className="min-w-0 flex-1 text-[13px] font-semibold text-[#1a3a63]">
           Captcha
           <span className="mt-1.5 flex h-11 items-center rounded-lg border border-slate-200 bg-slate-50 px-3.5 text-sm font-medium text-slate-700">
             {question}
@@ -297,7 +297,7 @@ export default function MathCaptcha({
           setAnswer(v);
           onChange({ captcha_id: captchaId, captcha_answer: v });
         }}
-        className="mt-2 h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-sm text-[#0A2150] placeholder:text-slate-400 transition focus:border-violet-500 focus:outline-none focus:ring-4 focus:ring-violet-500/15"
+        className="mt-2 h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-sm text-[#041b55] placeholder:text-slate-400 transition focus:border-violet-500 focus:outline-none focus:ring-4 focus:ring-violet-500/15"
         placeholder="Answer"
       />
       {error ? (

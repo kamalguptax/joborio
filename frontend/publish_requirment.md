@@ -4,7 +4,7 @@
 
 **How to use this document**
 1. Open the existing Upclift codebase in Cursor.
-2. Add this document to the repository (for example, `docs/JOBORIO_CURSOR_DEVELOPMENT.md`).
+2. Add this document to the repository (for example, `docs/UPCLIFT_CURSOR_DEVELOPMENT.md`).
 3. Paste the **Master Cursor AI Prompt** near the end into Cursor Agent/Composer.
 4. Ask Cursor to inspect the repository and propose a plan before making changes.
 5. Implement and test in small, reviewable phases. Do not ask Cursor to rebuild the whole application in one pass.
@@ -55,7 +55,7 @@ Security requirements:
 
 ### 2.2 Publisher registration
 
-**Page:** `joborio.com/publisher/register`
+**Page:** `upclift.com/publisher/register`
 
 Keep the registration as a single-page form. Do not add a second profile-building wizard after registration.
 
@@ -126,7 +126,7 @@ Provide four methods:
 4. API member creation.
 
 Example invitation URL format from the requirements:
-`joborio.com/join/PUB001/COM001`
+`upclift.com/join/PUB001/COM001`
 
 Treat this as an illustrative route format, not a fixed production identifier scheme. Use secure, unguessable invitation tokens and validate publisher/community association, expiry, status and intended use.
 
@@ -423,7 +423,7 @@ Copy the prompt below into Cursor Agent/Composer after opening the Upclift repos
 You are the senior software engineer responsible for implementing the Upclift Publisher Network requirements.
 
 SOURCE OF TRUTH
-Read the complete document `JOBORIO_CURSOR_DEVELOPMENT.md` (or the supplied requirements document if this file has not yet been added). Treat its functional requirements, visibility rules, business rules and acceptance checklist as the product specification.
+Read the complete document `UPCLIFT_CURSOR_DEVELOPMENT.md` (or the supplied requirements document if this file has not yet been added). Treat its functional requirements, visibility rules, business rules and acceptance checklist as the product specification.
 
 PRIMARY GOAL
 Implement the publisher-managed network functionality in the existing Upclift application. Publishers must be able to register, be reviewed/activated, create communities, invite/manage members, assign campaigns and view publisher-level performance/financial information. Invited creators must receive private Network Member accounts with activity-only dashboards. Members must never access publisher commercial or financial data.
@@ -558,7 +558,7 @@ For each phase:
 7. Stop for review before moving to a major next phase.
 
 DEFINITION OF DONE
-The implementation is not complete until all acceptance tests in `JOBORIO_CURSOR_DEVELOPMENT.md` pass, restricted financial data is inaccessible to members through both UI and APIs, historical records are preserved, existing protected modules still work, and setup/deployment/integration notes are documented.
+The implementation is not complete until all acceptance tests in `UPCLIFT_CURSOR_DEVELOPMENT.md` pass, restricted financial data is inaccessible to members through both UI and APIs, historical records are preserved, existing protected modules still work, and setup/deployment/integration notes are documented.
 
 Start with PHASE 1 — DISCOVERY ONLY. Inspect the repository and return your findings and phased plan. Do not edit code yet.
 ```

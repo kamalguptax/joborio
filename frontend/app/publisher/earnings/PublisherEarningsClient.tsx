@@ -92,7 +92,7 @@ function EntryList({
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <p className="font-semibold capitalize text-[#172b63]">
+                <p className="font-semibold capitalize text-[#2a4570]">
                   {e.entry_type} · {e.state}
                 </p>
                 <p className="text-xs text-slate-500">
@@ -102,7 +102,7 @@ function EntryList({
                 </p>
                 <p className="text-[11px] text-slate-400">{when(e.occurred_at || e.created_at)}</p>
               </div>
-              <p className="font-bold text-[#172b63]">{money(e.net_usd)}</p>
+              <p className="font-bold text-[#2a4570]">{money(e.net_usd)}</p>
             </div>
           </button>
         </li>
@@ -426,7 +426,7 @@ export default function PublisherEarningsClient() {
               onClick={() => setSelectedPct(pct)}
               className={`rounded-full px-3 py-1.5 text-xs font-bold ${
                 selectedPct === pct
-                  ? "bg-gradient-to-r from-blue-600 to-violet-600 text-white"
+                  ? "bg-blue-600 text-white"
                   : "border border-violet-200 bg-white text-violet-800"
               }`}
             >
@@ -437,7 +437,7 @@ export default function PublisherEarningsClient() {
             type="button"
             disabled={busy}
             onClick={() => void onSaveCommission()}
-            className="rounded-full bg-[#172b63] px-4 py-1.5 text-xs font-bold text-white disabled:opacity-60"
+            className="rounded-full bg-[#2a4570] px-4 py-1.5 text-xs font-bold text-white disabled:opacity-60"
           >
             {busy ? "Saving…" : "Save commission"}
           </button>
@@ -460,7 +460,7 @@ export default function PublisherEarningsClient() {
                 active ? "border-violet-400 ring-2 ring-violet-200" : "border-slate-200"
               }`}
             >
-              <p className="text-2xl font-bold text-[#172b63]">{money(value)}</p>
+              <p className="text-2xl font-bold text-[#2a4570]">{money(value)}</p>
               <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-slate-400">
                 {label}
               </p>
@@ -484,7 +484,7 @@ export default function PublisherEarningsClient() {
       </div>
 
       <div className="mb-8">
-        <h2 className="text-lg font-bold text-[#172b63]">Earning by model</h2>
+        <h2 className="text-lg font-bold text-[#2a4570]">Earning by model</h2>
         <p className="mt-1 text-sm text-slate-500">
           Click PPC / PPR / PPA / PPE to see which campaigns made that earning.
         </p>
@@ -515,7 +515,7 @@ export default function PublisherEarningsClient() {
                     {meta.title}
                   </p>
                   <p className="mt-0.5 text-xs text-slate-500">{meta.hint}</p>
-                  <p className="mt-3 text-2xl font-bold text-[#172b63]">
+                  <p className="mt-3 text-2xl font-bold text-[#2a4570]">
                     {money(m.credited_net_usd)}
                   </p>
                   <p className="mt-1 text-xs font-semibold text-slate-600">
@@ -524,13 +524,13 @@ export default function PublisherEarningsClient() {
                   <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-600">
                     <span>
                       Pending{" "}
-                      <strong className="text-[#172b63]">
+                      <strong className="text-[#2a4570]">
                         {money(m.pending_usd)}
                       </strong>
                     </span>
                     <span>
                       Campaigns{" "}
-                      <strong className="text-[#172b63]">
+                      <strong className="text-[#2a4570]">
                         {m.assignment_count}
                       </strong>
                     </span>
@@ -551,7 +551,7 @@ export default function PublisherEarningsClient() {
               <p className="text-xs font-bold uppercase tracking-wide text-violet-600">
                 Earning detail
               </p>
-              <h2 className="mt-1 text-xl font-bold text-[#172b63]">
+              <h2 className="mt-1 text-xl font-bold text-[#2a4570]">
                 {detailPanel.title}
               </h2>
               <p className="mt-1 text-sm text-slate-500">{detailPanel.subtitle}</p>
@@ -585,7 +585,7 @@ export default function PublisherEarningsClient() {
                   <p className="text-[10px] font-bold uppercase text-slate-400">
                     {row.model}
                   </p>
-                  <p className="mt-1 text-lg font-bold text-[#172b63]">
+                  <p className="mt-1 text-lg font-bold text-[#2a4570]">
                     {money(row.total)}
                   </p>
                   <p className="text-xs text-slate-500">{row.count} entries</p>
@@ -610,7 +610,7 @@ export default function PublisherEarningsClient() {
               ].map(([k, v]) => (
                 <div key={k} className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
                   <dt className="text-[10px] font-bold uppercase text-slate-400">{k}</dt>
-                  <dd className="mt-0.5 font-semibold text-[#172b63]">{v}</dd>
+                  <dd className="mt-0.5 font-semibold text-[#2a4570]">{v}</dd>
                 </div>
               ))}
             </dl>
@@ -618,7 +618,7 @@ export default function PublisherEarningsClient() {
 
           {detailPanel.campaigns.length > 0 ? (
             <div className="mt-5">
-              <h3 className="text-sm font-bold text-[#172b63]">
+              <h3 className="text-sm font-bold text-[#2a4570]">
                 Campaigns in this earning
               </h3>
               <ul className="mt-3 space-y-2 text-sm">
@@ -635,7 +635,7 @@ export default function PublisherEarningsClient() {
                       className="flex w-full items-start justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-left hover:border-violet-300"
                     >
                       <div>
-                        <p className="font-semibold text-[#172b63]">
+                        <p className="font-semibold text-[#2a4570]">
                           {a.program_title ?? "Campaign"}
                         </p>
                         <p className="text-xs text-slate-500">
@@ -669,7 +669,7 @@ export default function PublisherEarningsClient() {
           ) : null}
 
           <div className="mt-5">
-            <h3 className="text-sm font-bold text-[#172b63]">Ledger entries</h3>
+            <h3 className="text-sm font-bold text-[#2a4570]">Ledger entries</h3>
             <EntryList
               rows={detailPanel.entries}
               onSelect={(e) => pushDetail({ kind: "entry", entry: e })}
@@ -718,7 +718,7 @@ export default function PublisherEarningsClient() {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <p className="font-semibold text-[#172b63]">
+                          <p className="font-semibold text-[#2a4570]">
                             {a.program_title ?? "Campaign"}
                           </p>
                           <p className="text-xs text-slate-500">

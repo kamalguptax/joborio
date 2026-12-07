@@ -65,24 +65,24 @@ class FraudDetectionService
 
     private function exceedsVelocity(Creator $creator): bool
     {
-        $hourKey = "joborio:clicks:hour:{$creator->id}:".now()->format('YmdH');
+        $hourKey = "upclift:clicks:hour:{$creator->id}:".now()->format('YmdH');
         $count = (int) Cache::get($hourKey, 0);
         Cache::put($hourKey, $count + 1, now()->addHour());
 
-        $avgKey = "joborio:clicks:avg7d:{$creator->id}";
+        $avgKey = "upclift:clicks:avg7d:{$creator->id}";
         $avgHourly = (float) Cache::get($avgKey, 10);
-        $multiplier = config('joborio.velocity_multiplier', 5);
+        $multiplier = config('upclift.velocity_multiplier', 5);
 
         return $count > max(50, $avgHourly * $multiplier);
     }
 
     private function exceedsRegistrationVelocity(Creator $creator): bool
     {
-        $hourKey = "joborio:ppr:hour:{$creator->id}:".now()->format('YmdH');
+        $hourKey = "upclift:ppr:hour:{$creator->id}:".now()->format('YmdH');
         $count = (int) Cache::get($hourKey, 0);
         Cache::put($hourKey, $count + 1, now()->addHour());
 
-        $max = config('joborio.ppr_max_per_creator_hour', 20);
+        $max = config('upclift.ppr_max_per_creator_hour', 20);
 
         return $count >= $max;
     }

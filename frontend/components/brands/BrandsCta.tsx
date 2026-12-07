@@ -11,12 +11,12 @@ export default function BrandsCta() {
       <div
         className="relative isolate overflow-hidden rounded-[28px] px-6 py-12 text-white sm:rounded-[44px] sm:px-12 sm:py-16 lg:px-16 lg:py-20"
         style={{
-          backgroundImage: "linear-gradient(135deg, #0A2150 0%, #0B3D91 42%, #0a4aa8 100%)",
-          backgroundColor: "#0B3D91",
+          backgroundImage: "linear-gradient(135deg, #041b55 0%, #01306f 42%, #0849a8 100%)",
+          backgroundColor: "#01306f",
         }}
       >
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-          <div className="absolute -left-20 -top-24 h-72 w-72 rounded-full bg-[#2563EB]/30 blur-[100px]" />
+          <div className="absolute -left-20 -top-24 h-72 w-72 rounded-full bg-[#0b5fd0]/30 blur-[100px]" />
           <div className="absolute -bottom-28 right-0 h-80 w-80 rounded-full bg-violet-500/35 blur-[110px]" />
           <div className="absolute inset-0 opacity-40 [background-image:radial-gradient(rgba(255,255,255,0.14)_1px,transparent_1px)] [background-size:26px_26px] [mask-image:radial-gradient(ellipse_at_30%_50%,black,transparent_75%)]" />
         </div>
@@ -33,7 +33,7 @@ export default function BrandsCta() {
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:gap-4">
               <Link
                 href="/brand/register"
-                className="btn-tap group inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-full bg-white px-8 text-[15px] font-semibold text-[#0A2150] shadow-[0_18px_40px_-18px_rgba(255,255,255,0.45)] transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:w-auto"
+                className="btn-tap group inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-full bg-white px-8 text-[15px] font-semibold text-[#041b55] shadow-[0_18px_40px_-18px_rgba(255,255,255,0.45)] transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:w-auto"
               >
                 Create Brand Account
                 <ArrowRight size={18} aria-hidden="true" className="shrink-0 transition-transform duration-200 group-hover:translate-x-1" />
@@ -50,7 +50,7 @@ export default function BrandsCta() {
                 key={p}
                 className="flex items-center gap-3 rounded-2xl bg-white/10 px-4 py-3.5 text-sm font-semibold ring-1 ring-white/15 backdrop-blur sm:text-base"
               >
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-400 text-[#0A2150]">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-400 text-[#041b55]">
                   <Check size={15} strokeWidth={3} aria-hidden="true" />
                 </span>
                 {p}

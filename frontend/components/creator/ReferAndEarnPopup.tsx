@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Gift, X } from "lucide-react";
 
-const STORAGE_KEY = "joborio_refer_earn_popup_dismissed_at";
+const STORAGE_KEY = "upclift_refer_earn_popup_dismissed_at";
 /** Show again after 3 days if dismissed. */
 const RESHOW_MS = 3 * 24 * 60 * 60 * 1000;
 
@@ -71,7 +71,7 @@ export default function ReferAndEarnPopup() {
         className="relative w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl shadow-indigo-900/20"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="bg-gradient-to-br from-[#0A5FCF] via-[#0a4aa8] to-[#2563EB] px-6 pb-8 pt-6 text-white">
+        <div className="bg-gradient-to-br from-[#0b5fd0] via-[#0849a8] to-[#0b5fd0] px-6 pb-8 pt-6 text-white">
           <button
             type="button"
             onClick={close}
@@ -116,7 +116,7 @@ export default function ReferAndEarnPopup() {
             <Link
               href="/creator/referrals"
               onClick={close}
-              className="inline-flex flex-1 items-center justify-center rounded-full bg-gradient-to-r from-[#0A5FCF] to-[#2563EB] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-500/25"
+              className="inline-flex flex-1 items-center justify-center rounded-full bg-[#0b5fd0] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-500/25"
             >
               Open Referrals
             </Link>

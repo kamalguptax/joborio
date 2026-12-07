@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveMediaUrl } from "@/lib/mediaUrl";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
@@ -82,7 +83,7 @@ export default function PublicCreatorView({
   const [copied, setCopied] = useState(false);
   const [query, setQuery] = useState("");
   const [remoteOnly, setRemoteOnly] = useState(false);
-  const accent = creator.accent_color ?? "#0A5FCF";
+  const accent = creator.accent_color ?? "#0b5fd0";
   const paidUsd = Number(creator.payout?.paid_usd ?? creator.stats?.paid_usd ?? 0);
   // Calculated by the API (previous calendar month). Always shown, $0.00 when nothing was paid.
   const paidLastMonthUsd = Number(
@@ -157,12 +158,12 @@ export default function PublicCreatorView({
     "inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-500";
 
   return (
-    <main className="min-h-svh bg-gradient-to-b from-[#f6faff] via-[#f6faff] to-white pb-24 pt-24 text-[#172b63] sm:pt-28">
+    <main className="min-h-svh bg-gradient-to-b from-[#f7fbff] via-[#f7fbff] to-white pb-24 pt-24 text-[#2a4570] sm:pt-28">
       <div className="mx-auto max-w-3xl px-4 sm:px-8">
         {/* ——— Profile card ——— */}
         <div
           className="overflow-hidden rounded-[32px] border border-slate-200/80 bg-white"
-          style={{ boxShadow: `0 30px 70px -30px ${accent}55, 0 2px 6px rgba(23,43,99,0.04)` }}
+          style={{ boxShadow: `0 30px 70px -30px ${accent}55, 0 2px 6px rgba(42,69,112,0.04)` }}
         >
           <div
             className="relative h-32 overflow-hidden sm:h-40"
@@ -183,7 +184,7 @@ export default function PublicCreatorView({
               aria-hidden="true"
               className="absolute inset-0 opacity-60"
               style={{
-                backgroundImage: "radial-gradient(rgba(23,43,99,0.10) 1px, transparent 1px)",
+                backgroundImage: "radial-gradient(rgba(42,69,112,0.10) 1px, transparent 1px)",
                 backgroundSize: "18px 18px",
               }}
             />
@@ -201,11 +202,11 @@ export default function PublicCreatorView({
             <div className="-mt-12 flex flex-wrap items-end justify-between gap-4 sm:-mt-14">
               <div
                 className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-[28px] text-4xl font-bold text-white shadow-xl ring-[6px] ring-white sm:h-28 sm:w-28 sm:text-5xl"
-                style={{ background: `linear-gradient(135deg, ${accent}, #1f73e6)` }}
+                style={{ background: `linear-gradient(135deg, ${accent}, #2a7de1)` }}
               >
                 {creator.avatar_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={creator.avatar_url} alt="" className="h-full w-full object-cover" />
+                  <img src={resolveMediaUrl(creator.avatar_url) ?? creator.avatar_url} alt="" className="h-full w-full object-cover" />
                 ) : (
                   initialsOf(creator.name, creator.handle)
                 )}
@@ -224,7 +225,7 @@ export default function PublicCreatorView({
                   href={whatsappShare}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`${actionBtn} bg-[#25D366] text-white shadow-sm shadow-emerald-500/30 hover:brightness-95`}
+                  className={`${actionBtn} bg-[#25d366] text-white shadow-sm shadow-emerald-500/30 hover:brightness-95`}
                 >
                   <Share2 size={16} />
                   WhatsApp
@@ -233,7 +234,7 @@ export default function PublicCreatorView({
                   href={telegramShare}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`${actionBtn} bg-[#229ED9] text-white shadow-sm shadow-sky-500/30 hover:brightness-95`}
+                  className={`${actionBtn} bg-[#229ed9] text-white shadow-sm shadow-sky-500/30 hover:brightness-95`}
                 >
                   <Send size={16} />
                   Telegram
@@ -269,7 +270,7 @@ export default function PublicCreatorView({
                     <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
                       ID
                     </span>
-                    <span className="font-mono text-[13px] font-bold tracking-wide text-[#172b63]">
+                    <span className="font-mono text-[13px] font-bold tracking-wide text-[#2a4570]">
                       {creator.public_code}
                     </span>
                     {idCopied ? (
@@ -486,7 +487,7 @@ export default function PublicCreatorView({
                       href={href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-blue-600 to-purple-600 px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-purple-500/20 transition hover:shadow-lg hover:shadow-purple-500/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-500"
+                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-blue-600 px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-purple-500/20 transition hover:shadow-lg hover:shadow-purple-500/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-500"
                     >
                       View opportunity
                       <ArrowUpRight
@@ -509,7 +510,7 @@ export default function PublicCreatorView({
           </p>
           <Link
             href="/creator/register"
-            className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#172b63] px-6 py-2.5 text-sm font-bold text-white transition hover:bg-[#0A2150]"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#2a4570] px-6 py-2.5 text-sm font-bold text-white transition hover:bg-[#041b55]"
           >
             Join as a creator
             <ArrowUpRight size={16} aria-hidden="true" />

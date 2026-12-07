@@ -12,7 +12,7 @@ const TYPES: { id: FeedbackType; label: string; icon: typeof Lightbulb }[] = [
 ];
 
 const inputClass =
-  "w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-[15px] text-[#0A2150] placeholder:text-slate-400 transition focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-100";
+  "w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-[15px] text-[#041b55] placeholder:text-slate-400 transition focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-100";
 
 export default function FeedbackForm() {
   const [type, setType] = useState<FeedbackType>("suggestion");
@@ -56,11 +56,11 @@ export default function FeedbackForm() {
 
   if (done) {
     return (
-      <div className="rounded-3xl border border-emerald-100 bg-white p-10 text-center shadow-[0_18px_40px_-30px_rgba(10,33,80,0.25)]">
+      <div className="rounded-3xl border border-emerald-100 bg-white p-10 text-center shadow-[0_18px_40px_-30px_rgba(4,27,85,0.25)]">
         <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
           <CheckCircle2 size={28} />
         </span>
-        <h2 className="mt-5 text-xl font-bold text-[#0A2150]">Thank you!</h2>
+        <h2 className="mt-5 text-xl font-bold text-[#041b55]">Thank you!</h2>
         <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-slate-500">
           Your feedback has reached the Upclift team. It helps us make the platform better for everyone.
         </p>
@@ -83,10 +83,10 @@ export default function FeedbackForm() {
     <form
       onSubmit={onSubmit}
       noValidate
-      className="space-y-6 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(10,33,80,0.04),0_18px_40px_-30px_rgba(10,33,80,0.25)] sm:p-8"
+      className="space-y-6 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(4,27,85,0.04),0_18px_40px_-30px_rgba(4,27,85,0.25)] sm:p-8"
     >
       <fieldset>
-        <legend className="text-sm font-semibold text-[#0A2150]">What kind of feedback is it?</legend>
+        <legend className="text-sm font-semibold text-[#041b55]">What kind of feedback is it?</legend>
         <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           {TYPES.map(({ id, label, icon: Icon }) => {
             const active = type === id;
@@ -111,7 +111,7 @@ export default function FeedbackForm() {
       </fieldset>
 
       <fieldset>
-        <legend className="text-sm font-semibold text-[#0A2150]">
+        <legend className="text-sm font-semibold text-[#041b55]">
           How is your experience so far? <span className="font-normal text-slate-400">(optional)</span>
         </legend>
         <div className="mt-3 flex gap-1.5" role="radiogroup" aria-label="Rating">
@@ -139,7 +139,7 @@ export default function FeedbackForm() {
       </fieldset>
 
       <div>
-        <label htmlFor="fb-message" className="text-sm font-semibold text-[#0A2150]">
+        <label htmlFor="fb-message" className="text-sm font-semibold text-[#041b55]">
           Your feedback
         </label>
         <textarea
@@ -156,7 +156,7 @@ export default function FeedbackForm() {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label htmlFor="fb-name" className="text-sm font-semibold text-[#0A2150]">
+          <label htmlFor="fb-name" className="text-sm font-semibold text-[#041b55]">
             Name <span className="font-normal text-slate-400">(optional)</span>
           </label>
           <input
@@ -169,7 +169,7 @@ export default function FeedbackForm() {
           />
         </div>
         <div>
-          <label htmlFor="fb-email" className="text-sm font-semibold text-[#0A2150]">
+          <label htmlFor="fb-email" className="text-sm font-semibold text-[#041b55]">
             Email <span className="font-normal text-slate-400">(if you want a reply)</span>
           </label>
           <input

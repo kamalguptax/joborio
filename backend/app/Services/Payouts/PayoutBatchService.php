@@ -95,7 +95,7 @@ class PayoutBatchService
 
     public function runScheduledAutoBatch(): ?PayoutBatch
     {
-        if (! config('joborio.auto_payout_enabled', true)) {
+        if (! config('upclift.auto_payout_enabled', true)) {
             return null;
         }
 

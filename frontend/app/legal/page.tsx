@@ -16,19 +16,19 @@ export default function LegalPage() {
     <LegalShell title={COMPANY.title} activePath="/legal">
       {COMPANY.sections.map((s, i) => (
         <section key={s.title} className={i > 0 ? "mt-10 border-t border-slate-100 pt-9" : ""}>
-          <h2 className="text-xl font-bold tracking-tight text-[#0A2150]">{s.title}</h2>
+          <h2 className="text-xl font-bold tracking-tight text-[#041b55]">{s.title}</h2>
           <Blocks blocks={s.blocks} />
         </section>
       ))}
 
       <section className="mt-10 border-t border-slate-100 pt-9">
-        <h2 className="text-xl font-bold tracking-tight text-[#0A2150]">Legal documents</h2>
+        <h2 className="text-xl font-bold tracking-tight text-[#041b55]">Legal documents</h2>
         <ul className="mt-4 grid gap-3 sm:grid-cols-2">
           {LEGAL_DOCS.map((d) => (
             <li key={d.slug}>
               <Link
                 href={docHref(d.slug)}
-                className="group flex h-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-sm font-semibold text-[#0A2150] transition hover:border-violet-200 hover:text-violet-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500"
+                className="group flex h-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-sm font-semibold text-[#041b55] transition hover:border-violet-200 hover:text-violet-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500"
               >
                 {d.title}
                 <ArrowUpRight

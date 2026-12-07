@@ -56,7 +56,7 @@ export default function TableOfContents({ headings }: { headings: Heading[] }) {
     <nav aria-label="Table of contents">
       {/* Phones and tablets: collapsible */}
       <details className="group mb-8 rounded-2xl border border-slate-200 bg-slate-50/70 lg:hidden">
-        <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-4 text-sm font-semibold text-[#0A2150] [&::-webkit-details-marker]:hidden">
+        <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-4 text-sm font-semibold text-[#041b55] [&::-webkit-details-marker]:hidden">
           <List size={16} aria-hidden="true" />
           In this article
           <span
@@ -71,7 +71,7 @@ export default function TableOfContents({ headings }: { headings: Heading[] }) {
 
       {/* Desktop: sticky side list */}
       <div className="hidden lg:block">
-        <p className="mb-3 flex items-center gap-2 text-sm font-semibold text-[#0A2150]">
+        <p className="mb-3 flex items-center gap-2 text-sm font-semibold text-[#041b55]">
           <List size={16} aria-hidden="true" />
           In this article
         </p>

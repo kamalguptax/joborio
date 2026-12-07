@@ -46,7 +46,7 @@ class ModuleCListingsTest extends TestCase
     public function test_admin_can_create_listing(): void
     {
         $this->seed();
-        $admin = User::where('email', 'admin@joborio.com')->first();
+        $admin = User::where('email', 'admin@upclift.com')->first();
         $token = $admin->createToken('test')->plainTextToken;
 
         $response = $this->withToken($token)->postJson('/api/v1/admin/listings', [

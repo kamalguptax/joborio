@@ -91,7 +91,7 @@ class TrackingController extends Controller
         }
 
         $base = $data['destination_url']
-            ?: ($program->listing?->destination_url ?? config('app.frontend_url', 'https://joborio.sevenapps.in'));
+            ?: ($program->listing?->destination_url ?? config('app.frontend_url', 'https://upclift.sevenapps.in'));
 
         $params = array_filter([
             'jo_cid' => $program->id,

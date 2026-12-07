@@ -104,7 +104,7 @@ export default function EmployerLeadQualityPage() {
             <p className="text-xs font-semibold uppercase text-slate-400">
               {k.l}
             </p>
-            <p className="mt-2 text-2xl font-bold text-[#0A2150]">{k.v}</p>
+            <p className="mt-2 text-2xl font-bold text-[#041b55]">{k.v}</p>
           </div>
         ))}
       </div>

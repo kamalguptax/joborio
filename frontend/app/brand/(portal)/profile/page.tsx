@@ -103,7 +103,7 @@ export default function EmployerProfilePage() {
             >
               {label}
               <input
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-medium text-[#0A2150]"
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-medium text-[#041b55]"
                 value={form[key]}
                 onChange={(e) =>
                   setForm((prev) => ({ ...prev, [key]: e.target.value }))

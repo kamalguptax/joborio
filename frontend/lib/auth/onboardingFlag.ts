@@ -17,7 +17,7 @@ export const ONBOARDING_PATHS: Record<OnboardingRole, string> = {
 };
 
 const key = (userId: number, role: OnboardingRole) =>
-  `joborio_onboarding_pending:${userId}:${role}`;
+  `upclift_onboarding_pending:${userId}:${role}`;
 
 export function markOnboardingPending(userId: number, role: OnboardingRole): void {
   if (typeof window === "undefined") return;

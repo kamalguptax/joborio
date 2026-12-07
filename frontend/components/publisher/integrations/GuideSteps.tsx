@@ -17,7 +17,7 @@ export default function GuideSteps({
       <p className="text-xs font-bold uppercase tracking-wider text-violet-600">
         Integration guide
       </p>
-      <h2 className="mt-1 text-xl font-bold text-[#172b63]">{title}</h2>
+      <h2 className="mt-1 text-xl font-bold text-[#2a4570]">{title}</h2>
       <p className="mt-2 text-sm leading-relaxed text-slate-600">{intro}</p>
       <ol className="mt-5 space-y-3">
         {steps.map((step, i) => (
@@ -29,7 +29,7 @@ export default function GuideSteps({
               {i + 1}
             </span>
             <div>
-              <p className="text-sm font-bold text-[#172b63]">{step.title}</p>
+              <p className="text-sm font-bold text-[#2a4570]">{step.title}</p>
               <p className="mt-0.5 text-sm leading-relaxed text-slate-600">
                 {step.body}
               </p>

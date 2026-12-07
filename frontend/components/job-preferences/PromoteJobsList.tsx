@@ -106,7 +106,7 @@ export default function PromoteJobsList({ types }: { types: string[] }) {
                         setCopied(job.reference_id);
                         setTimeout(() => setCopied(null), 2000);
                       }}
-                      className="inline-flex items-center gap-1 rounded-full bg-[#172b63] px-3 py-2 text-xs font-bold text-white"
+                      className="inline-flex items-center gap-1 rounded-full bg-[#2a4570] px-3 py-2 text-xs font-bold text-white"
                     >
                       {copied === job.reference_id ? <Check size={14} /> : <Copy size={14} />}
                       {copied === job.reference_id ? "Copied" : "Copy link"}

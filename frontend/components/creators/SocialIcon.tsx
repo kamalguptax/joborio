@@ -1,6 +1,8 @@
-export type SocialKey = "linkedin" | "instagram" | "tiktok" | "telegram" | "youtube" | "whatsapp";
+export type SocialKey = "linkedin" | "instagram" | "tiktok" | "telegram" | "youtube" | "whatsapp" | "website";
 
 const PATHS: Record<SocialKey, string> = {
+  website:
+    "M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95a15.65 15.65 0 0 0-1.38-3.56A8.03 8.03 0 0 1 18.92 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56A7.987 7.987 0 0 1 5.08 16zm2.95-8H5.08a7.987 7.987 0 0 1 4.33-3.56A15.65 15.65 0 0 0 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.1-.66-.16-1.32-.16-2s.06-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z",
   linkedin:
     "M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z",
   instagram:
@@ -17,12 +19,13 @@ const PATHS: Record<SocialKey, string> = {
 
 /** Background of the round button, per platform (Instagram uses its gradient). */
 export const SOCIAL_BG: Record<SocialKey, string> = {
-  linkedin: "#0A66C2",
-  instagram: "linear-gradient(45deg, #F9A12E 0%, #E1306C 50%, #7B2FBF 100%)",
+  linkedin: "#0a66c2",
+  instagram: "linear-gradient(45deg, #f9a12e 0%, #E1306C 50%, #2f6dbf 100%)",
   tiktok: "#111111",
-  telegram: "#26A5E4",
+  telegram: "#26a5e4",
   youtube: "#E11D48",
-  whatsapp: "#25D366",
+  whatsapp: "#25d366",
+  website: "#6366f1",
 };
 
 export default function SocialIcon({ platform, size = 16 }: { platform: SocialKey; size?: number }) {

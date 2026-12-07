@@ -27,7 +27,7 @@ class WebsiteTrackingTest extends TestCase
 
         $script = $this->get("/api/v1/track/script/{$key}.js");
         $script->assertOk();
-        $this->assertStringContainsString('joborioTrack', $script->getContent());
+        $this->assertStringContainsString('upcliftTrack', $script->getContent());
 
         $hit = $this->postJson("/api/v1/track/hit/{$key}", [
             'event' => 'pageview',

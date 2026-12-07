@@ -17,7 +17,7 @@ export default function FeedbackPage() {
         highlight="a better Upclift."
         description="Suggestions, problems or a kind word — every message is read by the team."
       />
-      <section className="bg-[#F7F8FC] px-4 pb-20 pt-10 sm:px-8 sm:pb-28 sm:pt-14 lg:px-10">
+      <section className="bg-[#f8fafd] px-4 pb-20 pt-10 sm:px-8 sm:pb-28 sm:pt-14 lg:px-10">
         <div className="mx-auto w-full max-w-2xl">
           <FeedbackForm />
           <p className="mt-6 text-center text-sm text-slate-500">

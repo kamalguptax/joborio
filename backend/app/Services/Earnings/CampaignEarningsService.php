@@ -66,9 +66,9 @@ class CampaignEarningsService
     /**
      * @return list<array<string, mixed>>
      */
-    public function forCreator(int $creatorId): array
+    public function forCreator(int $creatorId, ?\Illuminate\Support\Carbon $start = null, ?\Illuminate\Support\Carbon $end = null): array
     {
-        $byProgram = $this->aggregateQuery($creatorId);
+        $byProgram = $this->aggregateQuery($creatorId, $start, $end);
         $programIds = $byProgram->keys()->filter(fn ($id) => $id !== null && (int) $id > 0)->all();
         $programs = Program::query()->whereIn('id', $programIds)->get()->keyBy('id');
 
@@ -102,7 +102,7 @@ class CampaignEarningsService
     /**
      * @return Collection<int|string|null, object>
      */
-    private function aggregateQuery(?int $creatorId): Collection
+    private function aggregateQuery(?int $creatorId, ?\Illuminate\Support\Carbon $start = null, ?\Illuminate\Support\Carbon $end = null): Collection
     {
         $query = EarningLedger::query()
             ->leftJoin('attribution_events', 'attribution_events.id', '=', 'earning_ledgers.attribution_event_id')
@@ -123,6 +123,12 @@ class CampaignEarningsService
 
         if ($creatorId !== null) {
             $query->where('earning_ledgers.creator_id', $creatorId);
+        }
+        if ($start) {
+            $query->where('earning_ledgers.created_at', '>=', $start);
+        }
+        if ($end) {
+            $query->where('earning_ledgers.created_at', '<', $end);
         }
 
         return $query->get()->keyBy(fn ($row) => $row->program_id);

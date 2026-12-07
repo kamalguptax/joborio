@@ -56,7 +56,7 @@ export default function PageHero({
     <section
       className={`relative isolate overflow-hidden border-white/10 text-white ${
         compact ? "pb-12 pt-28 sm:pb-16 sm:pt-32" : "pb-16 pt-32 sm:pb-24 sm:pt-36 lg:pt-40"
-      } bg-[radial-gradient(60%_90%_at_88%_0%,rgba(139,92,246,0.5),transparent_62%),radial-gradient(45%_70%_at_0%_100%,rgba(56,189,248,0.2),transparent_60%),linear-gradient(135deg,#0B1D4F_0%,#14296B_48%,#2E2297_100%)]`}
+      } bg-[radial-gradient(60%_90%_at_88%_0%,rgba(11,95,208,0.5),transparent_62%),radial-gradient(45%_70%_at_0%_100%,rgba(79,143,220,0.2),transparent_60%),linear-gradient(135deg,#0B1D4F_0%,#14296B_48%,#2E2297_100%)]`}
     >
       {/* Soft dot grid that fades out toward the bottom */}
       <div
@@ -87,7 +87,7 @@ export default function PageHero({
                 <>
                   {title}
                   {highlight ? (
-                    <span className="mt-1 block bg-gradient-to-r from-[#DBE9FF] via-[#8DBBFF] to-[#93C5FD] bg-clip-text pb-1 text-transparent">
+                    <span className="mt-1 block bg-gradient-to-r from-[#d2e5fd] via-[#8bb7ec] to-[#b9d4f4] bg-clip-text pb-1 text-transparent">
                       {highlight}
                     </span>
                   ) : null}
@@ -103,7 +103,7 @@ export default function PageHero({
                 {primary && (
                   <Link
                     href={primary.href}
-                    className="btn-tap group inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-full bg-gradient-to-r from-[#0A5FCF] to-[#2563EB] px-8 text-[15px] font-semibold shadow-[0_14px_30px_-12px_rgba(31,115,230,0.8)] transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:w-auto"
+                    className="btn-tap group inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-full bg-[#0b5fd0] px-8 text-[15px] font-semibold shadow-[0_14px_30px_-12px_rgba(27,108,200,0.8)] transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:w-auto"
                   >
                     {primary.label} <Arrow />
                   </Link>

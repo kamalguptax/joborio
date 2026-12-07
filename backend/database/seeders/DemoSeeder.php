@@ -16,7 +16,7 @@ class DemoSeeder extends Seeder
     public function run(): void
     {
         $admin = User::firstOrCreate(
-            ['email' => 'admin@joborio.com'],
+            ['email' => 'admin@upclift.com'],
             ['name' => 'Platform Admin', 'password' => Hash::make('password'), 'is_active' => true]
         );
         $admin->assignRole('admin');
@@ -126,7 +126,7 @@ class DemoSeeder extends Seeder
         }
 
         $employerUser = User::firstOrCreate(
-            ['email' => 'employer@joborio.com'],
+            ['email' => 'employer@upclift.com'],
             ['name' => 'Demo Employer', 'password' => Hash::make('password'), 'is_active' => true]
         );
         $employerUser->assignRole('employer');
@@ -136,7 +136,7 @@ class DemoSeeder extends Seeder
             [
                 'company_name' => 'Upclift Demo Hiring',
                 'country_code' => 'IN',
-                'website' => 'https://joborio.com',
+                'website' => 'https://upclift.com',
             ]
         );
 

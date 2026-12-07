@@ -92,7 +92,7 @@ class ClickTrackingService
             $duplicateOf = $this->findDuplicateOriginal($token, $ip, $fingerprint, $event->id);
             $meta = array_merge($event->meta ?? [], [
                 'duplicate_of_event_id' => $duplicateOf?->id,
-                'dedup_window_minutes' => (int) config('joborio.click_dedup_minutes', 10),
+                'dedup_window_minutes' => (int) config('upclift.click_dedup_minutes', 10),
                 'dedup_rule' => 'same link + IP + device fingerprint within window',
             ]);
             $event->update([
@@ -175,7 +175,7 @@ class ClickTrackingService
         string $fingerprint,
         ?int $excludeEventId = null,
     ): ?AttributionEvent {
-        $minutes = (int) config('joborio.click_dedup_minutes', 10);
+        $minutes = (int) config('upclift.click_dedup_minutes', 10);
 
         $query = AttributionEvent::query()
             ->where('tracking_token_id', $token->id)
@@ -194,8 +194,8 @@ class ClickTrackingService
 
     private function clickIsDuplicate(TrackingToken $token, string $ip, string $fingerprint): bool
     {
-        $minutes = (int) config('joborio.click_dedup_minutes', 10);
-        $key = "joborio:click:{$token->id}:{$ip}:{$fingerprint}";
+        $minutes = (int) config('upclift.click_dedup_minutes', 10);
+        $key = "upclift:click:{$token->id}:{$ip}:{$fingerprint}";
 
         if (Cache::has($key)) {
             return true;
@@ -206,14 +206,14 @@ class ClickTrackingService
 
     private function rememberClickWindow(TrackingToken $token, string $ip, string $fingerprint): void
     {
-        $minutes = (int) config('joborio.click_dedup_minutes', 10);
-        $key = "joborio:click:{$token->id}:{$ip}:{$fingerprint}";
+        $minutes = (int) config('upclift.click_dedup_minutes', 10);
+        $key = "upclift:click:{$token->id}:{$ip}:{$fingerprint}";
         Cache::put($key, true, now()->addMinutes($minutes));
     }
 
     private function isSelfClick(int $creatorId, string $ip): bool
     {
-        $selfIp = Cache::get('joborio:creator:self_ip:'.$creatorId);
+        $selfIp = Cache::get('upclift:creator:self_ip:'.$creatorId);
 
         return $selfIp && $selfIp === $ip;
     }

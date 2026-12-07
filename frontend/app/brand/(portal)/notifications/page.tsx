@@ -81,7 +81,7 @@ export default function EmployerNotificationsPage() {
             <tbody>
               {rows.map((n, i) => (
                 <tr key={n.l} className="border-b border-slate-100">
-                  <td className="px-3 py-3 font-medium text-[#0A2150]">
+                  <td className="px-3 py-3 font-medium text-[#041b55]">
                     {n.l}
                   </td>
                   <td className="px-3 py-3">

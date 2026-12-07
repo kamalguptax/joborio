@@ -50,19 +50,19 @@ function ReachingArt() {
     >
       <defs>
         <linearGradient id="reachA" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#0A5FCF" stopOpacity="0" />
-          <stop offset="0.55" stopColor="#0A5FCF" stopOpacity="0.55" />
-          <stop offset="1" stopColor="#60A5FA" stopOpacity="0.95" />
+          <stop offset="0" stopColor="#0b5fd0" stopOpacity="0" />
+          <stop offset="0.55" stopColor="#0b5fd0" stopOpacity="0.55" />
+          <stop offset="1" stopColor="#8bb7ec" stopOpacity="0.95" />
         </linearGradient>
         <linearGradient id="reachB" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#2563EB" stopOpacity="0" />
-          <stop offset="0.6" stopColor="#2563EB" stopOpacity="0.35" />
-          <stop offset="1" stopColor="#8AF7E6" stopOpacity="0.9" />
+          <stop offset="0" stopColor="#0b5fd0" stopOpacity="0" />
+          <stop offset="0.6" stopColor="#0b5fd0" stopOpacity="0.35" />
+          <stop offset="1" stopColor="#c4dcfb" stopOpacity="0.9" />
         </linearGradient>
         <radialGradient id="reachSpark">
           <stop offset="0" stopColor="#fff" stopOpacity="1" />
-          <stop offset="0.35" stopColor="#8DBBFF" stopOpacity="0.55" />
-          <stop offset="1" stopColor="#0A5FCF" stopOpacity="0" />
+          <stop offset="0.35" stopColor="#8bb7ec" stopOpacity="0.55" />
+          <stop offset="1" stopColor="#0b5fd0" stopOpacity="0" />
         </radialGradient>
         <filter id="reachSoft" x="-10%" y="-30%" width="120%" height="160%">
           <feGaussianBlur stdDeviation="1.2" />
@@ -109,7 +109,7 @@ const LEGAL = [
 
 export default function Footer() {
   return (
-    <footer className="relative overflow-hidden bg-gradient-to-b from-[#0A2150] to-[#07173D] text-slate-300">
+    <footer className="relative overflow-hidden bg-gradient-to-b from-[#041b55] to-[#071e3d] text-slate-300">
       {/* background decoration */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-violet-400/70 to-transparent" />
       <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-violet-600/25 blur-3xl" />
@@ -123,7 +123,7 @@ export default function Footer() {
       <div className="relative mx-auto grid max-w-[1600px] gap-10 px-4 pb-12 pt-12 sm:gap-12 sm:px-8 sm:pt-14 lg:px-10 lg:pt-16 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,2.4fr)_minmax(0,1.3fr)] xl:gap-14">
         {/* Brand */}
         <div className="min-w-0">
-          <Logo />
+          <Logo tone="light" compact={false} />
           <p className="mt-5 max-w-sm text-sm leading-7 text-slate-400 sm:text-base">
             The marketplace built for modern creators. Share trusted jobs, courses and campaigns, track real results and get paid.
           </p>
@@ -133,7 +133,7 @@ export default function Footer() {
                 key={s.label}
                 href={s.href}
                 aria-label={s.label}
-                className="group flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.07] text-white/70 ring-1 ring-white/10 transition duration-300 hover:-translate-y-0.5 hover:bg-gradient-to-br hover:from-[#0A5FCF] hover:to-[#7C3AED] hover:text-white hover:shadow-lg hover:shadow-violet-500/30 hover:ring-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="group flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.07] text-white/70 ring-1 ring-white/10 transition duration-300 hover:-translate-y-0.5 hover:bg-[#0b5fd0] hover:text-white hover:shadow-lg hover:shadow-violet-500/30 hover:ring-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="currentColor" aria-hidden="true">
                   <path d={s.path} />
@@ -152,7 +152,7 @@ export default function Footer() {
               </p>
               <span
                 aria-hidden="true"
-                className="mt-2 block h-0.5 w-8 rounded-full bg-gradient-to-r from-[#2563EB] to-[#7C3AED]"
+                className="mt-2 block h-0.5 w-8 rounded-full bg-gradient-to-r from-[#0b5fd0] to-[#0b5fd0]"
               />
               <ul className="mt-3 space-y-1 sm:mt-4 sm:space-y-1.5">
                 {col.links.map((l) => (

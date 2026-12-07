@@ -44,6 +44,7 @@ const topLinks = [
   { label: "Refer & Earn", href: "/refer-and-earn" },
 ] as const;
 
+/** Pages where the header is transparent at the top and turns white on scroll. */
 const TRANSPARENT_ON_TOP = ["/"];
 
 const Chevron = ({ open }: { open: boolean }) => (
@@ -138,7 +139,7 @@ export default function Header() {
     closeAllMenus();
   }, [pathname, closeAllMenus]);
 
-  // Sticky blur on scroll
+  // Track scroll: white background + dark logo appear after scrolling
   useEffect(() => {
     const getY = () =>
       Math.max(window.scrollY, document.documentElement.scrollTop, document.body.scrollTop);
@@ -209,20 +210,41 @@ export default function Header() {
     };
   }, [drawerOpen]);
 
+  /** true  = white header (dark logo + dark text)
+   *  false = transparent header over the dark hero (white logo + light text) */
   const solid = scrolled || drawerOpen || !overHero;
+
+  const linkIdle = solid
+    ? "text-slate-500 hover:text-[#06182c] focus-visible:text-[#06182c]"
+    : "text-indigo-200 hover:text-white focus-visible:text-white";
+  const linkActive = solid ? "text-[#06182c]" : "text-white";
+
+  const ghostBtn = solid
+    ? "border-slate-300 bg-white text-[#06182c] hover:bg-slate-50 focus-visible:outline-[#0b5fd0]"
+    : "border-white/25 bg-white/10 text-white hover:bg-white/15 focus-visible:outline-white";
+
+  const accountBtn = solid
+    ? "border-slate-200 bg-slate-50 text-[#06182c] hover:border-slate-300 hover:bg-slate-100 focus-visible:outline-[#0b5fd0]"
+    : "border-white/20 bg-white/10 text-white hover:border-white/35 hover:bg-white/15 focus-visible:outline-white";
 
   return (
     <>
       <header ref={headerRef} className="fixed inset-x-0 top-3 z-[100] w-full px-3 sm:top-4 sm:px-4 xl:px-6">
         <nav
-          className={`relative mx-auto flex max-w-[1600px] items-center justify-between gap-2 rounded-[12px] border px-3 py-2 min-[400px]:px-4 sm:gap-3 transition-all duration-300 sm:px-8 lg:rounded-[34px] xl:px-10 ${
-            solid
-              ? "border-white/15 bg-[#0a2150]/90 shadow-lg shadow-black/20 backdrop-blur-md"
-              : "border-white/20 bg-transparent"
+          className={`relative isolate mx-auto flex max-w-[1600px] items-center justify-between gap-2 rounded-[12px] border px-3 py-2 transition-colors duration-300 ease-out min-[400px]:px-4 sm:gap-3 sm:px-8 lg:rounded-[34px] xl:px-10 ${
+            solid ? "border-white/0" : "border-white/20"
           }`}
           aria-label="Primary"
         >
-          <Logo compact={scrolled} />
+          {/* Animated white background (bg + border + shadow fade together via opacity) */}
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute -inset-px -z-10 rounded-[inherit] border border-slate-200 bg-white shadow-lg shadow-slate-900/10 backdrop-blur-md transition-opacity duration-300 ease-out ${
+              solid ? "opacity-100" : "opacity-0"
+            }`}
+          />
+
+          <Logo tone={solid ? "dark" : "light"} compact={scrolled} />
 
           {/* Desktop (≥1280) */}
           <ul className="hidden items-center gap-5 xl:flex 2xl:gap-9">
@@ -233,13 +255,13 @@ export default function Header() {
                   <Link
                     href={l.href}
                     aria-current={active ? "page" : undefined}
-                    className={`relative block py-2 text-[15px] font-medium transition-colors hover:text-white focus-visible:text-white focus-visible:outline-none ${
-                      active ? "text-white" : "text-indigo-200"
+                    className={`relative block py-2 text-[15px] font-medium transition-colors duration-300 ease-out focus-visible:outline-none ${
+                      active ? linkActive : linkIdle
                     }`}
                   >
                     {l.label}
                     <span
-                      className={`absolute inset-x-0 bottom-0 h-0.5 origin-left rounded-full bg-gradient-to-r from-[#0A5FCF] to-[#2563EB] transition-transform duration-300 ${
+                      className={`absolute inset-x-0 bottom-0 h-0.5 origin-left rounded-full bg-gradient-to-r from-[#0b5fd0] to-[#0b5fd0] transition-transform duration-300 ${
                         active ? "scale-x-100" : "scale-x-0"
                       }`}
                     />
@@ -256,13 +278,13 @@ export default function Header() {
                 <button
                   type="button"
                   onClick={() => setAccountOpen((v) => !v)}
-                  className="inline-flex max-w-[200px] items-center gap-2 rounded-full border border-white/20 bg-white/10 py-1.5 pl-1.5 pr-3.5 text-sm font-semibold text-white transition hover:border-white/35 hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className={`inline-flex max-w-[200px] items-center gap-2 rounded-full border py-1.5 pl-1.5 pr-3.5 text-sm font-semibold transition-colors duration-300 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${accountBtn}`}
                   aria-expanded={accountOpen}
                   aria-haspopup="menu"
                 >
                   <span
                     aria-hidden="true"
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#0A5FCF] to-[#2563EB] text-xs font-bold uppercase text-white"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#2a7de1] to-[#4f8fdc] text-xs font-bold uppercase text-white"
                   >
                     {accountLabel(user).replace(/^@/, "").charAt(0) || "U"}
                   </span>
@@ -272,16 +294,16 @@ export default function Header() {
                 {accountOpen ? (
                   <div
                     role="menu"
-                    className="menu-pop absolute right-0 z-[130] mt-3 w-64 origin-top-right rounded-2xl border border-white/10 bg-[#0A2150] p-2 shadow-2xl shadow-black/40 ring-1 ring-black/10"
+                    className="menu-pop absolute right-0 z-[130] mt-3 w-64 origin-top-right rounded-2xl border border-white/10 bg-[#041b55] p-2 shadow-2xl shadow-black/40 ring-1 ring-black/10"
                   >
                     <span
                       aria-hidden="true"
-                      className="absolute -top-1.5 right-8 h-3 w-3 rotate-45 border-l border-t border-white/10 bg-[#0A2150]"
+                      className="absolute -top-1.5 right-8 h-3 w-3 rotate-45 border-l border-t border-white/10 bg-[#041b55]"
                     />
                     <div className="mb-1 flex items-center gap-3 rounded-xl bg-white/[0.06] px-3 py-3">
                       <span
                         aria-hidden="true"
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#0A5FCF] to-[#2563EB] text-base font-bold uppercase text-white ring-2 ring-white/15"
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#2a7de1] to-[#4f8fdc] text-base font-bold uppercase text-white ring-2 ring-white/15"
                       >
                         {accountLabel(user).replace(/^@/, "").charAt(0) || "U"}
                       </span>
@@ -365,7 +387,7 @@ export default function Header() {
                     aria-expanded={loginOpen}
                     aria-controls="login-menu"
                     aria-label="Login or Signup"
-                    className="btn-tap inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-white/25 bg-white/10 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-white/15 sm:px-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                    className={`btn-tap inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full border px-3 py-2.5 text-sm font-semibold transition-colors duration-300 ease-out sm:px-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${ghostBtn}`}
                   >
                     <span>
                       Login<span className="hidden sm:inline">{" / Sign up"}</span>
@@ -375,7 +397,7 @@ export default function Header() {
                   {loginOpen ? (
                     <div
                       id="login-menu"
-                      className="absolute inset-x-0 top-full z-[100] mt-3 overflow-hidden rounded-2xl sm:inset-x-auto sm:right-0 sm:w-[19rem] border border-white/10 bg-[#0A2150] shadow-2xl shadow-black/40"
+                      className="absolute inset-x-0 top-full z-[100] mt-3 overflow-hidden rounded-2xl sm:inset-x-auto sm:right-0 sm:w-[19rem] border border-white/10 bg-[#041b55] shadow-2xl shadow-black/40"
                     >
                       <ul className="py-2">
                         {LOGIN_ROLES.map(({ label, desc, login, Icon }) => (
@@ -424,9 +446,9 @@ export default function Header() {
               aria-expanded={drawerOpen}
               aria-controls="mobile-nav-drawer"
               aria-label={drawerOpen ? "Close menu" : "Open menu"}
-              className="tap-target flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white xl:hidden"
+              className={`tap-target flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-colors duration-300 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 xl:hidden ${ghostBtn}`}
             >
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                 {drawerOpen ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
               </svg>
             </button>
@@ -447,7 +469,7 @@ export default function Header() {
           />
 
           <div
-            className="fixed inset-x-0 bottom-0 top-[4.75rem] z-[95] sm:top-20 flex flex-col overflow-hidden border-t border-white/10 bg-[#0A2150] md:left-auto md:w-[420px] md:rounded-bl-3xl md:border-l"
+            className="fixed inset-x-0 bottom-0 top-[4.75rem] z-[95] sm:top-20 flex flex-col overflow-hidden border-t border-white/10 bg-[#041b55] md:left-auto md:w-[420px] md:rounded-bl-3xl md:border-l"
             role="dialog"
             aria-modal="true"
             aria-label="Site menu"
@@ -503,11 +525,11 @@ export default function Header() {
             </div>
 
             {/* Sticky CTAs at bottom */}
-            <div className="shrink-0 space-y-2 border-t border-white/10 bg-[#0A2150] px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:px-6">
+            <div className="shrink-0 space-y-2 border-t border-white/10 bg-[#041b55] px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:px-6">
               <Link
                 href="/signup"
                 onClick={() => setDrawerOpen(false)}
-                className="btn-tap flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#0A5FCF] to-[#2563EB] px-6 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25"
+                className="btn-tap flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0b5fd0] px-6 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25"
               >
                 Start Earning
                 <Arrow />

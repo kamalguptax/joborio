@@ -17,7 +17,7 @@ class ModuleGProgramsTest extends TestCase
     public function test_employer_creates_program_admin_activates_creator_opt_in_ppc_spend(): void
     {
         $this->seed();
-        config(['joborio.ppa_allow_below_mid' => true]);
+        config(['upclift.ppa_allow_below_mid' => true]);
 
         $admin = User::factory()->create();
         $admin->assignRole('admin');
@@ -89,7 +89,7 @@ class ModuleGProgramsTest extends TestCase
     public function test_ppa_webhook_and_employer_confirm_creates_earning(): void
     {
         $this->seed();
-        config(['joborio.ppa_allow_below_mid' => true]);
+        config(['upclift.ppa_allow_below_mid' => true]);
 
         $admin = User::factory()->create();
         $admin->assignRole('admin');
@@ -138,12 +138,12 @@ class ModuleGProgramsTest extends TestCase
             ['token' => 'ppawebhooktoken']
         );
 
-        $secret = config('joborio.ppa_webhook_secret');
+        $secret = config('upclift.ppa_webhook_secret');
         $webhook = $this->postJson('/api/v1/webhooks/ppa', [
             'token' => $token->token,
             'external_application_id' => 'app-123',
             'email' => 'hire@example.com',
-        ], ['X-Joborio-Webhook-Secret' => $secret]);
+        ], ['X-Upclift-Webhook-Secret' => $secret]);
 
         $webhook->assertCreated()->assertJsonPath('data.status', 'pending_employer');
         $applicationId = $webhook->json('data.application_id');

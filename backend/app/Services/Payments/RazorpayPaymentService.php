@@ -63,7 +63,7 @@ class RazorpayPaymentService
             throw new RuntimeException('Amount too small for Razorpay (min ₹1).');
         }
 
-        $receipt = 'joborio_'.Str::lower(Str::random(12));
+        $receipt = 'upclift_'.Str::lower(Str::random(12));
 
         $response = Http::withBasicAuth(
             (string) config('services.razorpay.key_id'),

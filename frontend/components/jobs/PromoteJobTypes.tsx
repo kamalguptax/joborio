@@ -13,7 +13,7 @@ export default function PromoteJobTypes({
 }) {
   return (
     <fieldset>
-      <legend className="text-[13px] font-semibold text-[#26385D]">{legend}</legend>
+      <legend className="text-[13px] font-semibold text-[#1a3a63]">{legend}</legend>
       <div className="mt-1.5 flex flex-wrap gap-2">
         {PROMOTE_JOB_TYPES.map((type) => {
           const on = selected.includes(type.id);

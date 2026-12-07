@@ -25,6 +25,6 @@ class SyncCommunityXmlFeedsJob implements ShouldQueue
         $feeds->loadFeed();
         $result = $communityFeeds->syncAllCommunities();
 
-        Log::info('joborio.community_xml_feed_sync', $result);
+        Log::info('upclift.community_xml_feed_sync', $result);
     }
 }

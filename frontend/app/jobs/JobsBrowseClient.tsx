@@ -33,7 +33,7 @@ import PageHero from "@/components/layout/PageHero";
 function JobCard({ job }: { job: SyndicatedJob }) {
   const detailPath = syndicatedJobPath(job.reference_id);
   return (
-    <article className="group rounded-2xl border border-[#E9EEF6] bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md">
+    <article className="group rounded-2xl border border-[#eff2f7] bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md">
       <div className="flex items-start justify-between gap-2">
         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-purple-600">
           <Briefcase size={22} />
@@ -100,7 +100,7 @@ function JobCard({ job }: { job: SyndicatedJob }) {
 
 function MarketplaceCard({ job }: { job: Listing }) {
   return (
-    <article className="rounded-2xl border border-[#E9EEF6] bg-white p-5 shadow-sm">
+    <article className="rounded-2xl border border-[#eff2f7] bg-white p-5 shadow-sm">
       <span className="rounded-full bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-700">
         Marketplace
       </span>
@@ -214,7 +214,7 @@ export default function JobsPage() {
   }, [search]);
 
   return (
-    <main className="min-h-svh bg-[#F7F8FC] pb-20 text-[#172b63]">
+    <main className="min-h-svh bg-[#f8fafd] pb-20 text-[#2a4570]">
       <PageHero
         compact
         eyebrow="Jobs"

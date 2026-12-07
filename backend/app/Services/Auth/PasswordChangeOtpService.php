@@ -90,6 +90,6 @@ class PasswordChangeOtpService
 
     private function key(User $user, string $part): string
     {
-        return 'joborio:password_otp:'.$user->id.':'.$part;
+        return 'upclift:password_otp:'.$user->id.':'.$part;
     }
 }

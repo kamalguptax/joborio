@@ -545,13 +545,13 @@ class PublisherNetworkAcceptanceTest extends TestCase
         $first = $this->postJson(
             '/api/v1/webhooks/publisher/'.$publisher->code,
             $payload,
-            ['X-Joborio-Webhook-Secret' => $secret['webhook_secret']],
+            ['X-Upclift-Webhook-Secret' => $secret['webhook_secret']],
         )->assertCreated();
 
         $second = $this->postJson(
             '/api/v1/webhooks/publisher/'.$publisher->code,
             $payload,
-            ['X-Joborio-Webhook-Secret' => $secret['webhook_secret']],
+            ['X-Upclift-Webhook-Secret' => $secret['webhook_secret']],
         )->assertOk();
 
         $this->assertTrue($second->json('data.duplicate'));
@@ -679,7 +679,7 @@ class PublisherNetworkAcceptanceTest extends TestCase
                 'amount_usd' => 4.5,
                 'platform_fee' => 1.1,
             ],
-            ['X-Joborio-Webhook-Secret' => $secret['webhook_secret']],
+            ['X-Upclift-Webhook-Secret' => $secret['webhook_secret']],
         )->assertCreated();
 
         $this->assertTrue($res->json('data.activity_recorded'));

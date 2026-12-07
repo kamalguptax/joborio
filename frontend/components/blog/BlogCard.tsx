@@ -27,7 +27,7 @@ export function CategoryPill({ category }: { category: string }) {
 
 export default function BlogCard({ post }: { post: BlogPost }) {
   return (
-    <article className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(10,33,80,0.04),0_18px_40px_-28px_rgba(10,33,80,0.25)] transition duration-300 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_28px_50px_-30px_rgba(10,95,207,0.45)] motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+    <article className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(4,27,85,0.04),0_18px_40px_-28px_rgba(4,27,85,0.25)] transition duration-300 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_28px_50px_-30px_rgba(11,95,208,0.45)] motion-reduce:transition-none motion-reduce:hover:translate-y-0">
       <div className="aspect-[16/9] overflow-hidden">
         <PostCover
           category={post.category}

@@ -33,7 +33,7 @@ class TransactionHistoryService
      *
      * @return list<array<string, mixed>>
      */
-    public function forCreatorByJob(int $creatorId): array
+    public function forCreatorByJob(int $creatorId, ?\Illuminate\Support\Carbon $start = null, ?\Illuminate\Support\Carbon $end = null): array
     {
         $listingWith = [
             'listing:id,title,program_id,ppc_rate_usd,ppr_rate_usd,ppa_rate_usd',
@@ -43,6 +43,8 @@ class TransactionHistoryService
         $events = AttributionEvent::query()
             ->where('creator_id', $creatorId)
             ->whereIn('event_type', ['click', 'job_view', 'job_apply'])
+            ->when($start, fn ($q) => $q->where('created_at', '>=', $start))
+            ->when($end, fn ($q) => $q->where('created_at', '<', $end))
             ->with($listingWith)
             ->orderByDesc('created_at')
             ->get([
@@ -57,6 +59,8 @@ class TransactionHistoryService
 
         $earnings = EarningLedger::query()
             ->where('creator_id', $creatorId)
+            ->when($start, fn ($q) => $q->where('created_at', '>=', $start))
+            ->when($end, fn ($q) => $q->where('created_at', '<', $end))
             ->with(array_merge(['attributionEvent'], [
                 'attributionEvent.listing:id,title,program_id,ppc_rate_usd,ppr_rate_usd,ppa_rate_usd',
                 'attributionEvent.listing.program:id,pricing_model,promotion_type',

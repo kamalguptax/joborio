@@ -59,7 +59,7 @@ export default function CursorGlow() {
       <motion.div
         style={{ x: glowX, y: glowY }}
         animate={{ opacity: seen ? 1 : 0 }}
-        className="absolute left-0 top-0 -ml-[260px] -mt-[260px] h-[520px] w-[520px] rounded-full bg-[radial-gradient(circle,rgba(139,92,246,0.16),transparent_62%)]"
+        className="absolute left-0 top-0 -ml-[260px] -mt-[260px] h-[520px] w-[520px] rounded-full bg-[radial-gradient(circle,rgba(11,95,208,0.16),transparent_62%)]"
       />
       <motion.div
         style={{ x: ringX, y: ringY }}

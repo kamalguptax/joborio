@@ -26,7 +26,7 @@ export default function SyndicatedJobApplyBar({
         referenceId={referenceId}
         title={title}
         company={company}
-        className="inline-block w-full rounded-full bg-gradient-to-r from-blue-600 to-purple-600 px-6 py-3 text-center text-sm font-bold text-white sm:w-auto"
+        className="inline-block w-full rounded-full bg-blue-600 px-6 py-3 text-center text-sm font-bold text-white sm:w-auto"
       />
       <p className="text-xs text-slate-500">
         Sign in required — then you&apos;ll continue to the employer site.

@@ -36,7 +36,7 @@ export default function ReadingProgress({ targetId }: { targetId: string }) {
       className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-1 bg-transparent"
     >
       <div
-        className="h-full origin-left bg-gradient-to-r from-[#0A5FCF] via-[#2563EB] to-[#08BCAA]"
+        className="h-full origin-left bg-gradient-to-r from-[#0b5fd0] via-[#0b5fd0] to-[#0b5fd0]"
         style={{ width: `${pct}%` }}
       />
     </div>

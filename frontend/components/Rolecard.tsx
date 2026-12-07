@@ -34,25 +34,25 @@ const themes: Record<
   }
 > = {
   violet: {
-    card: "border-violet-100 from-violet-100 via-violet-50 to-white shadow-[0_10px_30px_rgba(10,95,207,0.12)]",
+    card: "border-violet-100 from-violet-100 via-violet-50 to-white shadow-[0_10px_30px_rgba(11,95,208,0.12)]",
     glow: "bg-violet-300/40",
     badge: "from-violet-600 to-indigo-600",
     button: "from-violet-700 to-indigo-700 hover:from-violet-600 hover:to-indigo-600 shadow-indigo-600/25 focus-visible:ring-violet-300",
     note: "text-indigo-800",
   },
   sky: {
-    card: "border-sky-100 from-sky-100 via-sky-50 to-white shadow-[0_10px_30px_rgba(14,165,233,0.12)]",
-    glow: "bg-sky-300/40",
-    badge: "from-sky-600 to-blue-600",
-    button: "from-sky-700 to-blue-700 hover:from-sky-600 hover:to-blue-600 shadow-blue-600/25 focus-visible:ring-sky-300",
+    card: "border-blue-100 from-blue-100 via-blue-50 to-white shadow-[0_10px_30px_rgba(11,95,208,0.12)]",
+    glow: "bg-blue-300/40",
+    badge: "from-blue-600 to-blue-600",
+    button: "from-blue-700 to-blue-700 hover:from-blue-600 hover:to-blue-600 shadow-blue-600/25 focus-visible:ring-blue-300",
     note: "text-blue-800",
   },
   emerald: {
-    card: "border-emerald-100 from-emerald-100 via-emerald-50 to-white shadow-[0_10px_30px_rgba(16,185,129,0.12)]",
-    glow: "bg-emerald-300/40",
-    badge: "from-emerald-600 to-teal-600",
-    button: "from-emerald-700 to-teal-700 hover:from-emerald-600 hover:to-teal-600 shadow-teal-600/25 focus-visible:ring-emerald-300",
-    note: "text-teal-800",
+    card: "border-blue-100 from-blue-100 via-blue-50 to-white shadow-[0_10px_30px_rgba(11,95,208,0.12)]",
+    glow: "bg-blue-300/40",
+    badge: "from-blue-600 to-blue-600",
+    button: "from-blue-700 to-blue-700 hover:from-blue-600 hover:to-blue-600 shadow-blue-600/25 focus-visible:ring-blue-300",
+    note: "text-blue-800",
   },
 };
 

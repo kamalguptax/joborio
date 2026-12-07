@@ -406,7 +406,7 @@ export default function PublisherOnboardingPage() {
                     onClick={() => setCommissionPercent(pct)}
                     className={`rounded-full px-3 py-1.5 text-xs font-bold ${
                       commissionPercent === pct
-                        ? "bg-gradient-to-r from-blue-600 to-violet-600 text-white"
+                        ? "bg-blue-600 text-white"
                         : "border border-slate-200 bg-white text-slate-700"
                     }`}
                   >

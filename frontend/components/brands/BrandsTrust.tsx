@@ -33,7 +33,7 @@ const items: { title: string; text: string; icon: LucideIcon; tone: string }[] =
     title: "Review and dispute",
     text: "Confirm or dispute leads and actions from your dashboard, and approve engagement proof before you pay.",
     icon: ClipboardCheck,
-    tone: "bg-amber-100 text-amber-600",
+    tone: "bg-blue-100 text-blue-600",
   },
   {
     title: "Budget in your control",
@@ -45,7 +45,7 @@ const items: { title: string; text: string; icon: LucideIcon; tone: string }[] =
     title: "Real creators, reviewed accounts",
     text: "Creator accounts are reviewed, and every brand account is verified with a work email.",
     icon: Shield,
-    tone: "bg-rose-100 text-rose-600",
+    tone: "bg-blue-100 text-blue-600",
   },
 ];
 
@@ -65,7 +65,7 @@ export default function BrandsTrust() {
             <span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${tone}`}>
               <Icon size={22} aria-hidden="true" />
             </span>
-            <h3 className="mt-5 text-lg font-bold text-[#0A2150]">{title}</h3>
+            <h3 className="mt-5 text-lg font-bold text-[#041b55]">{title}</h3>
             <p className="text-body mt-2 leading-7 text-slate-500">{text}</p>
           </li>
         ))}

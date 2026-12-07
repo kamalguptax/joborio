@@ -50,12 +50,12 @@ class PpaWebhookController extends Controller
 
     private function validSecret(Request $request): bool
     {
-        $expected = (string) config('joborio.ppa_webhook_secret');
+        $expected = (string) config('upclift.ppa_webhook_secret');
         if ($expected === '') {
             return false;
         }
 
-        $header = $request->header('X-Joborio-Webhook-Secret');
+        $header = $request->header('X-Upclift-Webhook-Secret');
         if ($header && hash_equals($expected, $header)) {
             return true;
         }

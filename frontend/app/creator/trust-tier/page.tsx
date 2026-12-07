@@ -60,7 +60,7 @@ export default function AccountFeaturesPage() {
         <div className="mt-4 flex flex-wrap gap-2">
           <Link
             href="/creator/campaigns"
-            className="rounded-full bg-gradient-to-r from-blue-600 to-purple-600 px-4 py-2 text-sm font-semibold text-white"
+            className="rounded-full bg-blue-600 px-4 py-2 text-sm font-semibold text-white"
           >
             Browse campaigns
           </Link>
@@ -82,7 +82,7 @@ export default function AccountFeaturesPage() {
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
               <Icon size={18} />
             </div>
-            <p className="mt-3 font-bold text-[#172b63]">{title}</p>
+            <p className="mt-3 font-bold text-[#2a4570]">{title}</p>
             <p className="mt-1 text-sm text-slate-500">{text}</p>
           </div>
         ))}
@@ -96,7 +96,7 @@ export default function AccountFeaturesPage() {
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {employerFeatures.map(({ title, text, icon: Icon }) => (
             <div key={title} className="rounded-xl border border-slate-100 bg-slate-50 p-4">
-              <div className="flex items-center gap-2 font-semibold text-[#172b63]">
+              <div className="flex items-center gap-2 font-semibold text-[#2a4570]">
                 <Icon size={16} className="text-slate-500" />
                 {title}
               </div>

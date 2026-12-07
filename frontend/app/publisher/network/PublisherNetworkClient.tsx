@@ -30,7 +30,7 @@ import BackButton from "@/components/ui/BackButton";
 type NetworkTab = "team" | "reports";
 
 const field =
-  "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-[#172b63] outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10";
+  "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-[#2a4570] outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10";
 
 function formatMemberDate(iso?: string | null) {
   if (!iso) return "—";
@@ -570,7 +570,7 @@ export default function PublisherNetworkClient() {
           <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-600">
             <Users size={16} className="text-violet-600" />
             Filtered to{" "}
-            <span className="font-bold text-[#172b63]">{selectedCommunity.name}</span>
+            <span className="font-bold text-[#2a4570]">{selectedCommunity.name}</span>
             <span className="text-xs text-slate-400">({selectedCommunity.code})</span>
           </p>
         ) : (
@@ -608,7 +608,7 @@ export default function PublisherNetworkClient() {
             <button
               type="submit"
               disabled={saving}
-              className="mt-4 rounded-full bg-gradient-to-r from-blue-600 to-violet-600 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+              className="mt-4 rounded-full bg-blue-600 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"
             >
               {saving ? "Creating…" : "Generate community invite"}
             </button>
@@ -625,7 +625,7 @@ export default function PublisherNetworkClient() {
                     setCopied(true);
                     setTimeout(() => setCopied(false), 2000);
                   }}
-                  className="inline-flex items-center gap-1 rounded-full bg-[#172b63] px-3 py-1.5 text-xs font-bold text-white"
+                  className="inline-flex items-center gap-1 rounded-full bg-[#2a4570] px-3 py-1.5 text-xs font-bold text-white"
                 >
                   {copied ? (
                     <>
@@ -650,7 +650,7 @@ export default function PublisherNetworkClient() {
                 <h2 className="text-lg font-bold">CSV bulk invites</h2>
                 <p className="mt-1 text-sm text-slate-500">
                   All rows invite into{" "}
-                  <span className="font-semibold text-[#172b63]">
+                  <span className="font-semibold text-[#2a4570]">
                     {selectedCommunity?.name}
                   </span>
                   . Header: <code className="text-xs">email</code> (required).
@@ -681,7 +681,7 @@ export default function PublisherNetworkClient() {
             <button
               type="submit"
               disabled={csvUploading || !csvFile}
-              className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#172b63] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+              className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#2a4570] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"
             >
               <Upload size={16} />
               {csvUploading ? "Importing…" : "Upload CSV for this community"}
@@ -699,7 +699,7 @@ export default function PublisherNetworkClient() {
                     key={String(label)}
                     className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-center"
                   >
-                    <p className="text-lg font-bold text-[#172b63]">{value}</p>
+                    <p className="text-lg font-bold text-[#2a4570]">{value}</p>
                     <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
                       {label}
                     </p>
@@ -726,7 +726,7 @@ export default function PublisherNetworkClient() {
                     key={inv.id}
                     className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2"
                   >
-                    <p className="font-semibold text-[#172b63]">
+                    <p className="font-semibold text-[#2a4570]">
                       {inv.email ?? "Shareable link"} · {inv.status}
                     </p>
                     <p className="mt-0.5 text-xs text-slate-500">
@@ -785,7 +785,7 @@ export default function PublisherNetworkClient() {
                   value={memberQuery}
                   onChange={(e) => setMemberQuery(e.target.value)}
                   placeholder="Search name, email, community…"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-[#172b63] outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-[#2a4570] outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10"
                 />
               </label>
             </div>
@@ -871,7 +871,7 @@ export default function PublisherNetworkClient() {
                         {memberDisplayStatus(m.status)}
                       </span>
                     </td>
-                    <td className="px-2 py-3 font-semibold tabular-nums text-[#172b63]">
+                    <td className="px-2 py-3 font-semibold tabular-nums text-[#2a4570]">
                       {m.activity?.clicks_total ?? 0}
                     </td>
                     <td className="px-2 py-3 font-semibold tabular-nums text-slate-600">
@@ -1006,7 +1006,7 @@ function MemberEarningDashboard({
           <p className="mt-3 text-xs font-bold uppercase tracking-wide text-violet-600">
             Member earning dashboard
           </p>
-          <h3 className="mt-1 text-xl font-bold text-[#172b63]">
+          <h3 className="mt-1 text-xl font-bold text-[#2a4570]">
             {data.member.display_name ?? "Member"}
           </h3>
           <p className="text-sm text-slate-500">
@@ -1053,7 +1053,7 @@ function MemberEarningDashboard({
             <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
               {label}
             </p>
-            <p className="mt-0.5 text-lg font-bold text-[#172b63]">{value}</p>
+            <p className="mt-0.5 text-lg font-bold text-[#2a4570]">{value}</p>
           </div>
         ))}
       </div>
@@ -1061,7 +1061,7 @@ function MemberEarningDashboard({
       {canViewEarnings ? (
         <div className="mt-5 grid gap-4 lg:grid-cols-2">
           <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4">
-            <h4 className="text-sm font-bold text-[#172b63]">
+            <h4 className="text-sm font-bold text-[#2a4570]">
               Earnings by community
             </h4>
             {communities.length === 0 ? (
@@ -1074,7 +1074,7 @@ function MemberEarningDashboard({
                     className="flex items-start justify-between gap-2 rounded-xl border border-white bg-white px-3 py-2"
                   >
                     <div>
-                      <p className="font-semibold text-[#172b63]">{c.name}</p>
+                      <p className="font-semibold text-[#2a4570]">{c.name}</p>
                       <p className="text-[11px] text-slate-500">
                         {c.code} · {c.status}
                       </p>
@@ -1095,7 +1095,7 @@ function MemberEarningDashboard({
           </div>
 
           <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4">
-            <h4 className="text-sm font-bold text-[#172b63]">Settlements</h4>
+            <h4 className="text-sm font-bold text-[#2a4570]">Settlements</h4>
             {settlements.length === 0 ? (
               <p className="mt-2 text-xs text-slate-500">
                 No settlement rows yet. Pending totals appear after campaigns
@@ -1110,7 +1110,7 @@ function MemberEarningDashboard({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="font-semibold capitalize text-[#172b63]">
+                        <p className="font-semibold capitalize text-[#2a4570]">
                           {s.status}
                           {s.period_label ? ` · ${s.period_label}` : ""}
                         </p>
@@ -1141,7 +1141,7 @@ function MemberEarningDashboard({
       ) : null}
 
       <div className="mt-5 rounded-2xl border border-slate-100 bg-slate-50/80 p-4">
-        <h4 className="text-sm font-bold text-[#172b63]">Recent activity</h4>
+        <h4 className="text-sm font-bold text-[#2a4570]">Recent activity</h4>
         {recent.length === 0 ? (
           <p className="mt-2 text-xs text-slate-500">
             No click trail yet. Member shares will appear here.

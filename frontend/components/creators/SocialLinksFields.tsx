@@ -30,9 +30,14 @@ export default function SocialLinksFields({
       {hint ? (
         <p className={`text-xs text-slate-500 ${title ? "mt-1" : ""}`}>{hint}</p>
       ) : null}
-      <div className={`grid gap-3 sm:grid-cols-2 ${title || hint ? "mt-3" : ""}`}>
-        {platforms.map((p) => (
-          <label key={p.key} className="block">
+      <div className={`grid gap-x-4 gap-y-4 sm:grid-cols-2 ${title || hint ? "mt-3" : ""}`}>
+        {platforms.map((p, i) => (
+          <label
+            key={p.key}
+            className={`block ${
+              platforms.length % 2 === 1 && i === platforms.length - 1 ? "sm:col-span-2" : ""
+            }`}
+          >
             <span className="mb-1 flex items-center gap-2 text-[13px] font-semibold text-slate-700">
               <span
                 className="flex h-6 w-6 items-center justify-center rounded-full text-white"

@@ -23,7 +23,7 @@ class GoogleGeocodingService
                 'key' => $key,
             ]);
         } catch (\Throwable $e) {
-            Log::warning('joborio.geocode_failed', ['message' => $e->getMessage()]);
+            Log::warning('upclift.geocode_failed', ['message' => $e->getMessage()]);
 
             return null;
         }
@@ -67,7 +67,7 @@ class GoogleGeocodingService
                 'key' => $key,
             ]);
         } catch (\Throwable $e) {
-            Log::warning('joborio.reverse_geocode_failed', ['message' => $e->getMessage()]);
+            Log::warning('upclift.reverse_geocode_failed', ['message' => $e->getMessage()]);
 
             return null;
         }

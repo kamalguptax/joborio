@@ -91,7 +91,7 @@ export default function ShareSyndicatedJob({
           <p className="text-xs font-bold uppercase tracking-wide text-violet-600">
             Share & earn
           </p>
-          <p className="mt-0.5 text-sm font-semibold text-[#172b63]">
+          <p className="mt-0.5 text-sm font-semibold text-[#2a4570]">
             Share this job with your tracked link
           </p>
         </div>
@@ -118,7 +118,7 @@ export default function ShareSyndicatedJob({
           href={whatsappHref}
           target="_blank"
           rel="noopener noreferrer"
-          className={`${btn} border-emerald-200 bg-[#25D366] text-white hover:brightness-95`}
+          className={`${btn} border-emerald-200 bg-[#25d366] text-white hover:brightness-95`}
         >
           WhatsApp
         </a>
@@ -126,7 +126,7 @@ export default function ShareSyndicatedJob({
           href={telegramHref}
           target="_blank"
           rel="noopener noreferrer"
-          className={`${btn} border-sky-200 bg-[#229ED9] text-white hover:brightness-95`}
+          className={`${btn} border-sky-200 bg-[#229ed9] text-white hover:brightness-95`}
         >
           Telegram
         </a>
@@ -134,7 +134,7 @@ export default function ShareSyndicatedJob({
           href={linkedinHref}
           target="_blank"
           rel="noopener noreferrer"
-          className={`${btn} border-blue-200 bg-[#0A66C2] text-white hover:brightness-95`}
+          className={`${btn} border-blue-200 bg-[#0a66c2] text-white hover:brightness-95`}
         >
           <LinkedInIcon size={14} />
           LinkedIn

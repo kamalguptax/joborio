@@ -116,7 +116,7 @@ class AdminTrackedWebsiteController extends Controller
     private function sitePayload(TrackedWebsite $site, string $apiBase): array
     {
         $scriptUrl = $apiBase.'/api/v1/track/script/'.$site->public_key.'.js';
-        $snippet = '<script async src="'.$scriptUrl.'" data-joborio-site="'.$site->public_key.'"></script>';
+        $snippet = '<script async src="'.$scriptUrl.'" data-upclift-site="'.$site->public_key.'"></script>';
 
         return [
             'id' => $site->id,

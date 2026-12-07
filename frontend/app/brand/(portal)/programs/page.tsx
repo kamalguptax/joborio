@@ -202,7 +202,7 @@ export default function EmployerProgramsPage() {
               return (
                 <tr key={c.id} className="border-b border-slate-100">
                   <td className="px-3 py-3">
-                    <p className="font-semibold text-[#0A2150]">{c.name}</p>
+                    <p className="font-semibold text-[#041b55]">{c.name}</p>
                     <p className="font-mono text-[11px] text-slate-400">{c.id}</p>
                   </td>
                   <td className="px-3 py-3">{c.cat}</td>
@@ -282,7 +282,7 @@ export default function EmployerProgramsPage() {
       {sel ? (
         <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <h2 className="text-lg font-bold text-[#0A2150]">
+            <h2 className="text-lg font-bold text-[#041b55]">
               {sel.name}{" "}
               <span
                 className={`rounded-full px-2 py-0.5 text-[10px] font-bold capitalize ${statusPill(sel.status)}`}
@@ -315,7 +315,7 @@ export default function EmployerProgramsPage() {
                 <dt className="text-[10px] font-bold uppercase text-slate-400">
                   {k}
                 </dt>
-                <dd className="font-semibold text-[#0A2150]">{v}</dd>
+                <dd className="font-semibold text-[#041b55]">{v}</dd>
               </div>
             ))}
           </dl>
@@ -437,7 +437,7 @@ export default function EmployerProgramsPage() {
               </div>
             </div>
           ) : null}
-          <h3 className="mt-5 text-sm font-bold text-[#0A2150]">Change history</h3>
+          <h3 className="mt-5 text-sm font-bold text-[#041b55]">Change history</h3>
           <ul className="mt-2 space-y-2">
             {log.map((a, i) => (
               <li

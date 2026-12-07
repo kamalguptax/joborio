@@ -1,0 +1,8 @@
+Server se ye purani files delete karo:
+config/joborio.php
+app/Mail/JobOrioNotificationMail.php
+resources/views/mail/joborio-notification.blade.php
+
+Phir chalao:
+php artisan config:clear
+php artisan cache:clear

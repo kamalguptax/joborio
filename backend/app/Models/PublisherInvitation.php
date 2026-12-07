@@ -61,7 +61,7 @@ class PublisherInvitation extends Model
         $pub = (string) ($this->publisher?->code ?? 'PUB');
         $com = (string) ($this->community?->code ?? 'ALL');
         // Static-export hosts only ship /join/static/static/. Pretty /join/{pub}/{com}/
-        // needs Apache rewrite; joborio.com currently 404s those without .htaccess.
+        // needs Apache rewrite; upclift.com currently 404s those without .htaccess.
         // Token alone loads the invite; pub/com are display fallbacks.
         $q = http_build_query([
             'token' => $this->token,

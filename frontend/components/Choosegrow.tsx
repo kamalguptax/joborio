@@ -39,15 +39,15 @@ const cards: Card[] = [
     text: "Share relevant opportunities, courses and campaigns. Earn from every qualified action.",
     cta: "Start Earning",
     href: "/creators",
-    bg: "bg-gradient-to-br from-[#f4f8ff] via-[#eef5ff] to-[#dbe9ff]",
+    bg: "bg-gradient-to-br from-[#f4f8ff] via-[#eef5fd] to-[#d2e5fd]",
     tagText: "text-violet-700",
     dot: "bg-violet-600",
-    btn: "from-[#0A5FCF] to-[#4F46E5]",
+    btn: "from-[#0b5fd0] to-[#2a7de1]",
     btnShadow: "shadow-indigo-500/30",
     glow: "bg-violet-400/30",
     plate: "bg-violet-200/60",
     num: "text-violet-600/[0.09]",
-    hover: "hover:shadow-[0_28px_70px_-20px_rgba(79,70,229,0.35)]",
+    hover: "hover:shadow-[0_28px_70px_-20px_rgba(11,95,208,0.35)]",
     img: "/images/grow/creator.png",
     alt: "Young Indian content creator holding a smartphone and camera light",
     note: "Your\nAudience\n= Income",
@@ -59,15 +59,15 @@ const cards: Card[] = [
     text: "Reach the right communities and get qualified candidates through trusted creators.",
     cta: "Launch Campaign",
     href: "/brands",
-    bg: "bg-gradient-to-br from-[#f2f9ff] via-[#E3F1FE] to-[#c9e4fb]",
-    tagText: "text-sky-700",
-    dot: "bg-sky-600",
-    btn: "from-[#0284C7] to-[#2563EB]",
-    btnShadow: "shadow-sky-500/30",
-    glow: "bg-sky-400/30",
-    plate: "bg-sky-200/70",
-    num: "text-sky-600/[0.10]",
-    hover: "hover:shadow-[0_28px_70px_-20px_rgba(2,132,199,0.35)]",
+    bg: "bg-gradient-to-br from-[#f2f9ff] via-[#e3f1fe] to-[#c9e4fb]",
+    tagText: "text-blue-700",
+    dot: "bg-blue-600",
+    btn: "from-[#0b5fd0] to-[#0b5fd0]",
+    btnShadow: "shadow-blue-500/30",
+    glow: "bg-blue-400/30",
+    plate: "bg-blue-200/70",
+    num: "text-blue-600/[0.10]",
+    hover: "hover:shadow-[0_28px_70px_-20px_rgba(11,95,208,0.35)]",
     img: "/images/grow/hiring.png",
     alt: "Indian HR recruiter in a professional interview setting with a laptop",
     note: "Better\nCandidates\nFaster",
@@ -79,15 +79,15 @@ const cards: Card[] = [
     text: "Monetize your traffic with relevant opportunities and long-term partnerships.",
     cta: "Become a Publisher",
     href: "/publisher",
-    bg: "bg-gradient-to-br from-[#f3fdf8] via-[#DDF6EC] to-[#bdecd7]",
-    tagText: "text-emerald-700",
-    dot: "bg-emerald-600",
-    btn: "from-[#059669] to-[#0A8F8F]",
-    btnShadow: "shadow-emerald-500/30",
-    glow: "bg-emerald-400/30",
-    plate: "bg-emerald-200/70",
-    num: "text-emerald-600/[0.10]",
-    hover: "hover:shadow-[0_28px_70px_-20px_rgba(5,150,105,0.35)]",
+    bg: "bg-gradient-to-br from-[#f4f8ff] via-[#e3eefb] to-[#c4dcf6]",
+    tagText: "text-blue-700",
+    dot: "bg-blue-600",
+    btn: "from-[#0b5fd0] to-[#0b5fd0]",
+    btnShadow: "shadow-blue-500/30",
+    glow: "bg-blue-400/30",
+    plate: "bg-blue-200/70",
+    num: "text-blue-600/[0.10]",
+    hover: "hover:shadow-[0_28px_70px_-20px_rgba(11,95,208,0.35)]",
     img: "/images/grow/community.png",
     alt: "Indian community manager running an online community on his phone",
     note: "Traffic\n= Revenue",
@@ -179,21 +179,21 @@ export default function ChooseGrow() {
           Built for everyone
         </span>
 
-        <h2 className="relative mt-5 text-4xl font-extrabold leading-[1.1] tracking-tight text-[#0A1F5C] sm:text-5xl lg:text-6xl">
+        <h2 className="relative mt-5 text-4xl font-extrabold leading-[1.1] tracking-tight text-[#041b55] sm:text-5xl lg:text-6xl">
           Choose How You Want To {" "}
-          <span className="bg-gradient-to-r from-[#2563EB] to-[#7C3AED] bg-clip-text text-transparent">
+          <span className="bg-[#0b5fd0] bg-clip-text text-transparent">
             Grow
           </span>
         </h2>
 
-        <p className="relative mt-4 max-w-2xl text-base leading-7 text-[#5E5E74] sm:text-lg sm:leading-8">
+        <p className="relative mt-4 max-w-2xl text-base leading-7 text-[#5e6874] sm:text-lg sm:leading-8">
           Whether you have an audience, need talent, or own a community—we&apos;ve got you covered.
         </p>
 
         {/* accent line */}
         <div aria-hidden="true" className="relative mt-6 flex items-center gap-1.5">
           <span className="h-1 w-10 rounded-full bg-violet-200" />
-          <span className="h-1 w-16 rounded-full bg-gradient-to-r from-[#2563EB] to-[#7C3AED]" />
+          <span className="h-1 w-16 rounded-full bg-gradient-to-r from-[#0b5fd0] to-[#0b5fd0]" />
           <span className="h-1 w-10 rounded-full bg-violet-200" />
         </div>
       </div>
@@ -208,12 +208,12 @@ export default function ChooseGrow() {
             <div
               onPointerMove={onMove}
               onPointerLeave={onLeave}
-              className={`group relative flex h-full flex-col overflow-hidden rounded-[32px] border border-white/70 shadow-[0_10px_30px_-18px_rgba(10,61,145,0.25)] transition duration-300 hover:-translate-y-1.5 sm:rounded-[28px] ${c.hover} ${c.bg}`}
+              className={`group relative flex h-full flex-col overflow-hidden rounded-[32px] border border-white/70 shadow-[0_10px_30px_-18px_rgba(1,48,111,0.25)] transition duration-300 hover:-translate-y-1.5 sm:rounded-[28px] ${c.hover} ${c.bg}`}
             >
               {/* Decorative background */}
               <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
                 <div className={`absolute -right-16 -top-16 h-56 w-56 rounded-full blur-3xl ${c.glow}`} />
-                <div className="absolute inset-0 opacity-50 [background-image:radial-gradient(rgba(10,61,145,0.13)_1px,transparent_1.4px)] [background-size:20px_20px] [mask-image:radial-gradient(ellipse_at_top_right,black_10%,transparent_60%)]" />
+                <div className="absolute inset-0 opacity-50 [background-image:radial-gradient(rgba(1,48,111,0.13)_1px,transparent_1.4px)] [background-size:20px_20px] [mask-image:radial-gradient(ellipse_at_top_right,black_10%,transparent_60%)]" />
               </div>
 
               {/* Big faint index number */}
@@ -288,12 +288,12 @@ export default function ChooseGrow() {
                   {/* Soft gradient */}
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 rounded-tl-[160px] bg-gradient-to-t from-[#0A2150]/30 via-transparent to-white/10"
+                    className="pointer-events-none absolute inset-0 rounded-tl-[160px] bg-gradient-to-t from-[#041b55]/30 via-transparent to-white/10"
                   />
                 </div>
 
                 <p
-                  className="font-hand pointer-events-none absolute bottom-5 left-5 z-10 max-w-[32%] whitespace-pre-line text-card-heading leading-snug text-[#0A2150] drop-shadow-[0_1px_0_rgba(255,255,255,0.7)] sm:bottom-6 sm:left-6 xl:bottom-8 xl:left-8"
+                  className="font-hand pointer-events-none absolute bottom-5 left-5 z-10 max-w-[32%] whitespace-pre-line text-card-heading leading-snug text-[#041b55] drop-shadow-[0_1px_0_rgba(255,255,255,0.7)] sm:bottom-6 sm:left-6 xl:bottom-8 xl:left-8"
                   style={
                     {
                       "--rot": `${c.rot}deg`,

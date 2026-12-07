@@ -99,7 +99,7 @@ export default function BlogBlockEditor({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-semibold text-[#ecedef]">Article body</p>
+        <p className="text-sm font-semibold text-[#ecf0f5]">Article body</p>
         <div className="flex flex-wrap gap-2">
           <AdminButton type="button" variant="secondary" onClick={() => add("p")}>
             <Plus size={14} /> Paragraph
@@ -117,7 +117,7 @@ export default function BlogBlockEditor({
       </div>
 
       {value.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-[#2b2f38] px-4 py-8 text-center text-sm text-[#626875]">
+        <p className="rounded-lg border border-dashed border-[#24303f] px-4 py-8 text-center text-sm text-[#7b8899]">
           Add blocks to build the article. Start with a paragraph or heading.
         </p>
       ) : null}
@@ -125,7 +125,7 @@ export default function BlogBlockEditor({
       {value.map((block, index) => (
         <div
           key={`${block.t}-${index}`}
-          className="rounded-xl border border-[#1e2128] bg-[#0b0c0f] p-3"
+          className="rounded-xl border border-[#182433] bg-[#070d15] p-3"
         >
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <AdminSelect
@@ -140,7 +140,7 @@ export default function BlogBlockEditor({
                 </option>
               ))}
             </AdminSelect>
-            <span className="text-xs text-[#626875]">#{index + 1}</span>
+            <span className="text-xs text-[#7b8899]">#{index + 1}</span>
             <div className="ml-auto flex gap-1">
               <AdminButton
                 type="button"

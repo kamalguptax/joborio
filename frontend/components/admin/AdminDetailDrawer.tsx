@@ -37,7 +37,7 @@ export default function AdminDetailDrawer({
       />
       <aside
         aria-live="polite"
-        className={`fixed bottom-0 right-0 top-0 z-[55] w-full overflow-y-auto border-l border-[#2b2f38] bg-[#0b0c0f] px-[18px] pb-10 pt-4 transition-transform duration-[180ms] ${
+        className={`fixed bottom-0 right-0 top-0 z-[55] w-full overflow-y-auto border-l border-[#24303f] bg-[#070d15] px-[18px] pb-10 pt-4 transition-transform duration-[180ms] ${
           wide ? "max-w-[760px]" : "max-w-[580px]"
         } ${open ? "translate-x-0" : "translate-x-full"}`}
       >
@@ -45,7 +45,7 @@ export default function AdminDetailDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#2b2f38] bg-[#181b21] px-2.5 py-1 text-xs text-[#9096a1] hover:border-[#626875] hover:text-[#ecedef]"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#24303f] bg-[#101925] px-2.5 py-1 text-xs text-[#98a6b8] hover:border-[#7b8899] hover:text-[#ecf0f5]"
           >
             <X size={14} />
             Close
@@ -93,8 +93,8 @@ export function AdminPill({
     good: "text-[#3dd68c] bg-[rgba(61,214,140,.1)] border-[rgba(61,214,140,.25)]",
     warn: "text-[#f2c94c] bg-[rgba(242,201,76,.1)] border-[rgba(242,201,76,.25)]",
     bad: "text-[#ff5d6c] bg-[rgba(255,93,108,.1)] border-[rgba(255,93,108,.25)]",
-    info: "text-[#6ea8ff] bg-[rgba(110,168,255,.1)] border-[rgba(110,168,255,.25)]",
-    mute: "text-[#9096a1] bg-[#181b21] border-[#2b2f38]",
+    info: "text-[#8bb7ec] bg-[rgba(139,183,236,.1)] border-[rgba(139,183,236,.25)]",
+    mute: "text-[#98a6b8] bg-[#101925] border-[#24303f]",
   };
 
   return (
@@ -117,12 +117,12 @@ export function AdminDrawerTitle({
 }) {
   return (
     <div className="mb-1">
-      <h2 className="flex flex-wrap items-center gap-2 font-[family-name:var(--font-admin-display)] text-[22px] font-semibold tracking-tight text-[#ecedef]">
+      <h2 className="flex flex-wrap items-center gap-2 font-[family-name:var(--font-admin-display)] text-[22px] font-semibold tracking-tight text-[#ecf0f5]">
         <span>{title}</span>
         {status ? <AdminPill status={status} /> : null}
       </h2>
       {subtitle ? (
-        <p className="mt-1 text-[13px] text-[#9096a1]">{subtitle}</p>
+        <p className="mt-1 text-[13px] text-[#98a6b8]">{subtitle}</p>
       ) : null}
     </div>
   );
@@ -137,9 +137,9 @@ export function AdminKv({
     <dl className="my-2.5 grid grid-cols-[130px_minmax(0,1fr)] gap-x-3 gap-y-1.5">
       {rows.map((row) => (
         <div key={row.label} className="contents">
-          <dt className="text-[13px] text-[#9096a1]">{row.label}</dt>
+          <dt className="text-[13px] text-[#98a6b8]">{row.label}</dt>
           <dd
-            className={`m-0 break-words text-[13px] text-[#ecedef] ${
+            className={`m-0 break-words text-[13px] text-[#ecf0f5] ${
               row.mono ? "font-mono text-[12px]" : ""
             }`}
           >
@@ -161,14 +161,14 @@ export function AdminDrawerKpis({
       {items.map((item) => (
         <div
           key={item.label}
-          className="flex flex-col gap-0.5 rounded-lg border border-[#1e2128] bg-[#0b0c0f] px-3 py-2.5"
+          className="flex flex-col gap-0.5 rounded-lg border border-[#182433] bg-[#070d15] px-3 py-2.5"
         >
-          <span className="text-[11.5px] text-[#9096a1]">{item.label}</span>
-          <span className="font-[family-name:var(--font-admin-display)] text-[17px] font-semibold tabular-nums tracking-tight text-[#ecedef]">
+          <span className="text-[11.5px] text-[#98a6b8]">{item.label}</span>
+          <span className="font-[family-name:var(--font-admin-display)] text-[17px] font-semibold tabular-nums tracking-tight text-[#ecf0f5]">
             {item.value}
           </span>
           {item.hint ? (
-            <span className="text-[11px] text-[#626875]">{item.hint}</span>
+            <span className="text-[11px] text-[#7b8899]">{item.hint}</span>
           ) : null}
         </div>
       ))}
@@ -185,7 +185,7 @@ export function AdminDrawerSection({
 }) {
   return (
     <div className="mt-3.5">
-      <h3 className="mb-2 font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecedef]">
+      <h3 className="mb-2 font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecf0f5]">
         {title}
       </h3>
       {children}
@@ -205,20 +205,20 @@ export function AdminDrawerRow({
   onClick?: () => void;
 }) {
   const className =
-    "flex w-full items-center gap-2.5 border-t border-[#1e2128] py-2 text-left text-[13px] first:border-t-0";
+    "flex w-full items-center gap-2.5 border-t border-[#182433] py-2 text-left text-[13px] first:border-t-0";
   if (onClick) {
     return (
-      <button type="button" onClick={onClick} className={`${className} cursor-pointer hover:bg-[#111317]`}>
-        <span className="min-w-0 shrink-0 font-medium text-[#ecedef]">{left}</span>
-        {mid ? <span className="min-w-0 flex-1 truncate text-[#626875]">{mid}</span> : <span className="flex-1" />}
+      <button type="button" onClick={onClick} className={`${className} cursor-pointer hover:bg-[#0b131d]`}>
+        <span className="min-w-0 shrink-0 font-medium text-[#ecf0f5]">{left}</span>
+        {mid ? <span className="min-w-0 flex-1 truncate text-[#7b8899]">{mid}</span> : <span className="flex-1" />}
         {right}
       </button>
     );
   }
   return (
     <div className={className}>
-      <span className="min-w-0 shrink-0 font-medium text-[#ecedef]">{left}</span>
-      {mid ? <span className="min-w-0 flex-1 truncate text-[#626875]">{mid}</span> : <span className="flex-1" />}
+      <span className="min-w-0 shrink-0 font-medium text-[#ecf0f5]">{left}</span>
+      {mid ? <span className="min-w-0 flex-1 truncate text-[#7b8899]">{mid}</span> : <span className="flex-1" />}
       {right}
     </div>
   );
@@ -235,11 +235,11 @@ export function AdminTrace({
     <div className="my-2 flex flex-wrap items-center gap-1.5">
       {steps.map((step, i) => (
         <span key={step.key} className="inline-flex items-center gap-1.5">
-          {i > 0 ? <em className="not-italic text-[#626875]">→</em> : null}
+          {i > 0 ? <em className="not-italic text-[#7b8899]">→</em> : null}
           <button
             type="button"
             onClick={() => onOpen?.(step.key)}
-            className="rounded-md border border-[#2b2f38] bg-[#111317] px-2 py-0.5 text-[12px] text-[#ecedef] hover:border-[#ff8a3d]"
+            className="rounded-md border border-[#24303f] bg-[#0b131d] px-2 py-0.5 text-[12px] text-[#ecf0f5] hover:border-[#2a7de1]"
           >
             {step.label}
           </button>
@@ -251,7 +251,7 @@ export function AdminTrace({
 
 export function AdminSecretBox({ children }: { children: ReactNode }) {
   return (
-    <div className="break-words rounded-md border border-[#2b2f38] bg-[#111317] px-2.5 py-1.5 font-mono text-[12px] text-[#ecedef]">
+    <div className="break-words rounded-md border border-[#24303f] bg-[#0b131d] px-2.5 py-1.5 font-mono text-[12px] text-[#ecf0f5]">
       {children}
     </div>
   );

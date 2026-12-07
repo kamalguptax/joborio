@@ -9,7 +9,7 @@ import {
 } from "@/lib/auth/redirect";
 
 /** Set by the Google / LinkedIn buttons so /auth/callback knows which login page was used. */
-export const OAUTH_ROLE_KEY = "joborio_oauth_login_role";
+export const OAUTH_ROLE_KEY = "upclift_oauth_login_role";
 
 export type WrongRoleError = {
   message: string;

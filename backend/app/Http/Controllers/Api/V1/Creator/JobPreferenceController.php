@@ -105,10 +105,18 @@ class JobPreferenceController extends Controller
         $niches = $data['niche_ids'] ?? null;
         $types = $data['job_types'] ?? null;
         $hasCategories = $categories !== [];
+        $targeting = is_array($data['opportunity_targeting'] ?? null)
+            ? $data['opportunity_targeting']
+            : [];
+        // Industry / keyword / brand picks are valid preferences on their own.
+        $hasTargeting = ! empty($targeting['industry'])
+            || ! empty($targeting['keywords'])
+            || ! empty($targeting['brands']);
         if (
             (! is_array($niches) || $niches === [])
             && (! is_array($types) || $types === [])
             && ! $hasCategories
+            && ! $hasTargeting
         ) {
             return $this->error(
                 'PREFERENCES_REQUIRED',

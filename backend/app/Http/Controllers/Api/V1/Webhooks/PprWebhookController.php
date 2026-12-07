@@ -21,18 +21,18 @@ class PprWebhookController extends Controller
         }
 
         $data = $request->validate([
-            // Prefer joborio_token from the landing URL query; `token` kept for older integrations.
-            'joborio_token' => ['nullable', 'string', 'max:64'],
+            // Prefer upclift_token from the landing URL query; `token` kept for older integrations.
+            'upclift_token' => ['nullable', 'string', 'max:64'],
             'token' => ['nullable', 'string', 'max:64'],
             'email' => ['required', 'email', 'max:255'],
             'meta' => ['nullable', 'array'],
         ]);
 
-        $trackingToken = trim((string) ($data['joborio_token'] ?? $data['token'] ?? ''));
+        $trackingToken = trim((string) ($data['upclift_token'] ?? $data['token'] ?? ''));
         if ($trackingToken === '') {
             return $this->error(
                 'TOKEN_REQUIRED',
-                'Send joborio_token (from the landing URL) or token.',
+                'Send upclift_token (from the landing URL) or token.',
                 422,
             );
         }
@@ -62,12 +62,12 @@ class PprWebhookController extends Controller
 
     private function validSecret(Request $request): bool
     {
-        $expected = (string) config('joborio.ppr_webhook_secret');
+        $expected = (string) config('upclift.ppr_webhook_secret');
         if ($expected === '') {
             return false;
         }
 
-        $header = $request->header('X-Joborio-Webhook-Secret');
+        $header = $request->header('X-Upclift-Webhook-Secret');
         if ($header && hash_equals($expected, $header)) {
             return true;
         }

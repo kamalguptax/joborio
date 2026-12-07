@@ -46,14 +46,14 @@ const CREATOR_EXTRAS: DashboardSearchItem[] = [
   {
     id: "c-prefs",
     title: "Job preferences",
-    href: "/creator/job-preferences",
+    href: "/creator/profile?tab=preferences",
     keywords: ["niches", "categories", "filters"],
     group: "Settings",
   },
   {
     id: "c-settings",
     title: "Preferences",
-    href: "/creator/job-preferences",
+    href: "/creator/profile?tab=preferences",
     keywords: ["account", "settings", "industry", "keywords"],
     group: "Settings",
   },
@@ -474,7 +474,7 @@ export default function DashboardGlobalSearch({
                   }
                 }}
                 placeholder="Search pages, campaigns, wallet, settings…"
-                className="min-w-0 flex-1 bg-transparent text-sm font-medium text-[#0A2150] outline-none placeholder:text-slate-400"
+                className="min-w-0 flex-1 bg-transparent text-sm font-medium text-[#041b55] outline-none placeholder:text-slate-400"
               />
               <button
                 type="button"
@@ -503,7 +503,7 @@ export default function DashboardGlobalSearch({
                       }`}
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-[#0A2150]">
+                        <p className="truncate text-sm font-semibold text-[#041b55]">
                           {item.title}
                         </p>
                         <p className="truncate text-xs text-slate-500">

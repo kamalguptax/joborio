@@ -8,9 +8,25 @@ type Props = {
   title: string;
   className?: string;
   onShare?: () => void;
+  /** Share only the link — no title / caption text is added by any app. */
+  urlOnly?: boolean;
+  /** Open the menu above the button (use when the button sits at the bottom of a dialog). */
+  placement?: "bottom" | "top";
+  /** Classes for the wrapper element (e.g. "flex-1" inside a flex row). */
+  wrapperClassName?: string;
 };
 
-function shareLinks(url: string, title: string) {
+function shareLinks(url: string, title: string, urlOnly = false) {
+  if (urlOnly) {
+    return [
+      { id: "whatsapp", label: "WhatsApp", href: `https://wa.me/?text=${encodeURIComponent(url)}` },
+      { id: "telegram", label: "Telegram", href: `https://t.me/share/url?url=${encodeURIComponent(url)}` },
+      { id: "facebook", label: "Facebook", href: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}` },
+      { id: "x", label: "X", href: `https://twitter.com/intent/tweet?url=${encodeURIComponent(url)}` },
+      { id: "linkedin", label: "LinkedIn", href: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}` },
+      { id: "email", label: "Email", href: `mailto:?body=${encodeURIComponent(url)}` },
+    ];
+  }
   const text = `${title} ${url}`;
   return [
     {
@@ -46,7 +62,15 @@ function shareLinks(url: string, title: string) {
   ];
 }
 
-export default function ShareLinkButton({ url, title, className, onShare }: Props) {
+export default function ShareLinkButton({
+  url,
+  title,
+  className,
+  onShare,
+  urlOnly = false,
+  placement = "bottom",
+  wrapperClassName,
+}: Props) {
   const [open, setOpen] = useState(false);
   const [canNativeShare, setCanNativeShare] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -80,7 +104,7 @@ export default function ShareLinkButton({ url, title, className, onShare }: Prop
     if (!navigator.share) return;
     try {
       markShared();
-      await navigator.share({ title, text: title, url });
+      await navigator.share(urlOnly ? { url } : { title, text: title, url });
       setOpen(false);
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") setOpen(false);
@@ -88,7 +112,7 @@ export default function ShareLinkButton({ url, title, className, onShare }: Prop
   };
 
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} className={`relative ${wrapperClassName ?? ""}`}>
       <button
         type="button"
         aria-expanded={open}
@@ -101,7 +125,7 @@ export default function ShareLinkButton({ url, title, className, onShare }: Prop
         }}
         className={
           className ??
-          "inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-[#172b63]"
+          "inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-[#2a4570]"
         }
       >
         <Share2 size={16} />
@@ -111,9 +135,11 @@ export default function ShareLinkButton({ url, title, className, onShare }: Prop
         <div
           id={menuId}
           role="menu"
-          className="absolute right-0 z-30 mt-2 w-48 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg"
+          className={`absolute right-0 z-30 w-48 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg ${
+            placement === "top" ? "bottom-full mb-2" : "mt-2"
+          }`}
         >
-          {shareLinks(url, title).map((item) => (
+          {shareLinks(url, title, urlOnly).map((item) => (
             <a
               key={item.id}
               role="menuitem"

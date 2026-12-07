@@ -10,8 +10,8 @@ class SyndicationFeedSeeder extends Seeder
 {
     public function run(): void
     {
-        $url = (string) config('joborio.jobrapido_feed_url');
-        $sample = (string) config('joborio.jobrapido_feed_sample_path');
+        $url = (string) config('upclift.jobrapido_feed_url');
+        $sample = (string) config('upclift.jobrapido_feed_sample_path');
 
         // Always keep the primary Vigyapanam feed on the configured live URL
         // (WhatJobs). Older installs still pointed at an empty Jobrapido GCS XML.
@@ -24,13 +24,13 @@ class SyndicationFeedSeeder extends Seeder
                 'job_xpath' => '//job',
                 'country_code' => 'IN',
                 'is_active' => true,
-                'use_sample_when_empty' => (bool) config('joborio.jobrapido_feed_use_sample_when_empty', true),
+                'use_sample_when_empty' => (bool) config('upclift.jobrapido_feed_use_sample_when_empty', true),
                 'sample_path' => is_readable($sample) ? $sample : null,
                 'sort_order' => 0,
             ]
         );
 
-        $extra = env('JOBORIO_SYNDICATION_FEEDS_EXTRA', '');
+        $extra = env('UPCLIFT_SYNDICATION_FEEDS_EXTRA', '');
         if ($extra === '') {
             return;
         }

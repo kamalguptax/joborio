@@ -89,7 +89,7 @@ export default function EarningCalculator() {
   return (
     <section
       aria-labelledby="earning-heading"
-      className="w-full max-w-sm rounded-3xl bg-gradient-to-b from-[#12256b] to-[#0a1440] p-5 text-white shadow-2xl shadow-indigo-950/30 sm:p-6 lg:sticky lg:top-24"
+      className="w-full max-w-sm rounded-3xl bg-gradient-to-b from-[#01306f] to-[#021936] p-5 text-white shadow-2xl shadow-indigo-950/30 sm:p-6 lg:sticky lg:top-24"
     >
       <h3 id="earning-heading" className="text-2xl font-extrabold tracking-tight">
         Your Earning Potential

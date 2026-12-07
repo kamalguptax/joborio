@@ -221,7 +221,7 @@ export default function AdminActivityPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">Conversions</h1>
-          <p className="mt-1 text-sm text-[#9096a1]">
+          <p className="mt-1 text-sm text-[#98a6b8]">
             Click a row for the Control Room detail drawer — path, KPIs, partner and campaign.
           </p>
           <p className="mt-1 text-sm text-slate-400">
@@ -565,13 +565,13 @@ export default function AdminActivityPage() {
                   return (
                     <tr
                       key={row.id}
-                      className="cursor-pointer border-t border-white/10 align-top hover:bg-[#111317]"
+                      className="cursor-pointer border-t border-white/10 align-top hover:bg-[#0b131d]"
                       onClick={() => setDetail({ kind: "conv", row })}
                     >
                       <td className="px-4 py-3">
                         <button
                           type="button"
-                          className="text-left font-semibold text-[#ffb27a]"
+                          className="text-left font-semibold text-[#8bb7ec]"
                           onClick={(e) => {
                             e.stopPropagation();
                             if (uid) setDetail({ kind: "partner", id: uid });

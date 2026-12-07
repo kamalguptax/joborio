@@ -289,7 +289,7 @@ export default function CreatorEarningsPage() {
   }
 
   const filterField =
-    "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-[#172b63] outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10";
+    "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-[#2a4570] outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10";
 
   return (
     <>
@@ -312,7 +312,7 @@ export default function CreatorEarningsPage() {
             <Shield size={20} />
           </span>
           <span>
-            <span className="block font-bold text-[#172b63]">Account features</span>
+            <span className="block font-bold text-[#2a4570]">Account features</span>
             <span className="mt-0.5 block text-sm text-slate-500">
               What you can unlock as a creator — PPC, PPR, campaigns, and more.
             </span>
@@ -326,7 +326,7 @@ export default function CreatorEarningsPage() {
             <Landmark size={20} />
           </span>
           <span>
-            <span className="block font-bold text-[#172b63]">Payout account</span>
+            <span className="block font-bold text-[#2a4570]">Payout account</span>
             <span className="mt-0.5 block text-sm text-slate-500">
               Add UPI, bank, or PayPal so approved earnings can be paid out.
             </span>
@@ -435,7 +435,7 @@ export default function CreatorEarningsPage() {
       <section id="earnings-by-campaign">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 className="text-lg font-bold text-[#172b63]">
+            <h2 className="text-lg font-bold text-[#2a4570]">
               {campaignFilter === "all"
                 ? "Earnings as per Campaign"
                 : `Earnings as per ${campaignFilter.toUpperCase()}`}
@@ -598,7 +598,7 @@ export default function CreatorEarningsPage() {
                         {badge}
                       </span>
                     </div>
-                    <h3 className="mt-3 line-clamp-2 font-bold text-[#172b63]">
+                    <h3 className="mt-3 line-clamp-2 font-bold text-[#2a4570]">
                       {job.title}
                     </h3>
                     <p className="mt-3 text-2xl font-bold text-emerald-600">
@@ -616,7 +616,7 @@ export default function CreatorEarningsPage() {
                         <p className="font-semibold uppercase tracking-wide text-slate-400">
                           Total
                         </p>
-                        <p className="mt-0.5 font-bold text-[#172b63]">{clicks}</p>
+                        <p className="mt-0.5 font-bold text-[#2a4570]">{clicks}</p>
                       </div>
                       <div className="rounded-xl bg-slate-50 px-3 py-2">
                         <p className="font-semibold uppercase tracking-wide text-slate-400">
@@ -628,7 +628,7 @@ export default function CreatorEarningsPage() {
                         <p className="font-semibold uppercase tracking-wide text-slate-400">
                           Counted
                         </p>
-                        <p className="mt-0.5 font-bold text-[#172b63]">{counted}</p>
+                        <p className="mt-0.5 font-bold text-[#2a4570]">{counted}</p>
                       </div>
                     </div>
                     <p className="mt-2 text-xs text-slate-400">

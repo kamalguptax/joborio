@@ -22,12 +22,12 @@ export default function BrandsWhyContact() {
           <div
             className="relative isolate min-w-0 overflow-hidden rounded-3xl p-6 text-white sm:rounded-[32px] sm:p-10"
             style={{
-              backgroundImage: "linear-gradient(135deg, #0A2150 0%, #0B3D91 42%, #0a4aa8 100%)",
-              backgroundColor: "#0B3D91",
+              backgroundImage: "linear-gradient(135deg, #041b55 0%, #01306f 42%, #0849a8 100%)",
+              backgroundColor: "#01306f",
             }}
           >
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-              <div className="absolute -left-20 -top-24 h-72 w-72 rounded-full bg-[#2563EB]/30 blur-[100px]" />
+              <div className="absolute -left-20 -top-24 h-72 w-72 rounded-full bg-[#0b5fd0]/30 blur-[100px]" />
               <div className="absolute -bottom-28 right-0 h-80 w-80 rounded-full bg-violet-500/35 blur-[110px]" />
             </div>
             <SectionHeading
@@ -39,7 +39,7 @@ export default function BrandsWhyContact() {
             <ul className="mt-8 grid gap-x-6 gap-y-4 sm:grid-cols-2">
               {why.map((w) => (
                 <li key={w} className="flex items-start gap-3 text-[15px] font-medium text-indigo-50">
-                  <CheckCircle2 size={20} className="mt-0.5 shrink-0 fill-emerald-400 text-[#0A2150]" aria-hidden="true" />
+                  <CheckCircle2 size={20} className="mt-0.5 shrink-0 fill-emerald-400 text-[#041b55]" aria-hidden="true" />
                   {w}
                 </li>
               ))}

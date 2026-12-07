@@ -178,7 +178,7 @@ export default function PostStudioClient({
           <p className="mt-2 text-sm text-slate-600">
             {totalInFeed != null || totalJobs != null ? (
               <>
-                <span className="font-semibold text-[#172b63]">
+                <span className="font-semibold text-[#2a4570]">
                   {(totalInFeed ?? totalJobs)!.toLocaleString()}
                 </span>{" "}
                 in live feed
@@ -187,7 +187,7 @@ export default function PostStudioClient({
             {preferredCount != null ? (
               <>
                 {" · "}
-                <span className="font-semibold text-[#172b63]">
+                <span className="font-semibold text-[#2a4570]">
                   {preferredCount.toLocaleString()}
                 </span>{" "}
                 match preferences (shown first)
@@ -197,7 +197,7 @@ export default function PostStudioClient({
               <>
                 {" · "}
                 showing{" "}
-                <span className="font-semibold text-[#172b63]">
+                <span className="font-semibold text-[#2a4570]">
                   {jobItemsLoaded.toLocaleString()}
                 </span>{" "}
                 loaded
@@ -220,7 +220,7 @@ export default function PostStudioClient({
                   onClick={() => setFilter(item.id)}
                   className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${
                     active
-                      ? "bg-gradient-to-r from-blue-600 to-purple-600 text-white"
+                      ? "bg-blue-600 text-white"
                       : "border border-slate-200 bg-slate-50 text-slate-600"
                   }`}
                 >
@@ -242,7 +242,7 @@ export default function PostStudioClient({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search opportunities…"
-            className="mb-4 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-[#172b63] outline-none placeholder:text-slate-400 focus:border-purple-400 focus:ring-4 focus:ring-purple-500/10"
+            className="mb-4 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-[#2a4570] outline-none placeholder:text-slate-400 focus:border-purple-400 focus:ring-4 focus:ring-purple-500/10"
           />
 
           {loading ? (
@@ -255,14 +255,14 @@ export default function PostStudioClient({
             <>
               <p className="mb-3 text-sm text-slate-500">
                 Showing{" "}
-                <span className="font-semibold text-[#172b63]">
+                <span className="font-semibold text-[#2a4570]">
                   {filtered.length.toLocaleString()}
                 </span>
                 {filter === "job" && totalJobs != null ? (
                   <>
                     {" "}
                     of{" "}
-                    <span className="font-semibold text-[#172b63]">
+                    <span className="font-semibold text-[#2a4570]">
                       {totalJobs.toLocaleString()}
                     </span>{" "}
                     live jobs
@@ -305,7 +305,7 @@ export default function PostStudioClient({
                               </span>
                             ) : null}
                           </span>
-                          <span className="mt-1 block line-clamp-2 text-sm font-bold text-[#172b63]">
+                          <span className="mt-1 block line-clamp-2 text-sm font-bold text-[#2a4570]">
                             {item.title}
                           </span>
                           {item.subtitle ? (
@@ -355,7 +355,7 @@ export default function PostStudioClient({
         <aside className="h-fit rounded-2xl border border-slate-200 bg-white p-5 shadow-sm xl:sticky xl:top-6">
           <div className="mb-4 flex items-center gap-2">
             <Sparkles size={18} className="text-purple-600" />
-            <h2 className="text-base font-bold text-[#172b63]">
+            <h2 className="text-base font-bold text-[#2a4570]">
               Draft generator
             </h2>
           </div>
@@ -381,7 +381,7 @@ export default function PostStudioClient({
                       : "border-slate-200 hover:border-purple-200"
                   }`}
                 >
-                  <span className="block text-xs font-bold text-[#172b63]">
+                  <span className="block text-xs font-bold text-[#2a4570]">
                     {p.label}
                   </span>
                   <span className="mt-0.5 block text-[10px] leading-snug text-slate-500">
@@ -399,13 +399,13 @@ export default function PostStudioClient({
             readOnly
             value={draft}
             rows={14}
-            className="mb-3 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm leading-relaxed text-[#172b63]"
+            className="mb-3 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm leading-relaxed text-[#2a4570]"
           />
 
           <button
             type="button"
             onClick={() => void copyDraft()}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#172b63] px-4 py-2.5 text-sm font-bold text-white"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#2a4570] px-4 py-2.5 text-sm font-bold text-white"
           >
             {copied ? (
               <>

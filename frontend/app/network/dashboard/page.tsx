@@ -109,7 +109,7 @@ export default function NetworkDashboardPage() {
         <div className="flex flex-wrap gap-2">
           <Link
             href="/network/opportunities"
-            className="rounded-full bg-[#172b63] px-4 py-2 text-sm font-semibold text-white"
+            className="rounded-full bg-[#2a4570] px-4 py-2 text-sm font-semibold text-white"
           >
             Share opportunities
           </Link>
@@ -191,7 +191,7 @@ export default function NetworkDashboardPage() {
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="font-bold text-[#172b63]">{c.name}</p>
+                    <p className="font-bold text-[#2a4570]">{c.name}</p>
                     <p className="mt-1 text-xs text-slate-500">
                       {c.code}
                       {c.status ? ` · ${c.status}` : ""}
@@ -232,7 +232,7 @@ export default function NetworkDashboardPage() {
                         key={`${camp.name ?? "camp"}-${i}`}
                         className="flex items-center justify-between rounded-lg border border-white bg-white px-3 py-2 text-sm"
                       >
-                        <span className="font-semibold text-[#172b63]">
+                        <span className="font-semibold text-[#2a4570]">
                           {camp.name}
                         </span>
                         <span className="text-[10px] font-bold uppercase text-slate-500">
@@ -274,7 +274,7 @@ export default function NetworkDashboardPage() {
                 key={ev.id}
                 className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
               >
-                <span className="font-semibold text-[#172b63]">
+                <span className="font-semibold text-[#2a4570]">
                   {ev.activity_type}
                   {ev.title ? ` · ${ev.title}` : ""}
                 </span>

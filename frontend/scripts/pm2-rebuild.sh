@@ -23,7 +23,7 @@ if [ ! -d .next/static/chunks ]; then
 fi
 
 echo "==> Restarting PM2"
-if pm2 describe joborio-web >/dev/null 2>&1; then
+if pm2 describe upclift-web >/dev/null 2>&1; then
   pm2 startOrReload ecosystem.config.js --update-env
 else
   pm2 start ecosystem.config.js
@@ -34,4 +34,4 @@ echo ""
 echo "Done. Verify a CSS file exists, e.g.:"
 ls -1 .next/static/chunks/*.css | head -5
 echo ""
-echo "Then purge Cloudflare cache for joborio.com and hard-refresh the browser."
+echo "Then purge Cloudflare cache for upclift.com and hard-refresh the browser."

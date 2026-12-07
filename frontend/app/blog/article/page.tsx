@@ -95,7 +95,7 @@ function ArticleInner() {
           <Clock size={14} /> {readingMinutes(post)} min read
         </span>
       </div>
-      <h1 className="mt-4 text-balance text-3xl font-bold tracking-tight text-[#0A2150] sm:text-4xl">
+      <h1 className="mt-4 text-balance text-3xl font-bold tracking-tight text-[#041b55] sm:text-4xl">
         {post.title}
       </h1>
       <p className="mt-3 max-w-2xl text-lg text-slate-500">{post.excerpt}</p>
@@ -112,7 +112,7 @@ function ArticleInner() {
       </div>
       {related.length > 0 ? (
         <section className="mt-16">
-          <h2 className="text-xl font-bold text-[#0A2150]">Related</h2>
+          <h2 className="text-xl font-bold text-[#041b55]">Related</h2>
           <div className="mt-6 grid gap-4 sm:grid-cols-3">
             {related.map((p) => (
               <BlogCard key={p.slug} post={p} />

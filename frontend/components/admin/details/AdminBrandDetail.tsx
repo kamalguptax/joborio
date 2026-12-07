@@ -63,7 +63,7 @@ export default function AdminBrandDetail({
     return <p className="text-sm text-[#ff5d6c]">{error}</p>;
   }
   if (!payload) {
-    return <p className="text-sm text-[#626875]">Loading brand…</p>;
+    return <p className="text-sm text-[#7b8899]">Loading brand…</p>;
   }
 
   const { employer, user, kpis, programs, conversions, ledger } = payload;
@@ -196,7 +196,7 @@ export default function AdminBrandDetail({
         </AdminDrawerSection>
       ) : (
         <AdminDrawerSection title="Campaigns">
-          <p className="text-[13px] text-[#626875]">No campaigns yet.</p>
+          <p className="text-[13px] text-[#7b8899]">No campaigns yet.</p>
         </AdminDrawerSection>
       )}
 
@@ -227,7 +227,7 @@ export default function AdminBrandDetail({
                   `Reg #${row.id ?? i}`,
               )}
               right={
-                <span className="font-mono text-[12px] text-[#626875]">
+                <span className="font-mono text-[12px] text-[#7b8899]">
                   {String(row.created_at ?? "").slice(0, 10) || "—"}
                 </span>
               }

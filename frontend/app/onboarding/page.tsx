@@ -375,7 +375,7 @@ export default function OnboardingPage() {
                 }}
                 className={`flex items-center gap-4 rounded-xl border bg-white p-4 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 ${
                   selected
-                    ? "border-violet-500 shadow-[inset_0_0_0_1px_rgba(10,95,207,0.5)]"
+                    ? "border-violet-500 shadow-[inset_0_0_0_1px_rgba(11,95,208,0.5)]"
                     : "border-slate-200 hover:border-violet-300"
                 }`}
               >
@@ -383,7 +383,7 @@ export default function OnboardingPage() {
                   {role.icon}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-bold text-[#0A2150]">{role.title}</span>
+                  <span className="block text-[15px] font-bold text-[#041b55]">{role.title}</span>
                   <span className="mt-0.5 block text-[13px] text-slate-500">{role.description}</span>
                 </span>
                 <span
@@ -431,7 +431,7 @@ export default function OnboardingPage() {
                 onClick={() => toggleGoal(goal.title)}
                 className={`flex items-center gap-4 rounded-xl border bg-white p-4 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 ${
                   selected
-                    ? "border-violet-500 shadow-[inset_0_0_0_1px_rgba(10,95,207,0.5)]"
+                    ? "border-violet-500 shadow-[inset_0_0_0_1px_rgba(11,95,208,0.5)]"
                     : "border-slate-200 hover:border-violet-300"
                 }`}
               >
@@ -439,7 +439,7 @@ export default function OnboardingPage() {
                   {goal.icon}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-bold text-[#0A2150]">{goal.title}</span>
+                  <span className="block text-[15px] font-bold text-[#041b55]">{goal.title}</span>
                   <span className="mt-0.5 block text-[13px] text-slate-500">{goal.description}</span>
                 </span>
                 <span

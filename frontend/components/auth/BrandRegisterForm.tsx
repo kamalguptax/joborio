@@ -201,7 +201,7 @@ export default function BrandRegisterForm() {
         captcha_id: captcha.captcha_id,
         captcha_answer: captcha.captcha_answer,
       });
-      sessionStorage.setItem("joborio_brand_verify_email", data.email);
+      sessionStorage.setItem("upclift_brand_verify_email", data.email);
       router.push(`/brand/verify?email=${encodeURIComponent(data.email)}`);
     } catch (err) {
       if (err instanceof ApiClientError) {

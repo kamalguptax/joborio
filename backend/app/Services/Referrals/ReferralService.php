@@ -181,7 +181,7 @@ class ReferralService
     ): ?ReferralReward {
         return DB::transaction(function () use ($referrer, $referred, $kind, $amountUsd, $source) {
             $earningType = $kind === 'bonus' ? 'ref_bonus' : 'ref_override';
-            $holdDays = (int) config('joborio.referral.hold_days', 3);
+            $holdDays = (int) config('upclift.referral.hold_days', 3);
 
             $ledger = EarningLedger::create([
                 'creator_id' => $referrer->id,
@@ -353,7 +353,7 @@ class ReferralService
         $configured = rtrim($this->settings->frontendUrl(), '/');
         $host = parse_url($configured, PHP_URL_HOST);
         if (! is_string($host) || in_array($host, ['localhost', '127.0.0.1'], true)) {
-            return 'https://joborio.com';
+            return 'https://upclift.com';
         }
 
         return $configured;

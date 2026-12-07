@@ -160,7 +160,7 @@ export default function CommunityDashboardClient() {
           </Link>
           <Link
             href={`/publisher/network?community=${community.id}`}
-            className="rounded-full bg-gradient-to-r from-blue-600 to-violet-600 px-4 py-2 text-sm font-bold text-white"
+            className="rounded-full bg-blue-600 px-4 py-2 text-sm font-bold text-white"
           >
             Invite members
           </Link>
@@ -173,7 +173,7 @@ export default function CommunityDashboardClient() {
             key={label}
             className="rounded-2xl border border-slate-200 bg-white px-4 py-4 shadow-sm"
           >
-            <p className="text-2xl font-bold text-[#172b63]">{value}</p>
+            <p className="text-2xl font-bold text-[#2a4570]">{value}</p>
             <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-slate-400">
               {label}
             </p>
@@ -222,7 +222,7 @@ export default function CommunityDashboardClient() {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <p className="font-bold text-[#172b63]">
+                          <p className="font-bold text-[#2a4570]">
                             {m.display_name || "Member"}
                           </p>
                           <p className="text-xs text-slate-500">{m.email}</p>
@@ -281,7 +281,7 @@ export default function CommunityDashboardClient() {
             ) : (
               <div className="mt-4 space-y-4">
                 <div>
-                  <h3 className="text-lg font-bold text-[#172b63]">
+                  <h3 className="text-lg font-bold text-[#2a4570]">
                     {memberDash.member.display_name || "Member"}
                   </h3>
                   <p className="text-sm text-slate-500">
@@ -343,7 +343,7 @@ export default function CommunityDashboardClient() {
                           key={ev.id}
                           className="flex justify-between gap-2 py-2"
                         >
-                          <span className="font-semibold text-[#172b63]">
+                          <span className="font-semibold text-[#2a4570]">
                             {ev.activity_type}
                             {ev.title ? ` · ${ev.title}` : ""}
                           </span>
@@ -410,7 +410,7 @@ export default function CommunityDashboardClient() {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="font-semibold text-[#172b63]">
+                          <p className="font-semibold text-[#2a4570]">
                             {a.program_title ?? "Campaign"}
                           </p>
                           <p className="text-xs text-slate-500">
@@ -471,7 +471,7 @@ export default function CommunityDashboardClient() {
                 key={ev.id}
                 className="flex flex-wrap items-center justify-between gap-2 py-3"
               >
-                <span className="font-semibold text-[#172b63]">
+                <span className="font-semibold text-[#2a4570]">
                   {ev.activity_type}
                   {ev.member_name ? ` · ${ev.member_name}` : ""}
                   {ev.title ? ` · ${ev.title}` : ""}

@@ -31,7 +31,7 @@ export default function IntegrationSubnav() {
         href="/publisher/integrations"
         className={`rounded-full px-4 py-2 text-sm font-bold ${
           path === "/publisher/integrations"
-            ? "bg-gradient-to-r from-blue-600 to-violet-600 text-white"
+            ? "bg-blue-600 text-white"
             : "border border-slate-200 bg-white text-slate-700 hover:border-violet-300"
         }`}
       >
@@ -45,7 +45,7 @@ export default function IntegrationSubnav() {
             href={href}
             className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold ${
               active
-                ? "bg-gradient-to-r from-blue-600 to-violet-600 text-white"
+                ? "bg-blue-600 text-white"
                 : "border border-slate-200 bg-white text-slate-700 hover:border-violet-300"
             }`}
           >

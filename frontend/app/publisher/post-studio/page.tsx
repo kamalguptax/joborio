@@ -29,7 +29,7 @@ function siteBase(): string {
   if (typeof window !== "undefined" && window.location?.origin) {
     return window.location.origin.replace(/\/$/, "");
   }
-  return (APP_URL || "https://joborio.com").replace(/\/$/, "");
+  return (APP_URL || "https://upclift.com").replace(/\/$/, "");
 }
 
 function rateWord(model: string): string {

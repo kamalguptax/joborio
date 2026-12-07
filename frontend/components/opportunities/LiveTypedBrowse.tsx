@@ -30,7 +30,7 @@ function OfferCard({
           {badge.label}
         </span>
       </div>
-      <h2 className="mt-2 line-clamp-2 text-lg font-bold text-[#0F1536]">{job.title}</h2>
+      <h2 className="mt-2 line-clamp-2 text-lg font-bold text-[#021936]">{job.title}</h2>
       <p className="mt-2 text-xs font-semibold text-emerald-600">{job.endsIn}</p>
       <p className="mt-1 text-sm text-slate-500">
         {job.location} · {job.type}
@@ -106,7 +106,7 @@ export default function LiveTypedBrowse({
   return (
     <>
       <PageHero compact eyebrow={eyebrow} title={title} description={description} />
-      <section className="bg-[#F7F8FC] px-5 pb-20 pt-2 sm:px-8 sm:pb-28">
+      <section className="bg-[#f8fafd] px-5 pb-20 pt-2 sm:px-8 sm:pb-28">
       <div className="mx-auto max-w-[1600px]">
 
         {loading ? (

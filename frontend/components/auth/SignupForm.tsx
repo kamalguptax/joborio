@@ -52,7 +52,7 @@ const apiFieldMap: Record<string, FieldKey> = {
   captcha_answer: "captcha",
 };
 
-const SIGNUP_ROLE_KEY = "joborio_signup_role";
+const SIGNUP_ROLE_KEY = "upclift_signup_role";
 
 function readRefFromUrl(): string {
   if (typeof window === "undefined") return "";

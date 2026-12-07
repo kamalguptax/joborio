@@ -39,8 +39,8 @@ const platformMeta: Record<
 > = {
   instagram: {
     label: "Instagram",
-    color: "text-pink-500",
-    bg: "bg-pink-50",
+    color: "text-blue-500",
+    bg: "bg-blue-50",
   },
   whatsapp: {
     label: "WhatsApp",
@@ -83,7 +83,7 @@ const creators: Creator[] = [
   },
   {
     country: "UK",
-    countryColor: "bg-pink-500",
+    countryColor: "bg-blue-500",
     name: "Emma Wilson",
     image:
       "https://images.unsplash.com/photo-1654110455429-cf322b40a906?q=80&w=880&auto=format&fit=crop",
@@ -181,7 +181,7 @@ function PlatformIcon({
 
 export default function CreatorsSection() {
   return (
-    <section className="relative overflow-hidden bg-[#f6faff] py-20 sm:py-24 lg:py-28">
+    <section className="relative overflow-hidden bg-[#f7fbff] py-20 sm:py-24 lg:py-28">
 
       {/* =====================================================
           BACKGROUND
@@ -191,7 +191,7 @@ export default function CreatorsSection() {
 
       <div className="pointer-events-none absolute right-[-160px] top-1/3 h-[420px] w-[420px] rounded-full bg-purple-100/60 blur-[120px]" />
 
-      <div className="pointer-events-none absolute bottom-[-120px] left-1/3 h-[360px] w-[360px] rounded-full bg-pink-100/50 blur-[110px]" />
+      <div className="pointer-events-none absolute bottom-[-120px] left-1/3 h-[360px] w-[360px] rounded-full bg-blue-100/50 blur-[110px]" />
 
       <div className="relative mx-auto max-w-[1360px] px-5 sm:px-8 lg:px-10">
 
@@ -211,9 +211,9 @@ export default function CreatorsSection() {
 
             <p className="text-eyebrow mb-3 text-violet-600">Top Creators</p>
 
-            <h2 className="text-section-heading max-w-[560px] text-[#0A2150]">
+            <h2 className="text-section-heading max-w-[560px] text-[#041b55]">
               Meet the creators
-              <span className="block bg-gradient-to-r from-blue-600 via-purple-600 to-pink-500 bg-clip-text text-transparent">
+              <span className="block bg-gradient-to-r from-blue-600 to-blue-600 bg-clip-text text-transparent">
                 shaping opportunities.
               </span>
             </h2>
@@ -229,7 +229,7 @@ export default function CreatorsSection() {
             <div className="mt-8 grid max-w-[480px] grid-cols-3 border-y border-slate-200 py-5">
 
               <div>
-                <div className="text-xl font-bold text-[#172b63]">
+                <div className="text-xl font-bold text-[#2a4570]">
                   10K+
                 </div>
 
@@ -239,7 +239,7 @@ export default function CreatorsSection() {
               </div>
 
               <div className="border-l border-slate-200 pl-4">
-                <div className="text-xl font-bold text-[#172b63]">
+                <div className="text-xl font-bold text-[#2a4570]">
                   50+
                 </div>
 
@@ -249,7 +249,7 @@ export default function CreatorsSection() {
               </div>
 
               <div className="border-l border-slate-200 pl-4">
-                <div className="text-xl font-bold text-[#172b63]">
+                <div className="text-xl font-bold text-[#2a4570]">
                   1M+
                 </div>
 
@@ -266,7 +266,7 @@ export default function CreatorsSection() {
 
               <a
                 href="/signup"
-                className="group inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-blue-600 to-purple-600 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-purple-500/20 transition duration-300 hover:-translate-y-0.5 hover:shadow-purple-500/30"
+                className="group inline-flex items-center gap-2 rounded-full bg-blue-600 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-purple-500/20 transition duration-300 hover:-translate-y-0.5 hover:shadow-purple-500/30"
               >
                 Become a Creator
 
@@ -278,7 +278,7 @@ export default function CreatorsSection() {
 
               <a
                 href="/creators"
-                className="inline-flex items-center gap-2 rounded-full border border-purple-100 bg-white px-6 py-3.5 text-sm font-semibold text-[#172b63] transition hover:border-purple-200 hover:bg-purple-50"
+                className="inline-flex items-center gap-2 rounded-full border border-purple-100 bg-white px-6 py-3.5 text-sm font-semibold text-[#2a4570] transition hover:border-purple-200 hover:bg-purple-50"
               >
                 Explore Creators
 
@@ -309,7 +309,7 @@ export default function CreatorsSection() {
 
             {/* Desktop background panel */}
 
-            <div className="absolute -inset-4 rounded-[36px] bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 opacity-70 blur-sm" />
+            <div className="absolute -inset-4 rounded-[36px] bg-gradient-to-br from-blue-50 via-purple-50 to-blue-50 opacity-70 blur-sm" />
 
             <div className="relative grid grid-cols-1 gap-5 sm:grid-cols-3">
 
@@ -320,7 +320,7 @@ export default function CreatorsSection() {
                 return (
                   <article
                     key={creator.name}
-                    className="group relative overflow-hidden rounded-[15px] border border-slate-200/80 bg-white p-3.5 shadow-[0_15px_45px_rgba(23,43,99,0.07)] transition-all duration-300 hover:-translate-y-2 hover:border-purple-200 hover:shadow-[0_25px_65px_rgba(10,95,207,0.13)]"
+                    className="group relative overflow-hidden rounded-[15px] border border-slate-200/80 bg-white p-3.5 shadow-[0_15px_45px_rgba(42,69,112,0.07)] transition-all duration-300 hover:-translate-y-2 hover:border-purple-200 hover:shadow-[0_25px_65px_rgba(11,95,208,0.13)]"
                   >
 
                     {/* Country */}
@@ -347,7 +347,7 @@ export default function CreatorsSection() {
 
                       {/* Gradient */}
 
-                      <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#172b63]/50 to-transparent opacity-60" />
+                      <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#2a4570]/50 to-transparent opacity-60" />
 
                       {/* Followers */}
 
@@ -371,7 +371,7 @@ export default function CreatorsSection() {
 
                       <div className="flex items-center gap-1.5">
 
-                        <h3 className="truncate text-[15px] font-bold text-[#172b63]">
+                        <h3 className="truncate text-[15px] font-bold text-[#2a4570]">
                           {creator.name}
                         </h3>
 
@@ -421,7 +421,7 @@ export default function CreatorsSection() {
                               <div
                                 className={`mt-1 text-[9px] font-bold ${
                                   isTop
-                                    ? "text-[#172b63]"
+                                    ? "text-[#2a4570]"
                                     : "text-slate-400"
                                 }`}
                               >
@@ -439,7 +439,7 @@ export default function CreatorsSection() {
 
                     <button
                       type="button"
-                      className="group/profile mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-slate-50 py-2.5 text-[11px] font-bold text-[#172b63] transition duration-300 hover:bg-gradient-to-r hover:from-blue-600 hover:to-purple-600 hover:text-white"
+                      className="group/profile mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-slate-50 py-2.5 text-[11px] font-bold text-[#2a4570] transition duration-300 hover:bg-blue-600 hover:text-white"
                     >
                       <Lock
                         size={13}
@@ -486,7 +486,7 @@ export default function CreatorsSection() {
             </div>
 
             <div>
-              <div className="text-sm font-bold text-[#172b63]">
+              <div className="text-sm font-bold text-[#2a4570]">
                 Real Communities
               </div>
 
@@ -502,7 +502,7 @@ export default function CreatorsSection() {
             </div>
 
             <div>
-              <div className="text-sm font-bold text-[#172b63]">
+              <div className="text-sm font-bold text-[#2a4570]">
                 Monetization
               </div>
 
@@ -513,12 +513,12 @@ export default function CreatorsSection() {
           </div>
 
           <div className="flex items-center gap-3 rounded-2xl bg-white px-5 py-4 shadow-sm">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-pink-50 text-pink-500">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-500">
               <Send size={18} />
             </div>
 
             <div>
-              <div className="text-sm font-bold text-[#172b63]">
+              <div className="text-sm font-bold text-[#2a4570]">
                 Easy Sharing
               </div>
 

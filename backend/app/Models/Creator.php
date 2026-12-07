@@ -111,7 +111,7 @@ class Creator extends Model
 
     public function publicUrl(): string
     {
-        $base = rtrim(config('joborio.creator_link_base'), '/');
+        $base = rtrim(config('upclift.creator_link_base'), '/');
 
         return "{$base}/@{$this->handle}";
     }

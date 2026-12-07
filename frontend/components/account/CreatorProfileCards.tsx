@@ -16,7 +16,7 @@ import {
 import { SOCIAL_PLATFORMS, normalizeSocialUrl, type SocialKey } from "@/lib/socialLinks";
 
 const PROFILE_SOCIALS: SocialKey[] = ["linkedin", "instagram", "youtube"];
-const AUDIENCE_SOCIALS: SocialKey[] = ["tiktok", "telegram", "whatsapp"];
+const AUDIENCE_SOCIALS: SocialKey[] = ["tiktok", "telegram", "whatsapp", "website"];
 
 const primaryBtn =
   "inline-flex items-center justify-center rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60";
@@ -44,7 +44,7 @@ export function CreatorSocialsCard({
 
   const buildLinks = (): Record<string, string> | null => {
     const out: Record<string, string> = {};
-    // Keep links the form does not edit (e.g. community, website).
+    // Keep links the form does not edit (e.g. community).
     for (const [k, v] of Object.entries(socialLinks)) {
       if (!SOCIAL_PLATFORMS.some((p) => p.key === k) && typeof v === "string" && v.trim()) {
         out[k] = v;
@@ -84,20 +84,22 @@ export function CreatorSocialsCard({
   };
 
   return (
-    <Card title={isProfile ? "Profile socials" : "Audience channels"}>
+    <Card title={isProfile ? "Profile socials" : "Audience channels"} fill>
       <p className="text-sm text-slate-500">
         {isProfile
           ? "LinkedIn, Instagram, and YouTube show on your public creator card."
-          : "TikTok, Telegram, and WhatsApp help match how you reach your audience."}
+          : "TikTok, Telegram, WhatsApp, and your website help match how you reach your audience."}
       </p>
       <SocialLinksFields
         values={socialLinks as Partial<Record<SocialKey, string>>}
         onChange={onChange}
         keys={keys}
       />
-      <button type="button" onClick={() => void save()} disabled={saving} className={`${primaryBtn} mt-5`}>
-        {saving ? "Saving…" : isProfile ? "Save profile socials" : "Save audience channels"}
-      </button>
+      <div className="mt-auto pt-6">
+        <button type="button" onClick={() => void save()} disabled={saving} className={primaryBtn}>
+          {saving ? "Saving…" : isProfile ? "Save profile socials" : "Save audience channels"}
+        </button>
+      </div>
     </Card>
   );
 }
@@ -160,7 +162,7 @@ export function CreatorJobPreferencesCard() {
       <p className="text-sm text-slate-500">
         Salary, work mode, countries, and more live on job preferences.
       </p>
-      <Link href="/creator/job-preferences" className={`${ghostBtn} mt-4`}>
+      <Link href="/creator/profile?tab=preferences" className={`${ghostBtn} mt-4`}>
         Edit job preferences
       </Link>
     </Card>

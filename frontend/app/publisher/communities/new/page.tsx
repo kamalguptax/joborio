@@ -24,7 +24,7 @@ import BackButton from "@/components/ui/BackButton";
 import PageHeader from "@/components/layout/PageHeader";
 
 const field =
-  "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-[#172b63] outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10";
+  "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-[#2a4570] outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10";
 
 type SourceKind = "all" | "job" | "campaign";
 
@@ -547,7 +547,7 @@ export default function PublisherCreateCommunityPage() {
                     onClick={() => setCommissionPercent(pct)}
                     className={`rounded-full px-3 py-1.5 text-xs font-bold ${
                       commissionPercent === pct
-                        ? "bg-gradient-to-r from-blue-600 to-violet-600 text-white"
+                        ? "bg-blue-600 text-white"
                         : "border border-slate-200 bg-white text-slate-700"
                     }`}
                   >
@@ -667,7 +667,7 @@ export default function PublisherCreateCommunityPage() {
                 </p>
               ) : pickerItems.length === 0 ? (
                 <div className="mt-3 rounded-xl border border-dashed border-violet-200 bg-white px-4 py-5 text-sm text-slate-600">
-                  <p className="font-semibold text-[#172b63]">
+                  <p className="font-semibold text-[#2a4570]">
                     No live{" "}
                     {sourceKind === "job"
                       ? "jobs"
@@ -723,7 +723,7 @@ export default function PublisherCreateCommunityPage() {
                               onChange={() => toggleItem(item)}
                             />
                           </span>
-                          <span className="mt-2 line-clamp-2 text-sm font-bold leading-snug text-[#172b63]">
+                          <span className="mt-2 line-clamp-2 text-sm font-bold leading-snug text-[#2a4570]">
                             {item.title}
                           </span>
                           {(item.company || item.location) ? (
@@ -805,7 +805,7 @@ export default function PublisherCreateCommunityPage() {
           <button
             type="submit"
             disabled={saving}
-            className="mt-4 rounded-full bg-gradient-to-r from-blue-600 to-violet-600 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+            className="mt-4 rounded-full bg-blue-600 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"
           >
             {saving ? "Creating…" : "Create community"}
           </button>

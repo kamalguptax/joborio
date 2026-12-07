@@ -64,7 +64,7 @@ export default function CreatorProfilePreview({
   }
 
   return (
-    <aside className="space-y-4 xl:sticky xl:top-6" aria-label="Public profile preview">
+    <aside className="min-w-0 space-y-4 xl:sticky xl:top-6" aria-label="Public profile preview">
       <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
         <Eye size={14} aria-hidden="true" />
         Live preview
@@ -84,13 +84,13 @@ export default function CreatorProfilePreview({
         </div>
         <div className="px-5 pb-6">
           <span
-            className="-mt-10 flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-slate-100 shadow-lg ring-4 ring-white"
+            className="relative z-10 -mt-10 flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-slate-100 shadow-lg ring-4 ring-white"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={avatarUrl || DEFAULT_AVATAR} alt="" className="h-full w-full object-cover" />
+            <img src={avatarUrl || DEFAULT_AVATAR} alt="" onError={(e) => { if (!e.currentTarget.src.endsWith(DEFAULT_AVATAR)) e.currentTarget.src = DEFAULT_AVATAR; }} className="h-full w-full object-cover" />
           </span>
 
-          <h3 className="mt-3 break-words text-xl font-bold text-[#0A2150]">{displayName}</h3>
+          <h3 className="mt-3 break-words text-xl font-bold text-[#041b55]">{displayName}</h3>
           {showHandle ? (
             <p className="text-sm font-semibold text-slate-500">@{handle}</p>
           ) : null}
@@ -139,17 +139,17 @@ export default function CreatorProfilePreview({
         </div>
       </div>
 
-      <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h3 className="text-sm font-bold text-[#0A2150]">Share your profile</h3>
+      <div className="min-w-0 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h3 className="text-sm font-bold text-[#041b55]">Share your profile</h3>
         {pageUrl ? (
           <>
-            <div className="mt-3 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-3 pr-1.5">
+            <div className="mt-3 flex min-w-0 items-center gap-2 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-3 pr-1.5">
               <input
                 readOnly
                 value={pageUrl}
                 onFocus={(e) => e.currentTarget.select()}
                 aria-label="Your public profile link"
-                className="min-w-0 flex-1 bg-transparent text-xs text-slate-600 outline-none"
+                className="min-h-0! w-0 min-w-0 flex-1 truncate rounded-none! border-0! bg-transparent! p-0! text-xs! text-slate-600 shadow-none! outline-none focus:shadow-none!"
               />
               <button
                 type="button"
@@ -160,17 +160,17 @@ export default function CreatorProfilePreview({
                 {copied ? "Copied" : "Copy"}
               </button>
             </div>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className="mt-3 grid grid-cols-2 gap-2">
               <ShareLinkButton
                 url={pageUrl}
                 title={`Check out ${displayName} on Upclift`}
-                className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-700"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-700"
               />
               <Link
                 href={path}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-violet-200 hover:text-violet-700"
+                className="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-violet-200 hover:text-violet-700"
               >
                 <ExternalLink size={16} aria-hidden="true" />
                 View public page

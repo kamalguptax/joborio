@@ -59,7 +59,7 @@ export default function AuthShell({
         <main className="flex flex-1 flex-col justify-center px-5 pb-12 pt-4 sm:px-10">
           <div className={`mx-auto w-full ${wide ? "max-w-[520px]" : "max-w-[420px]"}`}>
             <div className="text-center">
-              <h1 className="text-[1.65rem] font-bold leading-tight tracking-tight text-[#0A2150] sm:text-[1.9rem]">
+              <h1 className="text-[1.65rem] font-bold leading-tight tracking-tight text-[#041b55] sm:text-[1.9rem]">
                 {title}
               </h1>
               {subtitle ? (

@@ -173,7 +173,7 @@ export default function NetworkOpportunitiesPage() {
               onClick={() => setTab(id)}
               className={`rounded-full px-4 py-2 text-xs font-bold transition ${
                 active
-                  ? "bg-gradient-to-r from-blue-600 to-violet-600 text-white"
+                  ? "bg-blue-600 text-white"
                   : "border border-slate-200 bg-white text-slate-600"
               }`}
             >
@@ -225,7 +225,7 @@ export default function NetworkOpportunitiesPage() {
                       </span>
                     ) : null}
                   </div>
-                  <h3 className="mt-3 line-clamp-2 font-bold text-[#172b63]">
+                  <h3 className="mt-3 line-clamp-2 font-bold text-[#2a4570]">
                     {c.title}
                   </h3>
                   {(c.company || c.location) && (
@@ -250,12 +250,12 @@ export default function NetworkOpportunitiesPage() {
                         <ShareLinkButton
                           url={shareUrl}
                           title={c.title}
-                          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-bold leading-none text-[#172b63]"
+                          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-bold leading-none text-[#2a4570]"
                         />
                         <button
                           type="button"
                           onClick={() => void copy(key, shareUrl)}
-                          className="inline-flex items-center gap-1 rounded-full bg-[#172b63] px-3 py-1.5 text-xs font-bold text-white"
+                          className="inline-flex items-center gap-1 rounded-full bg-[#2a4570] px-3 py-1.5 text-xs font-bold text-white"
                         >
                           {copiedKey === key ? (
                             <>
@@ -303,7 +303,7 @@ export default function NetworkOpportunitiesPage() {
                       </span>
                     ) : null}
                   </div>
-                  <h3 className="mt-3 line-clamp-2 font-bold text-[#172b63]">
+                  <h3 className="mt-3 line-clamp-2 font-bold text-[#2a4570]">
                     {job.title}
                   </h3>
                   <p className="mt-1 text-sm text-slate-500">
@@ -318,7 +318,7 @@ export default function NetworkOpportunitiesPage() {
                   <div className="mt-auto flex flex-wrap gap-2 pt-4">
                     <Link
                       href={syndicatedJobPath(job.reference_id)}
-                      className="inline-flex h-8 items-center justify-center rounded-full border border-slate-200 bg-white px-3 text-xs font-bold leading-none text-[#172b63]"
+                      className="inline-flex h-8 items-center justify-center rounded-full border border-slate-200 bg-white px-3 text-xs font-bold leading-none text-[#2a4570]"
                     >
                       View
                     </Link>
@@ -327,12 +327,12 @@ export default function NetworkOpportunitiesPage() {
                         <ShareLinkButton
                           url={shareUrl}
                           title={job.title}
-                          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-bold leading-none text-[#172b63]"
+                          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-bold leading-none text-[#2a4570]"
                         />
                         <button
                           type="button"
                           onClick={() => void copy(key, shareUrl)}
-                          className="inline-flex items-center gap-1 rounded-full bg-[#172b63] px-3 py-1.5 text-xs font-bold text-white"
+                          className="inline-flex items-center gap-1 rounded-full bg-[#2a4570] px-3 py-1.5 text-xs font-bold text-white"
                         >
                           {copiedKey === key ? (
                             <>

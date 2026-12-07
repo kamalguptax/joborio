@@ -40,7 +40,7 @@ class JobActivityController extends Controller
         ]);
 
         $eventType = $data['action'] === 'apply' ? 'job_apply' : 'click';
-        $windowStart = now()->subMinutes((int) config('joborio.click_dedup_minutes', 10));
+        $windowStart = now()->subMinutes((int) config('upclift.click_dedup_minutes', 10));
         $source = $data['source'] ?? ($data['action'] === 'apply' ? 'creator_apply' : 'creator_view');
         $metaBase = [
             'reference_id' => $data['reference_id'],

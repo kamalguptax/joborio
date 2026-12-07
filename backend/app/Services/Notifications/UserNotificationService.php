@@ -2,7 +2,7 @@
 
 namespace App\Services\Notifications;
 
-use App\Mail\JobOrioNotificationMail;
+use App\Mail\UpcliftNotificationMail;
 use App\Models\User;
 use App\Models\UserNotification;
 use Illuminate\Support\Facades\Log;
@@ -25,7 +25,7 @@ class UserNotificationService
             'meta' => $meta,
         ]);
 
-        Log::info('joborio.notification', [
+        Log::info('upclift.notification', [
             'user_id' => $user->id,
             'type' => $type,
             'title' => $title,
@@ -34,6 +34,53 @@ class UserNotificationService
         $this->sendEmailIfEnabled($user, $type, $title, $body);
 
         return $row;
+    }
+
+    /**
+     * Same in-app notification for many users in a few bulk inserts (no email).
+     * Used for broadcasts such as "a new campaign is live".
+     *
+     * @param  iterable<int>  $userIds
+     */
+    public function notifyMany(
+        iterable $userIds,
+        string $type,
+        string $title,
+        string $body,
+        array $meta = [],
+    ): int {
+        $now = now();
+        $json = json_encode($meta);
+        $count = 0;
+        $batch = [];
+
+        $flush = function () use (&$batch, &$count) {
+            if ($batch !== []) {
+                UserNotification::query()->insert($batch);
+                $count += count($batch);
+                $batch = [];
+            }
+        };
+
+        foreach (collect($userIds)->unique() as $userId) {
+            $batch[] = [
+                'user_id' => (int) $userId,
+                'type' => $type,
+                'title' => $title,
+                'body' => $body,
+                'meta' => $json,
+                'read_at' => null,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+
+            if (count($batch) >= 500) {
+                $flush();
+            }
+        }
+        $flush();
+
+        return $count;
     }
 
     public function notifyCreatorUser(
@@ -53,7 +100,7 @@ class UserNotificationService
 
     private function sendEmailIfEnabled(User $user, string $type, string $title, string $body): void
     {
-        if (! config('joborio.notifications.email_enabled', true)) {
+        if (! config('upclift.notifications.email_enabled', true)) {
             return;
         }
 
@@ -61,15 +108,15 @@ class UserNotificationService
             return;
         }
 
-        $skip = config('joborio.notifications.email_skip_types', []);
+        $skip = config('upclift.notifications.email_skip_types', []);
         if (in_array($type, $skip, true)) {
             return;
         }
 
         try {
-            Mail::to($user->email)->send(new JobOrioNotificationMail($title, $body, $type));
+            Mail::to($user->email)->send(new UpcliftNotificationMail($title, $body, $type));
         } catch (\Throwable $e) {
-            Log::warning('joborio.notification_email_failed', [
+            Log::warning('upclift.notification_email_failed', [
                 'user_id' => $user->id,
                 'type' => $type,
                 'error' => $e->getMessage(),

@@ -27,7 +27,7 @@ import { formatMoney } from "@/lib/money";
 import { StatCardsSkeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
 
-type RangeKey = "1d" | "yesterday" | "3d" | "7d" | "30d" | "all";
+type RangeKey = "1d" | "yesterday" | "3d" | "7d" | "30d" | "all" | "custom";
 type CampaignKey =
   | "all"
   | "ppc"
@@ -37,7 +37,7 @@ type CampaignKey =
   | "ppe"
   | "branding";
 
-const RANGE_LABEL: Record<Exclude<RangeKey, "all">, string> = {
+const RANGE_LABEL: Record<Exclude<RangeKey, "all" | "custom">, string> = {
   "1d": "Today",
   yesterday: "Yesterday",
   "3d": "3 days",
@@ -54,6 +54,44 @@ const DEFAULT_CAMPAIGN_FILTERS: Array<{ id: CampaignKey; label: string }> = [
   { id: "ppe", label: "Post promote (PPE)" },
   { id: "branding", label: "Brand awareness" },
 ];
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+/** Local-date YYYY-MM-DD (not UTC, so "today" is the creator's today). */
+function toDateInput(d: Date): string {
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+/** Longest range the date picker allows. */
+const MAX_RANGE_MONTHS = 3;
+
+function parseDateInput(iso: string): Date {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+}
+
+/** iso ± n months, clamped to month length (31 Mar - 1 month = 28/29 Feb). */
+function shiftMonths(iso: string, n: number): string {
+  const d = parseDateInput(iso);
+  const day = d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + n);
+  const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(day, last));
+  return toDateInput(d);
+}
+
+function minDate(a: string, b: string): string {
+  return a <= b ? a : b;
+}
+
+function shortDate(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || !m || !d) return iso;
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
 
 function formatClickTime(value?: string): string {
   if (!value) return "time unknown";
@@ -166,7 +204,7 @@ function ReferralMiniCard({
 
   return (
     <div className="relative w-full overflow-hidden rounded-2xl bg-gradient-to-br from-white/20 via-white/10 to-white/5 p-px shadow-[0_18px_40px_-20px_rgba(0,0,0,0.6)] sm:flex-1 xl:w-72 xl:flex-none">
-      <div className="relative h-full rounded-[15px] bg-[#101a55]/80 p-3.5 backdrop-blur-xl">
+      <div className="relative h-full rounded-[15px] bg-[#102e55]/80 p-3.5 backdrop-blur-xl">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full bg-fuchsia-500/30 blur-3xl"
@@ -207,7 +245,7 @@ function ReferralMiniCard({
             className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
               copied
                 ? "bg-emerald-400 text-emerald-950"
-                : "bg-white text-[#0B3D91] hover:bg-indigo-50"
+                : "bg-white text-[#01306f] hover:bg-indigo-50"
             }`}
           >
             {copied ? (
@@ -245,6 +283,13 @@ export default function CreatorDashboardPage() {
   const [data, setData] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [range, setRange] = useState<RangeKey>("1d");
+  // Date picker (range === "custom"): inclusive from / to, default = this month so far.
+  const [customFrom, setCustomFrom] = useState(() => {
+    const n = new Date();
+    return toDateInput(new Date(n.getFullYear(), n.getMonth(), 1));
+  });
+  const [customTo, setCustomTo] = useState(() => toDateInput(new Date()));
+  const customReady = range === "custom" && !!customFrom && !!customTo;
   const [campaign, setCampaign] = useState<CampaignKey>("all");
   const [trafficQuery, setTrafficQuery] = useState("");
   const [trafficStatus, setTrafficStatus] = useState<
@@ -260,7 +305,10 @@ export default function CreatorDashboardPage() {
 
   useEffect(() => {
     const load = () => {
-      fetchCreatorDashboard()
+      fetchCreatorDashboard(
+        "all",
+        customReady ? { from: customFrom, to: customTo } : null,
+      )
         .then(setData)
         .catch(() =>
           setError("Could not load dashboard. Complete onboarding first."),
@@ -269,7 +317,7 @@ export default function CreatorDashboardPage() {
     load();
     window.addEventListener("focus", load);
     return () => window.removeEventListener("focus", load);
-  }, []);
+  }, [customReady, customFrom, customTo]);
 
   useEffect(() => {
     if (skipCampaignScroll.current) {
@@ -557,7 +605,7 @@ export default function CreatorDashboardPage() {
   }, [filteredTraffic]);
 
   const trafficFilterField =
-    "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-[#172b63] outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10";
+    "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-[#2a4570] outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10";
   const trafficLabel =
     "block text-[11px] font-semibold uppercase tracking-wide text-slate-400";
   const trafficControl = `${trafficFilterField} h-10`;
@@ -603,6 +651,7 @@ export default function CreatorDashboardPage() {
     if (range === "3d") return metrics.clicks_3d ?? 0;
     if (range === "7d") return metrics.clicks_7d ?? 0;
     if (range === "30d") return metrics.clicks_30d ?? metrics.clicks_7d ?? 0;
+    if (range === "custom") return metrics.clicks_range ?? 0;
     return metrics.clicks ?? 0;
   }, [metrics, range]);
 
@@ -612,6 +661,7 @@ export default function CreatorDashboardPage() {
     if (range === "3d") return metrics.registrations_3d ?? 0;
     if (range === "7d") return metrics.registrations_7d ?? 0;
     if (range === "30d") return metrics.registrations_30d ?? metrics.registrations ?? 0;
+    if (range === "custom") return metrics.registrations_range ?? 0;
     return metrics.registrations ?? 0;
   }, [metrics, range]);
 
@@ -665,6 +715,15 @@ export default function CreatorDashboardPage() {
     },
   ];
 
+  const rangeText =
+    range === "all"
+      ? ""
+      : range === "custom"
+        ? customFrom === customTo
+          ? shortDate(customFrom)
+          : `${shortDate(customFrom)} – ${shortDate(customTo)}`
+        : RANGE_LABEL[range];
+
   const statCards: Array<{
     label: string;
     value: string | number;
@@ -674,7 +733,7 @@ export default function CreatorDashboardPage() {
     cta: string;
   }> = [
     {
-      label: range === "all" ? "Verified clicks" : `Clicks · ${RANGE_LABEL[range]}`,
+      label: range === "all" ? "Verified clicks" : `Clicks · ${rangeText}`,
       value: rangeClicks,
       icon: MousePointerClick,
       tone: "from-blue-500 to-blue-600",
@@ -685,7 +744,7 @@ export default function CreatorDashboardPage() {
       label: "All-time clicks",
       value: metrics.clicks ?? 0,
       icon: TrendingUp,
-      tone: "from-purple-500 to-purple-600",
+      tone: "from-blue-500 to-blue-600",
       href: "/creator/performance",
       cta: "View performance →",
     },
@@ -693,15 +752,15 @@ export default function CreatorDashboardPage() {
       label: "Duplicate clicks",
       value: metrics.clicks_duplicate ?? 0,
       icon: MousePointerClick,
-      tone: "from-amber-500 to-orange-600",
+      tone: "from-blue-500 to-blue-600",
       href: "/creator/earnings#clicks",
       cta: "View clicks →",
     },
     {
-      label: range === "all" ? "Registrations" : `Regs · ${RANGE_LABEL[range]}`,
+      label: range === "all" ? "Registrations" : `Regs · ${rangeText}`,
       value: rangeRegs,
       icon: UserPlus,
-      tone: "from-pink-500 to-pink-600",
+      tone: "from-blue-500 to-blue-600",
       href: "/creator/registrations",
       cta: "View regs →",
     },
@@ -709,7 +768,7 @@ export default function CreatorDashboardPage() {
       label: "Pending verify",
       value: metrics.registrations_pending ?? 0,
       icon: ArrowUpRight,
-      tone: "from-slate-500 to-slate-600",
+      tone: "from-blue-500 to-blue-600",
       href: "/creator/registrations",
       cta: "View regs →",
     },
@@ -717,7 +776,7 @@ export default function CreatorDashboardPage() {
       label: "Total earning",
       value: formatMoney(totalEarning, currencyCode),
       icon: Wallet,
-      tone: "from-emerald-500 to-teal-600",
+      tone: "from-blue-500 to-blue-600",
       href: "/creator/earnings",
       cta: "Open ledger →",
     },
@@ -739,8 +798,8 @@ export default function CreatorDashboardPage() {
       <PageHeader title="Dashboard" />
 
       <section
-        className="relative isolate mb-6 overflow-hidden rounded-3xl p-6 text-white shadow-[0_28px_60px_-34px_rgba(10,61,145,0.75)] sm:p-8"
-        style={{ backgroundImage: "linear-gradient(135deg, #0A2150 0%, #0B3D91 48%, #0A3D91 100%)" }}
+        className="relative isolate mb-6 overflow-hidden rounded-3xl p-6 text-white shadow-[0_28px_60px_-34px_rgba(1,48,111,0.75)] sm:p-8"
+        style={{ backgroundImage: "linear-gradient(135deg, #041b55 0%, #01306f 48%, #01306f 100%)" }}
       >
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
           <div className="absolute -right-16 -top-20 h-64 w-64 rounded-full bg-violet-500/35 blur-[90px]" />
@@ -792,7 +851,7 @@ export default function CreatorDashboardPage() {
           <select
             value={campaign}
             onChange={(e) => setCampaign(e.target.value as CampaignKey)}
-            className="min-h-0 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-[#172b63] outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-500/10"
+            className="min-h-0 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-[#2a4570] outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-500/10"
           >
             {campaignFilters.map((opt) => (
               <option key={opt.id} value={opt.id}>
@@ -808,7 +867,7 @@ export default function CreatorDashboardPage() {
           <select
             value={range}
             onChange={(e) => setRange(e.target.value as RangeKey)}
-            className="min-h-0 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-[#172b63] outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-500/10"
+            className="min-h-0 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-[#2a4570] outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-500/10"
           >
             <option value="1d">Today</option>
             <option value="yesterday">Yesterday</option>
@@ -816,8 +875,57 @@ export default function CreatorDashboardPage() {
             <option value="7d">Last 7 days</option>
             <option value="30d">Last 30 days</option>
             <option value="all">All time</option>
+            <option value="custom">Pick dates…</option>
           </select>
         </label>
+        {range === "custom" ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1.5">
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                From
+              </span>
+              <input
+                type="date"
+                value={customFrom}
+                min={customTo ? shiftMonths(customTo, -MAX_RANGE_MONTHS) : undefined}
+                max={customTo || toDateInput(new Date())}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (!v) return;
+                  setCustomFrom(v);
+                  // Keep the range inside 3 months: pull "To" back if needed.
+                  const limit = minDate(shiftMonths(v, MAX_RANGE_MONTHS), toDateInput(new Date()));
+                  if (!customTo || customTo < v || customTo > limit) setCustomTo(limit);
+                }}
+                className="min-h-0 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-[#2a4570] outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-500/10"
+              />
+            </label>
+            <label className="flex items-center gap-1.5">
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                To
+              </span>
+              <input
+                type="date"
+                value={customTo}
+                min={customFrom || undefined}
+                max={
+                  customFrom
+                    ? minDate(shiftMonths(customFrom, MAX_RANGE_MONTHS), toDateInput(new Date()))
+                    : toDateInput(new Date())
+                }
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (!v) return;
+                  setCustomTo(v);
+                  // Keep the range inside 3 months: push "From" forward if needed.
+                  const floor = shiftMonths(v, -MAX_RANGE_MONTHS);
+                  if (!customFrom || customFrom > v || customFrom < floor) setCustomFrom(floor);
+                }}
+                className="min-h-0 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-[#2a4570] outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-500/10"
+              />
+            </label>
+          </div>
+        ) : null}
       </div>
 
       {creator?.approval_status && creator.approval_status !== "approved" ? (
@@ -848,7 +956,7 @@ export default function CreatorDashboardPage() {
               <Link
                 key={label}
                 href={href}
-                className="group relative block overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(10,33,80,0.04),0_14px_30px_-24px_rgba(10,33,80,0.3)] transition duration-200 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_22px_40px_-26px_rgba(10,95,207,0.45)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
+                className="group relative block overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(4,27,85,0.04),0_14px_30px_-24px_rgba(4,27,85,0.3)] transition duration-200 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_22px_40px_-26px_rgba(11,95,208,0.45)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
               >
                 <span
                   aria-hidden="true"
@@ -862,7 +970,7 @@ export default function CreatorDashboardPage() {
                     <Icon size={18} />
                   </div>
                 </div>
-                <p className="mt-3 text-[1.75rem] font-bold leading-none tracking-tight tabular-nums text-[#0A2150]">
+                <p className="mt-3 text-[1.75rem] font-bold leading-none tracking-tight tabular-nums text-[#041b55]">
                   {value}
                 </p>
                 <p className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-violet-700 opacity-80 transition group-hover:opacity-100">
@@ -928,7 +1036,7 @@ export default function CreatorDashboardPage() {
                     >
                       {type}
                     </p>
-                    <p className="mt-2 text-lg font-bold tabular-nums text-[#0A2150]">
+                    <p className="mt-2 text-lg font-bold tabular-nums text-[#041b55]">
                       {formatMoney(total, String(data?.currency ?? "USD"))}
                     </p>
                     <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
@@ -995,7 +1103,7 @@ export default function CreatorDashboardPage() {
                 <div className="min-w-0">
                   <h2
                     id="recent-traffic-heading"
-                    className="text-lg font-bold text-[#172b63]"
+                    className="text-lg font-bold text-[#2a4570]"
                   >
                     Recent traffic
                   </h2>
@@ -1110,7 +1218,7 @@ export default function CreatorDashboardPage() {
                     Icon: MousePointerClick,
                     card: "border-slate-200 bg-slate-50",
                     icon: "bg-white text-slate-500 ring-slate-200",
-                    text: "text-[#172b63]",
+                    text: "text-[#2a4570]",
                     sub: "text-slate-500",
                   },
                   {
@@ -1223,7 +1331,7 @@ export default function CreatorDashboardPage() {
                             >
                               <td className="px-4 py-3.5 align-middle">
                                 <p
-                                  className="line-clamp-2 font-semibold leading-snug text-[#172b63]"
+                                  className="line-clamp-2 font-semibold leading-snug text-[#2a4570]"
                                   title={row.title}
                                 >
                                   {row.title}
@@ -1243,7 +1351,7 @@ export default function CreatorDashboardPage() {
                                   </span>
                                 </p>
                               </td>
-                              <td className="px-4 py-3.5 text-right align-middle text-[15px] font-bold tabular-nums text-[#172b63]">
+                              <td className="px-4 py-3.5 text-right align-middle text-[15px] font-bold tabular-nums text-[#2a4570]">
                                 {row.click_count}
                               </td>
                               <td className="px-4 py-3.5 text-right align-middle">
@@ -1340,7 +1448,7 @@ export default function CreatorDashboardPage() {
                 <Link
                   key={m.href}
                   href={m.href}
-                  className="group rounded-2xl border border-slate-200 bg-white p-4 transition duration-200 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_18px_34px_-24px_rgba(10,95,207,0.45)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
+                  className="group rounded-2xl border border-slate-200 bg-white p-4 transition duration-200 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_18px_34px_-24px_rgba(11,95,208,0.45)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <p className="font-bold text-indigo-950">{m.title}</p>
@@ -1363,7 +1471,7 @@ export default function CreatorDashboardPage() {
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-violet-600">
                   Your performance
                 </p>
-                <h2 className="mt-1 text-lg font-bold text-[#0A2150]">
+                <h2 className="mt-1 text-lg font-bold text-[#041b55]">
                   @{creator?.handle || "creator"}
                 </h2>
                 <p className="mt-0.5 text-sm text-slate-500">{campaignLabel}</p>
@@ -1378,7 +1486,7 @@ export default function CreatorDashboardPage() {
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
                   Verified clicks
                 </p>
-                <p className="mt-1 text-2xl font-bold tabular-nums text-[#0A2150]">
+                <p className="mt-1 text-2xl font-bold tabular-nums text-[#041b55]">
                   {Number(rangeClicks).toLocaleString()}
                 </p>
               </div>
@@ -1386,7 +1494,7 @@ export default function CreatorDashboardPage() {
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
                   Registrations
                 </p>
-                <p className="mt-1 text-2xl font-bold tabular-nums text-[#0A2150]">
+                <p className="mt-1 text-2xl font-bold tabular-nums text-[#041b55]">
                   {Number(rangeRegs).toLocaleString()}
                 </p>
               </div>
@@ -1411,7 +1519,7 @@ export default function CreatorDashboardPage() {
             <div className="mt-5 flex flex-wrap gap-2">
               <Link
                 href="/creator/performance"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A2150] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#14306e]"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#041b55] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#2a4570]"
               >
                 Open performance
                 <ArrowUpRight size={16} aria-hidden="true" />

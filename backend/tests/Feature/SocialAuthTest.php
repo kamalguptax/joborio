@@ -35,7 +35,7 @@ class SocialAuthTest extends TestCase
 
         Socialite::shouldReceive('driver')->with('google')->andReturn($provider);
 
-        config(['joborio.frontend_url' => 'http://localhost:3000']);
+        config(['upclift.frontend_url' => 'http://localhost:3000']);
 
         $response = $this->get('/api/v1/auth/google/callback');
 

@@ -2,7 +2,7 @@ import Link from "next/link";
 
 /** Brand gradient kept inline so the band never depends on a generated class. */
 const BAND_BG =
-  "linear-gradient(135deg, #0A2150 0%, #0B3D91 42%, #0a4aa8 100%)";
+  "linear-gradient(135deg, #041b55 0%, #01306f 42%, #0849a8 100%)";
 
 function LinkIcon() {
   return (
@@ -33,11 +33,11 @@ function LinkPreview() {
       {/* soft halo behind the card */}
       <div className="absolute -inset-6 rounded-[40px] bg-violet-400/20 blur-3xl" />
 
-      <div className="relative rounded-3xl border border-white/15 bg-white/10 p-4 shadow-[0_30px_60px_-30px_rgba(5,10,40,0.8)] backdrop-blur-md transition duration-300 hover:-translate-y-1 motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:p-5 lg:-rotate-2 lg:hover:rotate-0">
+      <div className="relative rounded-3xl border border-white/15 bg-white/10 p-4 shadow-[0_30px_60px_-30px_rgba(2,15,51,0.8)] backdrop-blur-md transition duration-300 hover:-translate-y-1 motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:p-5 lg:-rotate-2 lg:hover:rotate-0">
         <div className="flex items-center justify-between">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-200">Your link</p>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
-            <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-400 text-[#0A2150]">
+            <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-400 text-[#041b55]">
               <CheckIcon />
             </span>
             Verified
@@ -85,11 +85,11 @@ export default function CtaBand({
     <section className="mx-auto w-full max-w-[1600px] px-4 pb-16 sm:px-8 md:pb-24 lg:px-10">
       <div
         className="relative isolate overflow-hidden rounded-[28px] px-5 py-10 text-white sm:rounded-[44px] sm:px-12 sm:py-16 lg:px-16 lg:py-20"
-        style={{ backgroundImage: BAND_BG, backgroundColor: "#0B3D91" }}
+        style={{ backgroundImage: BAND_BG, backgroundColor: "#01306f" }}
       >
         {/* Background depth */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-          <div className="absolute -left-20 -top-24 h-72 w-72 rounded-full bg-[#2563EB]/30 blur-[100px]" />
+          <div className="absolute -left-20 -top-24 h-72 w-72 rounded-full bg-[#0b5fd0]/30 blur-[100px]" />
           <div className="absolute -bottom-28 right-0 h-80 w-80 rounded-full bg-violet-500/35 blur-[110px]" />
           <div className="absolute inset-0 opacity-40 [background-image:radial-gradient(rgba(255,255,255,0.14)_1px,transparent_1px)] [background-size:26px_26px] [mask-image:radial-gradient(ellipse_at_30%_50%,black,transparent_75%)]" />
           <div className="absolute -right-24 top-1/2 h-[420px] w-[420px] -translate-y-1/2 rounded-full border border-white/10" />
@@ -112,7 +112,7 @@ export default function CtaBand({
               {label}
               <span
                 className="flex h-10 w-10 items-center justify-center rounded-full text-white transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none"
-                style={{ backgroundImage: "linear-gradient(135deg, #0A5FCF, #2563EB)" }}
+                style={{ backgroundImage: "linear-gradient(135deg, #0b5fd0, #0b5fd0)" }}
               >
                 <svg
                   className="h-4 w-4"

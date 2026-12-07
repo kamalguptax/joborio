@@ -58,7 +58,7 @@ export default function AdminPartnerDetail({
     return <p className="text-sm text-[#ff5d6c]">{error}</p>;
   }
   if (!payload) {
-    return <p className="text-sm text-[#626875]">Loading partner…</p>;
+    return <p className="text-sm text-[#7b8899]">Loading partner…</p>;
   }
 
   const u = payload.user as AdminUserRow;
@@ -186,7 +186,7 @@ export default function AdminPartnerDetail({
                 mid={st || undefined}
                 right={
                   c.net_usd != null ? (
-                    <span className="font-mono text-[12px] text-[#ffb27a]">
+                    <span className="font-mono text-[12px] text-[#8bb7ec]">
                       {money(Number(c.net_usd))}
                     </span>
                   ) : (
@@ -244,13 +244,13 @@ export default function AdminPartnerDetail({
         )}
         <Link
           href={adminUserPath(u.id)}
-          className="inline-flex items-center rounded-lg border border-[#2b2f38] bg-[#181b21] px-3.5 py-2 text-sm font-semibold text-[#ffb27a] hover:border-[#5a3217]"
+          className="inline-flex items-center rounded-lg border border-[#24303f] bg-[#101925] px-3.5 py-2 text-sm font-semibold text-[#8bb7ec] hover:border-[#5a3217]"
         >
           Full detail →
         </Link>
         <Link
           href={adminPath("/admin/activity/?panel=clicks")}
-          className="inline-flex items-center rounded-lg border border-[#2b2f38] bg-[#181b21] px-3.5 py-2 text-sm font-semibold text-[#9096a1] hover:text-[#ecedef]"
+          className="inline-flex items-center rounded-lg border border-[#24303f] bg-[#101925] px-3.5 py-2 text-sm font-semibold text-[#98a6b8] hover:text-[#ecf0f5]"
         >
           Conversions
         </Link>

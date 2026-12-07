@@ -6,10 +6,11 @@ export const SOCIAL_PLATFORMS = [
   { key: "telegram", label: "Telegram", placeholder: "https://t.me/yourchannel", base: "https://t.me/" },
   { key: "youtube", label: "YouTube", placeholder: "https://www.youtube.com/@you", base: "https://www.youtube.com/@" },
   { key: "whatsapp", label: "WhatsApp channel", placeholder: "https://whatsapp.com/channel/…", base: "" },
+  { key: "website", label: "Website", placeholder: "https://yourwebsite.com", base: "" },
 ] as const;
 
 export type SocialKey = (typeof SOCIAL_PLATFORMS)[number]["key"];
-export type SocialLinks = Partial<Record<SocialKey | "community" | "website", string>>;
+export type SocialLinks = Partial<Record<SocialKey | "community", string>>;
 
 /**
  * Turns what a creator typed into a safe https URL, or null.

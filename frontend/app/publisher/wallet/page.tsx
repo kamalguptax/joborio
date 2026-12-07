@@ -17,7 +17,7 @@ export default function PublisherWalletPage() {
     fetchPublisherWallet()
       .then((w) => {
         setWallet(w);
-        window.dispatchEvent(new Event("joborio:wallet-updated"));
+        window.dispatchEvent(new Event("upclift:wallet-updated"));
       })
       .catch((err) =>
         setError(

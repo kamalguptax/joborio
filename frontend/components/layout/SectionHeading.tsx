@@ -38,7 +38,7 @@ function withGradientWord(title: ReactNode, onDark: boolean): ReactNode {
   if (!last) return title;
   const gradient = onDark
     ? "bg-gradient-to-r from-sky-300 to-violet-300"
-    : "bg-gradient-to-r from-[#2563EB] to-[#7C3AED]";
+    : "bg-gradient-to-r from-[#0b5fd0] to-[#0b5fd0]";
   return (
     <>
       {words.length > 0 ? `${words.join(" ")} ` : null}
@@ -92,7 +92,7 @@ export default function SectionHeading({
           className={[
             "text-page-hero",
             eyebrow ? "mt-3" : "",
-            onDark ? "text-white" : "text-[#0A2150]",
+            onDark ? "text-white" : "text-[#041b55]",
             centered ? "mx-auto" : "",
             titleClassName,
           ]
@@ -169,7 +169,7 @@ export default function SectionHeading({
           "relative text-balance font-extrabold leading-[1.1] tracking-tight",
           SIZE[size],
           eyebrow ? "mt-5" : "",
-          onDark ? "text-white" : "text-[#0A1F5C]",
+          onDark ? "text-white" : "text-[#041b55]",
           centered ? "mx-auto" : "",
           titleClassName,
         ]
@@ -184,7 +184,7 @@ export default function SectionHeading({
           className={[
             "relative mt-4 text-base leading-7 sm:text-lg sm:leading-8",
             hasOwnMaxWidth ? "" : "max-w-2xl",
-            onDark ? "text-slate-300" : "text-[#5E5E74]",
+            onDark ? "text-slate-300" : "text-[#5e6874]",
             centered ? "mx-auto" : "",
             descriptionClassName,
           ]
@@ -203,7 +203,7 @@ export default function SectionHeading({
           <span className={`h-1 w-10 rounded-full ${onDark ? "bg-white/25" : "bg-violet-200"}`} />
           <span
             className={`h-1 w-16 rounded-full bg-gradient-to-r ${
-              onDark ? "from-sky-300 to-violet-300" : "from-[#2563EB] to-[#7C3AED]"
+              onDark ? "from-sky-300 to-violet-300" : "from-[#0b5fd0] to-[#0b5fd0]"
             }`}
           />
         </div>

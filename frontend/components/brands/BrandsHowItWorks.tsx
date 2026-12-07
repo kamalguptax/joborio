@@ -37,28 +37,28 @@ import SectionHeading from "@/components/layout/SectionHeading";
 /*  Illustrations (same style as the creator / publisher art)          */
 /* ------------------------------------------------------------------ */
 
-const BLUE = "#2563EB";
-const LIGHT = "#DBE9FF";
-const PALE = "#EEF5FF";
-const STROKE = "#BCD6FF";
+const BLUE = "#0b5fd0";
+const LIGHT = "#d2e5fd";
+const PALE = "#eef5fd";
+const STROKE = "#b6d4fc";
 
 function Scene({ alt, children }: { alt: string; children: ReactNode }) {
   return (
     <svg viewBox="0 0 240 180" role="img" aria-label={alt} className="h-full w-full">
-      <ellipse cx="120" cy="168" rx="86" ry="8" fill="#0a5fcf" opacity=".08" />
+      <ellipse cx="120" cy="168" rx="86" ry="8" fill="#0b5fd0" opacity=".08" />
       {children}
       <defs>
         <linearGradient id="bw-a" x1="0" y1="0" x2="1" y2="1">
-          <stop stopColor="#0A5FCF" />
-          <stop offset="1" stopColor="#2563EB" />
+          <stop stopColor="#0b5fd0" />
+          <stop offset="1" stopColor="#0b5fd0" />
         </linearGradient>
         <linearGradient id="bw-v" x1="0" y1="0" x2="1" y2="1">
-          <stop stopColor="#8B5CF6" />
-          <stop offset="1" stopColor="#6D28D9" />
+          <stop stopColor="#0b5fd0" />
+          <stop offset="1" stopColor="#2875d9" />
         </linearGradient>
         <linearGradient id="bw-g" x1="0" y1="0" x2="0" y2="1">
-          <stop stopColor="#FFD86B" />
-          <stop offset="1" stopColor="#F59E0B" />
+          <stop stopColor="#ffd86b" />
+          <stop offset="1" stopColor="#f59e0b" />
         </linearGradient>
       </defs>
     </svg>
@@ -78,7 +78,7 @@ function Tick({ x, y, r = 14 }: { x: number; y: number; r?: number }) {
   const k = r / 14;
   return (
     <g>
-      <circle cx={x} cy={y} r={r} fill="#22C55E" stroke="#fff" strokeWidth={3} />
+      <circle cx={x} cy={y} r={r} fill="#22c55e" stroke="#fff" strokeWidth={3} />
       <path
         d={`M${x - 6 * k} ${y + 0.5 * k}l${4 * k} ${4 * k} ${8 * k}-${9 * k}`}
         stroke="#fff"
@@ -96,14 +96,14 @@ const art = {
   campaign: (alt: string) => (
     <Scene alt={alt}>
       <path d="M56 78l76-38v96l-76-38z" fill="url(#bw-a)" />
-      <rect x="40" y="70" width="26" height="32" rx="8" fill="#1D4ED8" />
-      <path d="M64 108l12 40a6 6 0 0 0 10-2l-6-34z" fill="#1D4ED8" />
-      <path d="M150 62l22-10M154 88h28M150 114l22 10" stroke="#F59E0B" strokeWidth="5" strokeLinecap="round" />
+      <rect x="40" y="70" width="26" height="32" rx="8" fill="#0849a8" />
+      <path d="M64 108l12 40a6 6 0 0 0 10-2l-6-34z" fill="#0849a8" />
+      <path d="M150 62l22-10M154 88h28M150 114l22 10" stroke="#f59e0b" strokeWidth="5" strokeLinecap="round" />
       <rect x="150" y="124" width="52" height="30" rx="9" fill="#fff" stroke={STROKE} strokeWidth="2" />
       <text x="176" y="144" textAnchor="middle" fontSize="12" fontWeight="800" fill={BLUE}>
         PPC
       </text>
-      <circle cx="196" cy="40" r="3.5" fill="#8B5CF6" />
+      <circle cx="196" cy="40" r="3.5" fill="#0b5fd0" />
       <circle cx="52" cy="40" r="3" fill="#F43F5E" />
     </Scene>
   ),
@@ -113,12 +113,12 @@ const art = {
     <Scene alt={alt}>
       <path d="M120 88L58 52M120 88L182 52M120 88L58 128M120 88L182 128" stroke={STROKE} strokeWidth="3" strokeDasharray="4 5" strokeLinecap="round" />
       <Person x={58} y={62} s={1.05} />
-      <Person x={182} y={62} s={1.05} fill="#60A5FA" />
-      <Person x={58} y={138} s={1.05} fill="#60A5FA" />
+      <Person x={182} y={62} s={1.05} fill="#8bb7ec" />
+      <Person x={58} y={138} s={1.05} fill="#8bb7ec" />
       <Person x={182} y={138} s={1.05} />
       <circle cx="120" cy="88" r="28" fill="url(#bw-v)" />
       <path d="M120 70l4 11 11 4-11 4-4 11-4-11-11-4 11-4z" fill="#fff" />
-      <path d="M144 66l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#FDE68A" />
+      <path d="M144 66l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#fde68a" />
     </Scene>
   ),
 
@@ -132,7 +132,7 @@ const art = {
       <circle cx="120" cy="88" r="22" fill="#fff" />
       <circle cx="120" cy="88" r="10" fill={LIGHT} stroke={BLUE} strokeWidth="3" />
       <Person x={44} y={138} s={0.9} />
-      <Person x={196} y={138} s={0.9} fill="#60A5FA" />
+      <Person x={196} y={138} s={0.9} fill="#8bb7ec" />
       <path d="M62 128L92 114M178 128L148 114" stroke={STROKE} strokeWidth="3" strokeDasharray="4 5" strokeLinecap="round" />
       <Tick x={190} y={40} />
     </Scene>
@@ -141,13 +141,13 @@ const art = {
   /* 04 - launch faster (within 12 hours) */
   launch: (alt: string) => (
     <Scene alt={alt}>
-      <circle cx="56" cy="52" r="3.5" fill="#8B5CF6" />
+      <circle cx="56" cy="52" r="3.5" fill="#0b5fd0" />
       <circle cx="196" cy="116" r="3" fill="#F43F5E" />
-      <circle cx="40" cy="108" r="2.5" fill="#22C55E" />
+      <circle cx="40" cy="108" r="2.5" fill="#22c55e" />
       <g transform="translate(120 84) rotate(38)">
-        <path d="M-12 38C-6 54 6 54 12 38z" fill="#F59E0B" />
-        <path d="M-6 38C-3 48 3 48 6 38z" fill="#FDE68A" />
-        <path d="M-14 12L-30 34l16-4zM14 12l16 22-16-4z" fill="#1D4ED8" />
+        <path d="M-12 38C-6 54 6 54 12 38z" fill="#f59e0b" />
+        <path d="M-6 38C-3 48 3 48 6 38z" fill="#fde68a" />
+        <path d="M-14 12L-30 34l16-4zM14 12l16 22-16-4z" fill="#0849a8" />
         <path d="M0-46C16-32 20-8 14 22H-14C-20-8-16-32 0-46z" fill="#fff" stroke={BLUE} strokeWidth="3" strokeLinejoin="round" />
         <path d="M0-46C8-40 12-34 13-28H-13C-12-34-8-40 0-46z" fill="url(#bw-a)" />
         <circle cx="0" cy="-6" r="9" fill={LIGHT} stroke={BLUE} strokeWidth="3" />
@@ -155,7 +155,7 @@ const art = {
       <rect x="150" y="120" width="64" height="30" rx="15" fill="#fff" stroke={STROKE} strokeWidth="2" />
       <circle cx="166" cy="135" r="8" fill="none" stroke={BLUE} strokeWidth="2.5" />
       <path d="M166 130v5l3 2" stroke={BLUE} strokeWidth="2.5" strokeLinecap="round" fill="none" />
-      <text x="192" y="139" textAnchor="middle" fontSize="11" fontWeight="800" fill="#0A2150">
+      <text x="192" y="139" textAnchor="middle" fontSize="11" fontWeight="800" fill="#041b55">
         12 hrs
       </text>
     </Scene>
@@ -168,15 +168,15 @@ const art = {
       <rect x="30" y="22" width="180" height="26" rx="18" fill={PALE} />
       <rect x="30" y="36" width="180" height="12" fill={PALE} />
       <circle cx="46" cy="35" r="4" fill="#F43F5E" />
-      <circle cx="58" cy="35" r="4" fill="#F59E0B" />
-      <circle cx="70" cy="35" r="4" fill="#22C55E" />
+      <circle cx="58" cy="35" r="4" fill="#f59e0b" />
+      <circle cx="70" cy="35" r="4" fill="#22c55e" />
       {[34, 52, 44, 70, 62, 88].map((h, i) => (
         <rect key={i} x={48 + i * 22} y={134 - h} width="13" height={h} rx="5" fill={i === 5 ? "url(#bw-a)" : LIGHT} />
       ))}
-      <path d="M54 104l22-12 22 6 22-22 22 8 20-22" stroke="#1FD6BF" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <path d="M54 104l22-12 22 6 22-22 22 8 20-22" stroke="#2a7de1" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
       <rect x="170" y="58" width="30" height="52" rx="8" fill={PALE} stroke={STROKE} strokeWidth="2" />
       <path d="M177 72h16M177 84h16M177 96h10" stroke={BLUE} strokeWidth="3" strokeLinecap="round" />
-      <path d="M185 148v14M178 156l7 7 7-7" stroke="#22C55E" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <path d="M185 148v14M178 156l7 7 7-7" stroke="#22c55e" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
     </Scene>
   ),
 
@@ -187,12 +187,12 @@ const art = {
       <circle cx="120" cy="82" r="38" fill="url(#bw-a)" />
       <path d="M102 83l12 12 26-27" stroke="#fff" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
       <rect x="22" y="40" width="48" height="26" rx="13" fill="#fff" stroke={STROKE} strokeWidth="2" />
-      <rect x="38" y="48" width="5" height="10" rx="2" fill="#F59E0B" />
-      <rect x="47" y="48" width="5" height="10" rx="2" fill="#F59E0B" />
+      <rect x="38" y="48" width="5" height="10" rx="2" fill="#f59e0b" />
+      <rect x="47" y="48" width="5" height="10" rx="2" fill="#f59e0b" />
       <rect x="170" y="40" width="48" height="26" rx="13" fill="#fff" stroke={STROKE} strokeWidth="2" />
       <path d="M182 46v14M190 50v10M198 44v16" stroke={BLUE} strokeWidth="3" strokeLinecap="round" />
       <rect x="146" y="128" width="64" height="28" rx="14" fill="#fff" stroke={STROKE} strokeWidth="2" />
-      <text x="178" y="146" textAnchor="middle" fontSize="11" fontWeight="800" fill="#0A2150">
+      <text x="178" y="146" textAnchor="middle" fontSize="11" fontWeight="800" fill="#041b55">
         24 hrs
       </text>
     </Scene>
@@ -324,15 +324,15 @@ function WhyChoose() {
           {reasons.map(({ title, note, icon: Icon }) => (
             <li
               key={title}
-              className="group flex min-w-0 items-center gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(10,33,80,0.04),0_14px_30px_-24px_rgba(10,33,80,0.3)] transition duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_22px_40px_-28px_rgba(10,95,207,0.45)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:p-5"
+              className="group flex min-w-0 items-center gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(4,27,85,0.04),0_14px_30px_-24px_rgba(4,27,85,0.3)] transition duration-300 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-[0_22px_40px_-28px_rgba(11,95,208,0.45)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:p-5"
             >
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#E6F0FF] to-[#ECE8FF] text-[#2563EB] transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#e7f1fe] to-[#e4effe] text-[#0b5fd0] transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none">
                 <Icon size={24} aria-hidden="true" />
               </span>
               <span className="min-w-0">
-                <span className="block text-[15px] font-bold leading-snug text-[#0A2150]">{title}</span>
+                <span className="block text-[15px] font-bold leading-snug text-[#041b55]">{title}</span>
                 {note ? (
-                  <span className="mt-1 block text-xs leading-4 text-[#5E5E74]">{note}</span>
+                  <span className="mt-1 block text-xs leading-4 text-[#5e6874]">{note}</span>
                 ) : null}
               </span>
             </li>
@@ -342,7 +342,7 @@ function WhyChoose() {
         <div className="mt-10 flex justify-center">
           <Link
             href="/brand/register"
-            className="btn-tap group inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#0A5FCF] to-[#2563EB] px-8 text-[15px] font-semibold text-white shadow-[0_14px_30px_-14px_rgba(31,115,230,0.8)] transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 sm:w-auto"
+            className="btn-tap group inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0b5fd0] px-8 text-[15px] font-semibold text-white shadow-[0_14px_30px_-14px_rgba(27,108,200,0.8)] transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 sm:w-auto"
           >
             Start Your Campaign
             <ArrowRight size={17} aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-0.5" />

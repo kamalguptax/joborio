@@ -64,26 +64,26 @@ const tones = [
   {
     chip: "bg-violet-100 text-violet-600",
     open: "from-violet-50 to-indigo-50 border-violet-200",
-    bar: "from-[#0A5FCF] to-[#2563EB]",
+    bar: "from-[#0b5fd0] to-[#0b5fd0]",
   },
   {
-    chip: "bg-sky-100 text-sky-600",
-    open: "from-sky-50 to-blue-50 border-sky-200",
-    bar: "from-sky-400 to-blue-500",
+    chip: "bg-blue-100 text-blue-600",
+    open: "from-blue-50 to-blue-50 border-blue-200",
+    bar: "from-blue-400 to-blue-500",
   },
   {
-    chip: "bg-orange-100 text-orange-600",
-    open: "from-orange-50 to-amber-50 border-orange-200",
-    bar: "from-orange-400 to-amber-500",
+    chip: "bg-blue-100 text-blue-600",
+    open: "from-blue-50 to-blue-50 border-blue-200",
+    bar: "from-blue-400 to-blue-500",
   },
   {
-    chip: "bg-emerald-100 text-emerald-600",
-    open: "from-emerald-50 to-teal-50 border-emerald-200",
-    bar: "from-emerald-400 to-teal-500",
+    chip: "bg-blue-100 text-blue-600",
+    open: "from-blue-50 to-blue-50 border-blue-200",
+    bar: "from-blue-400 to-blue-500",
   },
 ] as const;
 
-const ctaBg = { backgroundImage: "linear-gradient(135deg, #0A2150 0%, #0B3D91 48%, #0A3D91 100%)" };
+const ctaBg = { backgroundImage: "linear-gradient(135deg, #041b55 0%, #01306f 48%, #01306f 100%)" };
 
 type Props = {
   /** Questions to show. Defaults to the main Upclift FAQ. */
@@ -120,7 +120,7 @@ export default function FAQSection({
     >
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
         <div className="absolute -left-24 top-10 h-64 w-64 rounded-full bg-violet-300/20 blur-3xl" />
-        <div className="absolute -right-24 bottom-10 h-72 w-72 rounded-full bg-sky-300/20 blur-3xl" />
+        <div className="absolute -right-24 bottom-10 h-72 w-72 rounded-full bg-blue-300/20 blur-3xl" />
       </div>
 
       <div className="relative mx-auto grid max-w-[1400px] gap-8 px-4 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:gap-12 xl:gap-20">
@@ -136,7 +136,7 @@ export default function FAQSection({
 
           {cta ? (
             <div
-              className="relative mt-8 hidden max-w-sm overflow-hidden rounded-3xl p-6 text-white shadow-[0_24px_50px_-30px_rgba(10,61,145,0.8)] lg:block"
+              className="relative mt-8 hidden max-w-sm overflow-hidden rounded-3xl p-6 text-white shadow-[0_24px_50px_-30px_rgba(1,48,111,0.8)] lg:block"
               style={ctaBg}
             >
               <div
@@ -150,7 +150,7 @@ export default function FAQSection({
                 ) : null}
                 <Link
                   href={cta.href}
-                  className="mt-5 inline-flex min-h-11 items-center rounded-full bg-white px-6 text-sm font-semibold text-[#0A3D91] transition hover:bg-indigo-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="mt-5 inline-flex min-h-11 items-center rounded-full bg-white px-6 text-sm font-semibold text-[#01306f] transition hover:bg-indigo-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                   {cta.label}
                 </Link>
@@ -173,7 +173,7 @@ export default function FAQSection({
                   key={faq.question}
                   className={`relative overflow-hidden rounded-3xl border transition-all duration-300 ${
                     isOpen
-                      ? `bg-gradient-to-br ${tone.open} shadow-[0_18px_40px_-28px_rgba(10,61,145,0.45)]`
+                      ? `bg-gradient-to-br ${tone.open} shadow-[0_18px_40px_-28px_rgba(1,48,111,0.45)]`
                       : "border-slate-200/80 bg-white shadow-sm hover:border-violet-200 hover:shadow-md"
                   }`}
                 >
@@ -190,9 +190,9 @@ export default function FAQSection({
                       onClick={() => toggle(i)}
                       aria-expanded={isOpen}
                       aria-controls={panelId}
-                      className="flex w-full items-center justify-between gap-4 rounded-3xl px-5 py-5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A5FCF] sm:px-8 sm:py-6"
+                      className="flex w-full items-center justify-between gap-4 rounded-3xl px-5 py-5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0b5fd0] sm:px-8 sm:py-6"
                     >
-                      <span className="text-base font-semibold leading-snug text-[#0A2150] sm:text-lg">
+                      <span className="text-base font-semibold leading-snug text-[#041b55] sm:text-lg">
                         {faq.question}
                       </span>
                       <span
@@ -234,7 +234,7 @@ export default function FAQSection({
               <p className="text-base font-semibold">{cta.title}</p>
               <Link
                 href={cta.href}
-                className="inline-flex min-h-11 items-center rounded-full bg-white px-6 text-sm font-semibold text-[#0A3D91] transition hover:bg-indigo-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="inline-flex min-h-11 items-center rounded-full bg-white px-6 text-sm font-semibold text-[#01306f] transition hover:bg-indigo-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 {cta.label}
               </Link>

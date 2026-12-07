@@ -32,8 +32,8 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
-        <env name="JOBORIO_PPR_ALLOW_NANO" value="true"/>
-        <env name="JOBORIO_EMPLOYER_PROGRAMS_AUTO_ACTIVATE" value="false"/>
+        <env name="UPCLIFT_PPR_ALLOW_NANO" value="true"/>
+        <env name="UPCLIFT_EMPLOYER_PROGRAMS_AUTO_ACTIVATE" value="false"/>
         <env name="TURNSTILE_SITE_KEY" value=""/>
         <env name="TURNSTILE_SECRET_KEY" value=""/>
     </php>

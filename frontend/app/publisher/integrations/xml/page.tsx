@@ -91,19 +91,19 @@ export default function PublisherXmlIntegrationPage() {
 
       {data ? (
         <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-bold text-[#172b63]">Your XML feed URL</h2>
+          <h2 className="text-lg font-bold text-[#2a4570]">Your XML feed URL</h2>
           <p className="mt-1 text-sm text-slate-500">
             Partner XML contracts are not fabricated — use when a feed is
             provisioned for this publisher.
           </p>
           <div className="mt-4 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3">
-            <p className="break-all font-mono text-sm font-medium text-[#172b63]">
+            <p className="break-all font-mono text-sm font-medium text-[#2a4570]">
               {data.xml_feed_hint}
             </p>
             <button
               type="button"
               onClick={() => void copyUrl()}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#172b63] px-4 py-2 text-xs font-bold text-white"
+              className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#2a4570] px-4 py-2 text-xs font-bold text-white"
             >
               {copied ? <Check size={14} /> : <Copy size={14} />}
               {copied ? "Copied" : "Copy URL"}

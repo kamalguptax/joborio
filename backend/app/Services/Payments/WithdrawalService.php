@@ -14,6 +14,7 @@ use App\Services\Notifications\UserNotificationService;
 use App\Services\Platform\PlatformSettingsService;
 use App\Services\Publishers\PublisherLedgerService;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -90,30 +91,45 @@ class WithdrawalService
             throw new InvalidArgumentException('Minimum withdrawal is $'.number_format($min, 2).' USD.');
         }
 
-        $available = $this->availableUsd($role, $accountId);
-        if ($amount > $available) {
-            throw new InvalidArgumentException(
-                'Insufficient available balance. Available $'.number_format($available, 2).' USD.',
-            );
-        }
-
         if (! in_array($payoutMethod, ['upi', 'bank_transfer', 'paypal'], true)) {
             throw new InvalidArgumentException('Choose UPI, bank transfer, or PayPal.');
         }
 
+        $payoutDetails = $this->normalizeDetails($payoutMethod, $payoutDetails);
         $this->assertPayoutDetails($payoutMethod, $payoutDetails);
 
-        $row = WithdrawalRequest::create([
-            'user_id' => $user->id,
-            'role' => $role,
-            'account_id' => $accountId,
-            'amount_usd' => $amount,
-            'currency' => 'USD',
-            'status' => 'pending',
-            'payout_method' => $payoutMethod,
-            'payout_details' => $payoutDetails,
-            'user_note' => $userNote,
-        ]);
+        // The balance check and the insert happen under a lock on the account, so two
+        // quick clicks (or two tabs) can never both pass the check and overdraw the wallet.
+        $row = DB::transaction(function () use ($user, $role, $accountId, $amount, $payoutMethod, $payoutDetails, $userNote) {
+            $this->lockAccount($role, $accountId);
+
+            $available = $this->availableUsd($role, $accountId);
+            if ($amount > $available) {
+                throw new InvalidArgumentException(
+                    'Insufficient available balance. Available $'.number_format($available, 2).' USD.',
+                );
+            }
+
+            return WithdrawalRequest::create([
+                'user_id' => $user->id,
+                'role' => $role,
+                'account_id' => $accountId,
+                'amount_usd' => $amount,
+                'currency' => 'USD',
+                'status' => 'pending',
+                'payout_method' => $payoutMethod,
+                'payout_details' => $payoutDetails,
+                'user_note' => $userNote,
+            ]);
+        });
+
+        $this->notifications->notify(
+            $user,
+            'withdrawal_requested',
+            'Withdrawal requested',
+            'We received your withdrawal request of $'.number_format($amount, 2).'. It is now waiting for admin review.',
+            ['withdrawal_id' => $row->id],
+        );
 
         return $row;
     }
@@ -125,6 +141,7 @@ class WithdrawalService
      */
     public function saveDefaultAccount(string $role, int $accountId, string $payoutMethod, array $payoutDetails): array
     {
+        $payoutDetails = $this->normalizeDetails($payoutMethod, $payoutDetails);
         $this->assertPayoutDetails($payoutMethod, $payoutDetails);
 
         $fields = [
@@ -211,12 +228,17 @@ class WithdrawalService
         if ((int) $request->user_id !== (int) $user->id) {
             throw new InvalidArgumentException('Withdrawal not found.');
         }
-        if ($request->status !== 'pending') {
-            throw new InvalidArgumentException('Only pending withdrawals can be cancelled.');
-        }
-        $request->update(['status' => 'cancelled']);
 
-        return $request->fresh();
+        return DB::transaction(function () use ($request) {
+            // Re-read under a lock: the admin may be paying this exact request right now.
+            $locked = WithdrawalRequest::query()->lockForUpdate()->findOrFail($request->id);
+            if ($locked->status !== 'pending') {
+                throw new InvalidArgumentException('Only pending withdrawals can be cancelled.');
+            }
+            $locked->update(['status' => 'cancelled']);
+
+            return $locked->fresh();
+        });
     }
 
     /**
@@ -224,15 +246,20 @@ class WithdrawalService
      */
     public function reject(WithdrawalRequest $request, User $admin, array $meta = []): WithdrawalRequest
     {
-        if (! in_array($request->status, ['pending', 'approved'], true)) {
-            throw new InvalidArgumentException('This withdrawal cannot be rejected.');
-        }
-        $request->update([
-            'status' => 'rejected',
-            'admin_note' => $meta['admin_note'] ?? $request->admin_note,
-            'reviewed_by_user_id' => $admin->id,
-            'reviewed_at' => now(),
-        ]);
+        $request = DB::transaction(function () use ($request, $admin, $meta) {
+            $locked = WithdrawalRequest::query()->lockForUpdate()->findOrFail($request->id);
+            if (! in_array($locked->status, ['pending', 'approved'], true)) {
+                throw new InvalidArgumentException('This withdrawal cannot be rejected.');
+            }
+            $locked->update([
+                'status' => 'rejected',
+                'admin_note' => $meta['admin_note'] ?? $locked->admin_note,
+                'reviewed_by_user_id' => $admin->id,
+                'reviewed_at' => now(),
+            ]);
+
+            return $locked;
+        });
 
         if ($request->user) {
             $this->notifications->notify(
@@ -268,6 +295,12 @@ class WithdrawalService
         );
 
         return DB::transaction(function () use ($request, $admin, $stored, $meta) {
+            // Two admins pressing "Pay" together must not settle the same request twice.
+            $request = WithdrawalRequest::query()->lockForUpdate()->findOrFail($request->id);
+            if (! in_array($request->status, ['pending', 'approved'], true)) {
+                throw new InvalidArgumentException('This withdrawal cannot be paid.');
+            }
+
             if ($request->role === 'creator') {
                 $this->markCreatorPayableAsPaid((int) $request->account_id, (float) $request->amount_usd);
             } elseif ($request->role === 'publisher') {
@@ -382,7 +415,12 @@ class WithdrawalService
                 $rows->push([
                     'id' => 'wd-'.$w->id,
                     'kind' => 'withdrawal',
-                    'label' => 'Withdrawal · '.($w->payout_method ?? 'payout'),
+                    'label' => 'Withdrawal via '.match ($w->payout_method) {
+                        'upi' => 'UPI',
+                        'bank_transfer' => 'bank transfer',
+                        'paypal' => 'PayPal',
+                        default => 'payout',
+                    },
                     'direction' => 'debit',
                     'amount_usd' => round((float) $w->amount_usd, 4),
                     'status' => $w->status,
@@ -396,6 +434,98 @@ class WithdrawalService
             ->take($limit)
             ->values()
             ->all();
+    }
+
+    /** Max rows one statement request (page or PDF download) can return. */
+    public const STATEMENT_MAX_ROWS = 5000;
+
+    /**
+     * Filtered + paginated wallet statement.
+     *
+     * Filters (all optional): direction=credit|debit, status, from / to
+     * (YYYY-MM-DD, inclusive), q (label / reference / status text).
+     * Paging: page, per_page (1-100, default 10). `all=1` returns every
+     * matching row (up to STATEMENT_MAX_ROWS) — used for the PDF download.
+     *
+     * @param  array<string, mixed>  $f
+     * @return array{rows: list<array<string, mixed>>, totals: array<string, float|int>, statuses: list<string>, meta: array<string, int>}
+     */
+    public function statementPage(string $role, int $accountId, array $f = []): array
+    {
+        $all = collect($this->statement($role, $accountId, self::STATEMENT_MAX_ROWS));
+
+        $statuses = $all->pluck('status')->filter()->unique()->sort()->values()->all();
+
+        $direction = in_array($f['direction'] ?? null, ['credit', 'debit'], true) ? $f['direction'] : null;
+        $status = is_string($f['status'] ?? null) && $f['status'] !== '' ? strtolower($f['status']) : null;
+        $q = is_string($f['q'] ?? null) ? strtolower(trim($f['q'])) : '';
+        $dateOk = fn ($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) === 1;
+        $from = $dateOk($f['from'] ?? null) ? $f['from'] : null;
+        $to = $dateOk($f['to'] ?? null) ? $f['to'] : null;
+        if ($from && $to && $to < $from) {
+            [$from, $to] = [$to, $from];
+        }
+
+        $rows = $all->filter(function (array $r) use ($direction, $status, $q, $from, $to) {
+            if ($direction && ($r['direction'] ?? null) !== $direction) {
+                return false;
+            }
+            if ($status && strtolower((string) ($r['status'] ?? '')) !== $status) {
+                return false;
+            }
+            if ($from || $to) {
+                if (empty($r['occurred_at'])) {
+                    return false;
+                }
+                try {
+                    $day = Carbon::parse($r['occurred_at'])->toDateString();
+                } catch (\Throwable) {
+                    return false;
+                }
+                if (($from && $day < $from) || ($to && $day > $to)) {
+                    return false;
+                }
+            }
+            if ($q !== '') {
+                $hay = strtolower(implode(' ', [
+                    $r['label'] ?? '', $r['reference'] ?? '', $r['status'] ?? '', $r['kind'] ?? '',
+                ]));
+                if (! str_contains($hay, $q)) {
+                    return false;
+                }
+            }
+
+            return true;
+        })->values();
+
+        $totals = [
+            'count' => $rows->count(),
+            'credit_usd' => round((float) $rows->where('direction', 'credit')->sum('amount_usd'), 4),
+            // Cancelled / rejected withdrawals never left the wallet: keep them listed, not summed.
+            'debit_usd' => round((float) $rows
+                ->where('direction', 'debit')
+                ->whereNotIn('status', ['cancelled', 'rejected'])
+                ->sum('amount_usd'), 4),
+        ];
+
+        $total = $rows->count();
+        if (! empty($f['all'])) {
+            $slice = $rows->take(self::STATEMENT_MAX_ROWS)->values();
+            $meta = ['current_page' => 1, 'last_page' => 1, 'per_page' => max(1, $slice->count()), 'total' => $total];
+        } else {
+            $perPage = max(1, min(100, (int) ($f['per_page'] ?? 10)));
+            $lastPage = max(1, (int) ceil($total / $perPage));
+            $page = max(1, min($lastPage, (int) ($f['page'] ?? 1)));
+            $slice = $rows->slice(($page - 1) * $perPage, $perPage)->values();
+            $meta = ['current_page' => $page, 'last_page' => $lastPage, 'per_page' => $perPage, 'total' => $total];
+        }
+
+        return [
+            'rows' => $slice->all(),
+            'totals' => $totals,
+            'statuses' => $statuses,
+            'meta' => $meta,
+        ];
     }
 
     /**
@@ -464,11 +594,31 @@ class WithdrawalService
         if ($missing) {
             throw new InvalidArgumentException($missing);
         }
+
+        if ($method === 'upi' && preg_match('/^[a-z0-9._-]{2,64}@[a-z][a-z0-9]{1,30}$/i', (string) $details['upi_id']) !== 1) {
+            throw new InvalidArgumentException('Enter a valid UPI ID, for example name@okhdfcbank.');
+        }
+        if ($method === 'paypal' && filter_var($details['paypal_email'], FILTER_VALIDATE_EMAIL) === false) {
+            throw new InvalidArgumentException('Enter a valid PayPal email address.');
+        }
+        if ($method === 'bank_transfer') {
+            if (preg_match('/^[0-9]{6,20}$/', (string) $details['account_number']) !== 1) {
+                throw new InvalidArgumentException('Account number should be 6 to 20 digits.');
+            }
+            if (preg_match('/^[A-Z]{4}0[A-Z0-9]{6}$/', (string) $details['ifsc']) !== 1) {
+                throw new InvalidArgumentException('IFSC should be 11 characters, for example SBIN0001234.');
+            }
+        }
     }
 
+    /**
+     * Mark `$amount` of an account's payable earnings as paid.
+     * A row bigger than what is left is split: the paid part is marked paid and
+     * the rest stays payable, so the wallet balance never drifts from what was paid out.
+     */
     private function markCreatorPayableAsPaid(int $creatorId, float $amount): void
     {
-        $left = $amount;
+        $left = round($amount, 4);
         $rows = EarningLedger::query()
             ->where('creator_id', $creatorId)
             ->where('state', 'payable')
@@ -477,20 +627,29 @@ class WithdrawalService
             ->get();
 
         foreach ($rows as $row) {
-            if ($left <= 0) {
+            if ($left <= 0.00005) {
                 break;
             }
             $net = (float) $row->net_usd;
             if ($net <= $left + 0.0001) {
                 $row->update(['state' => 'paid', 'paid_at' => now()]);
                 $left = round($left - $net, 4);
+
+                continue;
             }
+
+            $this->splitLedgerRow($row, $left, ['state' => 'payable', 'paid_at' => null]);
+            $left = 0.0;
+        }
+
+        if ($left > 0.0001) {
+            throw new InvalidArgumentException('Not enough payable balance to mark this withdrawal as paid.');
         }
     }
 
     private function markPublisherPayableAsPaid(int $publisherId, float $amount): void
     {
-        $left = $amount;
+        $left = round($amount, 4);
         $rows = PublisherLedgerEntry::query()
             ->where('publisher_id', $publisherId)
             ->whereIn('entry_type', ['credit', 'adjustment'])
@@ -500,14 +659,96 @@ class WithdrawalService
             ->get();
 
         foreach ($rows as $row) {
-            if ($left <= 0) {
+            if ($left <= 0.00005) {
                 break;
             }
             $net = (float) $row->net_usd;
             if ($net <= $left + 0.0001) {
                 $row->update(['state' => 'paid', 'paid_at' => now()]);
                 $left = round($left - $net, 4);
+
+                continue;
             }
+
+            // idempotency_key is unique per publisher: the leftover part gets none.
+            $this->splitLedgerRow($row, $left, ['state' => 'payable', 'paid_at' => null, 'idempotency_key' => null]);
+            $left = 0.0;
         }
+
+        if ($left > 0.0001) {
+            throw new InvalidArgumentException('Not enough payable balance to mark this withdrawal as paid.');
+        }
+    }
+
+    /**
+     * Pay `$paidNet` of this ledger row and keep the remainder as a new row.
+     *
+     * @param  \Illuminate\Database\Eloquent\Model  $row
+     * @param  array<string, mixed>  $remainderOverrides
+     */
+    private function splitLedgerRow($row, float $paidNet, array $remainderOverrides): void
+    {
+        $net = (float) $row->net_usd;
+        $gross = (float) $row->gross_usd;
+        $fee = (float) $row->platform_fee_usd;
+
+        $ratio = $net > 0 ? $paidNet / $net : 1.0;
+        $paidGross = round($gross * $ratio, 4);
+        $paidFee = round($fee * $ratio, 4);
+
+        $remainder = $row->replicate();
+        $remainder->forceFill(array_merge([
+            'gross_usd' => round($gross - $paidGross, 4),
+            'platform_fee_usd' => round($fee - $paidFee, 4),
+            'net_usd' => round($net - $paidNet, 4),
+            'created_at' => $row->created_at,
+        ], $remainderOverrides));
+        $remainder->save();
+
+        $row->update([
+            'gross_usd' => $paidGross,
+            'platform_fee_usd' => $paidFee,
+            'net_usd' => round($paidNet, 4),
+            'state' => 'paid',
+            'paid_at' => now(),
+        ]);
+    }
+
+    /** Lock the wallet owner's row so balance checks for one account run one at a time. */
+    private function lockAccount(string $role, int $accountId): void
+    {
+        match ($role) {
+            'creator' => Creator::query()->whereKey($accountId)->lockForUpdate()->first(),
+            'publisher' => Publisher::query()->whereKey($accountId)->lockForUpdate()->first(),
+            'network_member' => NetworkMember::query()->whereKey($accountId)->lockForUpdate()->first(),
+            default => null,
+        };
+    }
+
+    /**
+     * Trim and tidy what the person typed (spaces in UPI/account numbers, lower-case IFSC...).
+     *
+     * @param  array<string, mixed>  $d
+     * @return array<string, mixed>
+     */
+    private function normalizeDetails(string $method, array $d): array
+    {
+        $clean = fn ($v) => is_string($v) ? trim($v) : $v;
+        $d = array_map($clean, $d);
+
+        if (isset($d['upi_id']) && is_string($d['upi_id'])) {
+            $d['upi_id'] = strtolower(preg_replace('/\s+/', '', $d['upi_id']));
+        }
+        if (isset($d['account_number']) && is_string($d['account_number'])) {
+            $d['account_number'] = preg_replace('/[\s-]+/', '', $d['account_number']);
+        }
+        if (isset($d['ifsc']) && is_string($d['ifsc'])) {
+            $d['ifsc'] = strtoupper(preg_replace('/\s+/', '', $d['ifsc']));
+        }
+        if (isset($d['paypal_email']) && is_string($d['paypal_email'])) {
+            $d['paypal_email'] = strtolower($d['paypal_email']);
+        }
+
+        return $d;
     }
 }

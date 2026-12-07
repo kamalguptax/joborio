@@ -18,7 +18,7 @@ import { toast } from "@/components/ui/Toast";
 import PageHeader from "@/components/layout/PageHeader";
 
 const field =
-  "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-[#172b63] outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10";
+  "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-[#2a4570] outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10";
 
 const JOB_OPTS = [
   { value: "full_time", label: "Full-time" },
@@ -170,7 +170,7 @@ export default function PublisherSettingsPage() {
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
                   {label}
                 </p>
-                <p className="mt-1 font-semibold text-[#172b63]">{value}</p>
+                <p className="mt-1 font-semibold text-[#2a4570]">{value}</p>
               </div>
             ))}
           </div>
@@ -305,7 +305,7 @@ export default function PublisherSettingsPage() {
                       }
                       className={`rounded-full px-3 py-1.5 text-xs font-bold ${
                         on
-                          ? "bg-gradient-to-r from-blue-600 to-violet-600 text-white"
+                          ? "bg-blue-600 text-white"
                           : "border border-slate-200 bg-white text-slate-700"
                       }`}
                     >
@@ -317,7 +317,7 @@ export default function PublisherSettingsPage() {
             </div>
 
             <div className="mt-6 border-t border-slate-100 pt-5">
-              <h3 className="font-bold text-[#172b63]">Notifications</h3>
+              <h3 className="font-bold text-[#2a4570]">Notifications</h3>
               <ul className="mt-3 space-y-2">
                 {NOTIF_LABELS.map(([key, label]) => (
                   <li key={key}>
@@ -343,7 +343,7 @@ export default function PublisherSettingsPage() {
             <button
               type="submit"
               disabled={busy || selectedNiches.length === 0 || selectedJobs.length === 0}
-              className="mt-6 rounded-full bg-gradient-to-r from-blue-600 to-violet-600 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+              className="mt-6 rounded-full bg-blue-600 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"
             >
               {busy ? "Saving…" : "Save profile"}
             </button>
@@ -356,7 +356,7 @@ export default function PublisherSettingsPage() {
             </p>
             <Link
               href="/publisher/profile?tab=security"
-              className="mt-4 inline-block rounded-full bg-[#172b63] px-5 py-2.5 text-sm font-bold text-white"
+              className="mt-4 inline-block rounded-full bg-[#2a4570] px-5 py-2.5 text-sm font-bold text-white"
             >
               Change password
             </Link>
@@ -390,7 +390,7 @@ export default function PublisherSettingsPage() {
                     className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2"
                   >
                     <div>
-                      <p className="font-semibold text-[#172b63]">
+                      <p className="font-semibold text-[#2a4570]">
                         {s.name}
                         {s.is_current ? (
                           <span className="ml-2 text-xs font-bold uppercase text-emerald-700">

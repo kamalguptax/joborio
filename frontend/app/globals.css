@@ -2,7 +2,7 @@
 
 :root {
   --background: #ffffff;
-  --foreground: #0f1d40;
+  --foreground: #041b55;
 }
 
 @theme inline {
@@ -16,82 +16,147 @@
   --font-sans: var(--font-body);
 }
 
-/* ——— Upclift brand palette ———
-   Re-maps the colour families the project already uses, so every existing class picks up the logo colours:
-   violet  → brand blue (primary)      purple → lighter sky blue
-   indigo  → logo navy                 fuchsia / pink → logo teal                       */
+/* ——— Upclift brand palette (sampled from the final logo) ———
+   Logo colours:  navy #01306f ("clift")  ·  blue #0b5fd0 (the U)  ·  purple #9d08dd (the P — logo only)
+   ONE action colour for the whole site: brand blue #0b5fd0 (hover #0849a8).
+   Every Tailwind accent family the project already uses (violet / purple / blue / cyan / pink / fuchsia / teal / sky)
+   is re-mapped to that single blue scale, so buttons, links and highlights stay consistent everywhere.
+   indigo → logo navy (headings, dark surfaces, footer).  slate stays Tailwind's default cool grey.   */
 @theme {
-  --color-violet-50: #eef5ff;
-  --color-violet-100: #dbe9ff;
-  --color-violet-200: #bcd6ff;
-  --color-violet-300: #8dbbff;
-  --color-violet-400: #4f93f5;
-  --color-violet-500: #1f73e6;
-  --color-violet-600: #0a5fcf;
-  --color-violet-700: #0a4aa8;
-  --color-violet-800: #0b3b85;
-  --color-violet-900: #0a2a60;
-  --color-violet-950: #0a2150;
+  --color-violet-50: #eef5fd;
+  --color-violet-100: #dbe9fa;
+  --color-violet-200: #b9d4f4;
+  --color-violet-300: #8bb7ec;
+  --color-violet-400: #4f8fdc;
+  --color-violet-500: #2a7de1;
+  --color-violet-600: #0b5fd0;
+  --color-violet-700: #0849a8;
+  --color-violet-800: #06397f;
+  --color-violet-900: #02295c;
+  --color-violet-950: #041b55;
 
-  --color-purple-50: #eef8ff;
-  --color-purple-100: #d9efff;
-  --color-purple-200: #b6e0ff;
-  --color-purple-300: #7cc8fb;
-  --color-purple-400: #38a8f3;
-  --color-purple-500: #0f8be3;
-  --color-purple-600: #0572c4;
-  --color-purple-700: #065b9e;
-  --color-purple-800: #0a4a7f;
-  --color-purple-900: #0b3a63;
-  --color-purple-950: #072640;
+  --color-purple-50: #eef5fd;
+  --color-purple-100: #dbe9fa;
+  --color-purple-200: #b9d4f4;
+  --color-purple-300: #8bb7ec;
+  --color-purple-400: #4f8fdc;
+  --color-purple-500: #2a7de1;
+  --color-purple-600: #0b5fd0;
+  --color-purple-700: #0849a8;
+  --color-purple-800: #06397f;
+  --color-purple-900: #02295c;
+  --color-purple-950: #041b55;
 
-  --color-indigo-50: #eef2fb;
-  --color-indigo-100: #dfe6f6;
-  --color-indigo-200: #c3d0ec;
-  --color-indigo-300: #9bb0de;
-  --color-indigo-400: #6c88cb;
-  --color-indigo-500: #4a67b5;
-  --color-indigo-600: #2f4c98;
-  --color-indigo-700: #1f3a7c;
-  --color-indigo-800: #14295c;
-  --color-indigo-900: #0b1f4d;
-  --color-indigo-950: #0a2150;
+  --color-blue-50: #eef5fd;
+  --color-blue-100: #dbe9fa;
+  --color-blue-200: #b9d4f4;
+  --color-blue-300: #8bb7ec;
+  --color-blue-400: #4f8fdc;
+  --color-blue-500: #2a7de1;
+  --color-blue-600: #0b5fd0;
+  --color-blue-700: #0849a8;
+  --color-blue-800: #06397f;
+  --color-blue-900: #02295c;
+  --color-blue-950: #041b55;
 
-  --color-fuchsia-50: #e6fffb;
-  --color-fuchsia-100: #c2fff4;
-  --color-fuchsia-200: #8af7e6;
-  --color-fuchsia-300: #4fe9d3;
-  --color-fuchsia-400: #1fd6bf;
-  --color-fuchsia-500: #08bcaa;
-  --color-fuchsia-600: #079a92;
-  --color-fuchsia-700: #087a76;
-  --color-fuchsia-800: #0a6160;
-  --color-fuchsia-900: #0b4f4f;
-  --color-fuchsia-950: #053333;
+  --color-cyan-50: #eef5fd;
+  --color-cyan-100: #dbe9fa;
+  --color-cyan-200: #b9d4f4;
+  --color-cyan-300: #8bb7ec;
+  --color-cyan-400: #4f8fdc;
+  --color-cyan-500: #2a7de1;
+  --color-cyan-600: #0b5fd0;
+  --color-cyan-700: #0849a8;
+  --color-cyan-800: #06397f;
+  --color-cyan-900: #02295c;
+  --color-cyan-950: #041b55;
 
-  --color-pink-50: #e6fffb;
-  --color-pink-100: #c2fff4;
-  --color-pink-200: #8af7e6;
-  --color-pink-300: #4fe9d3;
-  --color-pink-400: #1fd6bf;
-  --color-pink-500: #08bcaa;
-  --color-pink-600: #079a92;
-  --color-pink-700: #087a76;
-  --color-pink-800: #0a6160;
-  --color-pink-900: #0b4f4f;
-  --color-pink-950: #053333;
+  --color-pink-50: #eef5fd;
+  --color-pink-100: #dbe9fa;
+  --color-pink-200: #b9d4f4;
+  --color-pink-300: #8bb7ec;
+  --color-pink-400: #4f8fdc;
+  --color-pink-500: #2a7de1;
+  --color-pink-600: #0b5fd0;
+  --color-pink-700: #0849a8;
+  --color-pink-800: #06397f;
+  --color-pink-900: #02295c;
+  --color-pink-950: #041b55;
 
-  /* Named brand colours for new code: bg-brand-navy, text-brand-blue, bg-brand-teal … */
-  --color-brand-navy: #0a2150;
-  --color-brand-blue: #0a5fcf;
-  --color-brand-sky: #1f73e6;
-  --color-brand-teal: #08bcaa;
-  --color-brand-mint: #1fd6bf;
+  --color-fuchsia-50: #eef5fd;
+  --color-fuchsia-100: #dbe9fa;
+  --color-fuchsia-200: #b9d4f4;
+  --color-fuchsia-300: #8bb7ec;
+  --color-fuchsia-400: #4f8fdc;
+  --color-fuchsia-500: #2a7de1;
+  --color-fuchsia-600: #0b5fd0;
+  --color-fuchsia-700: #0849a8;
+  --color-fuchsia-800: #06397f;
+  --color-fuchsia-900: #02295c;
+  --color-fuchsia-950: #041b55;
+
+  --color-teal-50: #eef5fd;
+  --color-teal-100: #dbe9fa;
+  --color-teal-200: #b9d4f4;
+  --color-teal-300: #8bb7ec;
+  --color-teal-400: #4f8fdc;
+  --color-teal-500: #2a7de1;
+  --color-teal-600: #0b5fd0;
+  --color-teal-700: #0849a8;
+  --color-teal-800: #06397f;
+  --color-teal-900: #02295c;
+  --color-teal-950: #041b55;
+
+  --color-sky-50: #eef5fd;
+  --color-sky-100: #dbe9fa;
+  --color-sky-200: #b9d4f4;
+  --color-sky-300: #8bb7ec;
+  --color-sky-400: #4f8fdc;
+  --color-sky-500: #2a7de1;
+  --color-sky-600: #0b5fd0;
+  --color-sky-700: #0849a8;
+  --color-sky-800: #06397f;
+  --color-sky-900: #02295c;
+  --color-sky-950: #041b55;
+
+  --color-indigo-50: #f2f6fc;
+  --color-indigo-100: #e3ebf7;
+  --color-indigo-200: #c5d4ea;
+  --color-indigo-300: #9bb3d6;
+  --color-indigo-400: #6b88b8;
+  --color-indigo-500: #43639a;
+  --color-indigo-600: #264a82;
+  --color-indigo-700: #0d3a74;
+  --color-indigo-800: #01306f;
+  --color-indigo-900: #041b55;
+  --color-indigo-950: #020f33;
+
+  /* Named brand colours for new code: bg-brand-blue, text-brand-navy … */
+  --color-brand-navy: #01306f;
+  --color-brand-ink: #041b55;
+  --color-brand-blue: #0b5fd0;
+  --color-brand-blue-hover: #0849a8;
+  --color-brand-sky: #2a7de1;
+  --color-brand-tint: #eef5fd;
+}
+
+:root {
+  /* Kept for backwards compatibility: now a flat brand blue, not a rainbow. */
+  --brand-gradient: linear-gradient(90deg, #0b5fd0 0%, #0b5fd0 100%);
+  --brand-gradient-soft: linear-gradient(135deg, #eef5fd 0%, #eef5fd 100%);
+}
+
+.bg-brand-gradient { background-image: var(--brand-gradient); }
+.text-brand-gradient {
+  background-image: var(--brand-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 ::selection {
-  background: #bcd6ff;
-  color: #0a2150;
+  background: #b6d4fc;
+  color: #041b55;
 }
 
 html {
@@ -105,8 +170,8 @@ html {
 .pac-container {
   z-index: 100000 !important;
   border-radius: 0.75rem;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 12px 32px rgba(10, 33, 80, 0.14);
+  border: 1px solid #dfe5ec;
+  box-shadow: 0 12px 32px rgba(4,27,85, 0.14);
   margin-top: 4px;
   font-family: var(--font-body);
 }
@@ -117,7 +182,7 @@ html {
 }
 .pac-item:hover,
 .pac-item-selected {
-  background-color: #eef5ff;
+  background-color: #eef5fd;
 }
 
 
@@ -168,7 +233,7 @@ body {
     font-weight: 600;
     line-height: 1.3;
     letter-spacing: -0.02em;
-    color: #0a2150;
+    color: #041b55;
   }
 
   @media (min-width: 768px) {
@@ -261,7 +326,7 @@ body {
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .opportunity-card:hover {
     transform: translateY(-0.25rem);
-    box-shadow: 0 14px 40px rgba(10, 61, 145, 0.14);
+    box-shadow: 0 14px 40px rgba(1,48,111, 0.14);
   }
 }
 
@@ -403,8 +468,8 @@ body {
 .admin-console {
   --font-admin-display: var(--font-brand), system-ui, sans-serif;
   font-family: var(--font-brand), ui-sans-serif, system-ui, sans-serif;
-  background: #050506 !important;
-  color: #ecedef;
+  background: #04080d !important;
+  color: #ecf0f5;
   min-height: 100vh;
   font-size: 13px;
   line-height: 1.45;
@@ -418,12 +483,12 @@ body {
 .admin-console code {
   font-size: 0.85em;
   border-radius: 0.25rem;
-  background: #181b21;
+  background: #101925;
   padding: 0.1rem 0.35rem;
-  color: #ffb27a;
+  color: #8bb7ec;
 }
 
-/* joborio-main marketing animations */
+/* upclift-main marketing animations */
 @media (prefers-reduced-motion: no-preference) {
   .hero-in {
     animation: hero-in 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
@@ -572,14 +637,14 @@ body {
   height: 8px;
   padding: 0;
   border-radius: 9999px;
-  background: #cbd5e1;
+  background: #c6ced9;
   font-size: 0;
   line-height: 0;
   transition: width 0.3s ease, background-color 0.3s ease;
 }
 .opp-slider .slick-dots li.slick-active button {
   width: 28px;
-  background: linear-gradient(90deg, #0a5fcf, #08a9b0);
+  background: linear-gradient(90deg, #0b5fd0, #0b5fd0);
 }
 @media (prefers-reduced-motion: reduce) {
   .opp-slider .slick-dots button {
@@ -662,7 +727,7 @@ body {
 /* Visible thin scrollbar for the left sidebar menu */
 .dash-scroll-visible {
   scrollbar-width: thin; /* Firefox */
-  scrollbar-color: #8dbbff transparent;
+  scrollbar-color: #8bb7ec transparent;
   -ms-overflow-style: auto;
 }
 .dash-scroll-visible::-webkit-scrollbar {
@@ -674,13 +739,13 @@ body {
   margin-block: 4px;
 }
 .dash-scroll-visible::-webkit-scrollbar-thumb {
-  background: #8dbbff;
+  background: #8bb7ec;
   border-radius: 999px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 .dash-scroll-visible::-webkit-scrollbar-thumb:hover {
-  background: #7cc8fb;
+  background: #8bb7ec;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
@@ -696,12 +761,12 @@ body {
   line-height: 2.1rem;
   font-weight: 700;
   letter-spacing: -0.02em;
-  color: #0a2150;
+  color: #041b55;
 }
 
 .dash-content h2 {
   letter-spacing: -0.01em;
-  color: #0a2150;
+  color: #041b55;
 }
 
 /* Cards */
@@ -711,7 +776,7 @@ body {
 }
 
 .dash-content [class*="border-slate-200"][class*="bg-white"] {
-  border-color: #e4e7f0;
+  border-color: #dfe5ec;
   box-shadow:
     0 1px 2px rgb(10 33 80 / 0.04),
     0 6px 16px -8px rgb(10 33 80 / 0.08);
@@ -725,9 +790,9 @@ body {
     textarea
   ) {
   border-radius: 0.5rem;
-  border-color: #dde1ec;
+  border-color: #dfe5ec;
   background-color: #fff;
-  color: #0a2150;
+  color: #041b55;
   font-size: 0.875rem;
   line-height: 1.25rem;
   transition:
@@ -749,7 +814,7 @@ body {
     select,
     textarea
   ):focus {
-  border-color: #0a5fcf;
+  border-color: #0b5fd0;
   box-shadow: 0 0 0 4px rgb(10 95 207 / 0.14);
   outline: none;
 }
@@ -761,13 +826,13 @@ body {
 
 .dash-content input[type="checkbox"],
 .dash-content input[type="radio"] {
-  accent-color: #0a5fcf;
+  accent-color: #0b5fd0;
 }
 
 /* Primary gradient buttons */
 .dash-content :is(button, a)[class*="bg-gradient-to-r"][class*="rounded-full"] {
   border-radius: 0.5rem;
-  background-image: linear-gradient(90deg, #0a5fcf, #08a9b0);
+  background-image: linear-gradient(90deg, #0b5fd0, #0b5fd0);
   font-weight: 600;
   box-shadow: 0 8px 18px -10px rgb(10 95 207 / 0.7);
   transition: filter 0.15s;
@@ -797,7 +862,7 @@ body {
 }
 
 .dash-content tbody tr:hover {
-  background: #fafafd;
+  background: #fafbfd;
 }
 
 
@@ -806,8 +871,8 @@ body {
 @layer components {
   .skeleton {
     border-radius: 0.5rem;
-    background-color: #eceff5;
-    background-image: linear-gradient(90deg, #eceff5 0%, #f7f8fc 45%, #eceff5 90%);
+    background-color: #eff2f7;
+    background-image: linear-gradient(90deg, #eff2f7 0%, #f8fafd 45%, #eff2f7 90%);
     background-size: 220% 100%;
     animation: skeleton-shimmer 1.5s ease-in-out infinite;
   }
@@ -856,8 +921,8 @@ body {
   border: 1px solid rgb(226 232 240 / 0.8);
   background: #fff;
   box-shadow:
-    0 1px 2px rgba(10, 33, 80, 0.04),
-    0 18px 36px -28px rgba(10, 33, 80, 0.28);
+    0 1px 2px rgba(4,27,85, 0.04),
+    0 18px 36px -28px rgba(4,27,85, 0.28);
 }
 
 /* ——— Job description (syndicated + listing detail) ——— */
@@ -867,7 +932,7 @@ body {
   border: 1px solid #e8edf5;
   background: #fff;
   padding: 1.25rem 1.35rem 1.5rem;
-  box-shadow: 0 10px 28px -24px rgba(10, 33, 80, 0.35);
+  box-shadow: 0 10px 28px -24px rgba(4,27,85, 0.35);
 }
 
 .job-desc__label {
@@ -899,7 +964,7 @@ body {
 .job-desc__body h3,
 .job-desc__body h4 {
   margin: 1.35rem 0 0.55rem;
-  color: #172b63;
+  color: #2a4570;
   font-size: 1.05rem;
   font-weight: 700;
   line-height: 1.35;
@@ -937,7 +1002,7 @@ body {
 }
 
 .job-desc__body a {
-  color: #0a5fcf;
+  color: #0b5fd0;
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -951,7 +1016,7 @@ body {
 
 .job-desc__body blockquote {
   margin: 0.85rem 0;
-  border-left: 3px solid #bcd6ff;
+  border-left: 3px solid #b6d4fc;
   padding-left: 0.9rem;
   color: #64748b;
 }
@@ -959,7 +1024,7 @@ body {
 .job-desc__body hr {
   margin: 1.25rem 0;
   border: 0;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid #dfe5ec;
 }
 
 .job-desc__body table {
@@ -981,7 +1046,7 @@ body {
 
 .job-desc__body th {
   background: #f5f5f5;
-  color: #172b63;
+  color: #2a4570;
   font-weight: 700;
 }
 
@@ -1066,7 +1131,7 @@ main canvas {
 /* ——— Dashboard polish ——— */
 /* Keyboard focus is clearly visible on every link / button inside dashboard pages. */
 .dash-content :is(a, button, summary, [role="tab"]):focus-visible {
-  outline: 2px solid #0a5fcf;
+  outline: 2px solid #0b5fd0;
   outline-offset: 2px;
 }
 
@@ -1108,4 +1173,19 @@ main canvas {
   .dash-content > * {
     animation: none;
   }
+}
+
+/* Job description inside a pop-up card: no second box, no extra top margin. */
+.job-desc.job-desc--flat {
+  margin-top: 0;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+}
+
+.job-desc--flat .job-desc__body {
+  font-size: 0.9rem;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
 }

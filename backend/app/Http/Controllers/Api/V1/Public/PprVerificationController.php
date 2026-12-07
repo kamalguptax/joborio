@@ -26,7 +26,7 @@ class PprVerificationController extends Controller
             $registration = $this->ppr->verify($pprRegistration, $request->string('token')->toString());
         } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
             if ($request->boolean('browser')) {
-                $frontend = rtrim((string) config('joborio.frontend_url'), '/');
+                $frontend = rtrim((string) config('upclift.frontend_url'), '/');
 
                 return redirect()->away(
                     $frontend.'/verify/ppr?status=error&message='.urlencode($e->getMessage())
@@ -37,7 +37,7 @@ class PprVerificationController extends Controller
         }
 
         if ($request->boolean('browser')) {
-            $frontend = rtrim((string) config('joborio.frontend_url'), '/');
+            $frontend = rtrim((string) config('upclift.frontend_url'), '/');
 
             return redirect()->away($frontend.'/verify/ppr?status=verified');
         }

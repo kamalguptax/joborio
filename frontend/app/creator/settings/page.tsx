@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
-const TARGET = "/creator/job-preferences";
+const TARGET = "/creator/profile?tab=preferences";
 
 /** Old /creator/settings bookmarks go to job preferences. */
 export default function CreatorSettingsRedirect() {

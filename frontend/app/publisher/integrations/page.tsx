@@ -71,7 +71,7 @@ export default function PublisherIntegrationsHubPage() {
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-violet-50 text-violet-700">
               <Icon size={20} />
             </span>
-            <h2 className="mt-4 text-xl font-bold text-[#172b63]">{title}</h2>
+            <h2 className="mt-4 text-xl font-bold text-[#2a4570]">{title}</h2>
             <p className="mt-2 flex-1 text-sm leading-relaxed text-slate-600">
               {blurb}
             </p>

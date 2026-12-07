@@ -27,6 +27,12 @@ import { Card, Field } from "@/components/account/AccountCard";
 import { CreatorSocialsCard } from "@/components/account/CreatorProfileCards";
 import CreatorPayoutAccount from "@/components/account/CreatorPayoutAccount";
 import CreatorProfilePreview from "@/components/account/CreatorProfilePreview";
+import CreatorPreferencesPanel from "@/components/job-preferences/CreatorPreferencesPanel";
+import CoverBanner, {
+  COVER_THEMES,
+  DEFAULT_COVER_THEME,
+  coverThemeFromUrl,
+} from "@/components/account/CoverBanner";
 import { toast } from "@/components/ui/Toast";
 import { fetchMe } from "@/lib/api/auth";
 import type { User } from "@/lib/api/types";
@@ -34,8 +40,8 @@ import {
   changeAccountPassword,
   notifyAccountUpdated,
   removeAccountPhoto,
-  removeCoverBanner,
   requestPasswordChangeOtp,
+  selectDefaultCover,
   updateAccountProfile,
   uploadAccountPhoto,
   uploadCoverBanner,
@@ -55,6 +61,7 @@ type TabId = "personal" | "public" | "preferences" | "payout" | "security";
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 const MAX_COVER_BYTES = 3 * 1024 * 1024;
 const OTP_RESEND_SECONDS = 30;
+
 
 const ROLE_LABEL: Record<Variant, string> = {
   creator: "Creator",
@@ -101,12 +108,18 @@ function ProfileSettingsInner({ variant }: { variant: Variant }) {
   const [photoBusy, setPhotoBusy] = useState(false);
   const [cover, setCover] = useState<string | null>(null);
   const [coverBusy, setCoverBusy] = useState(false);
+  const [coverBroken, setCoverBroken] = useState(false);
+  const [avatarBroken, setAvatarBroken] = useState(false);
+  const [coverPickerOpen, setCoverPickerOpen] = useState(false);
+  const [pendingPreset, setPendingPreset] = useState<string | null>(null);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [pendingPreview, setPendingPreview] = useState<string | null>(null);
   const [editPersonal, setEditPersonal] = useState(false);
   const [saving, setSaving] = useState(false);
 
   // Public profile (creators only)
   const [bio, setBio] = useState("");
-  const [accent, setAccent] = useState("#2563eb");
+  const [accent, setAccent] = useState("#0b5fd0");
   const [savedHandle, setSavedHandle] = useState("");
   const [niches, setNiches] = useState<string[]>([]);
   const [socialLinks, setSocialLinks] = useState<Record<string, string>>({});
@@ -136,6 +149,8 @@ function ProfileSettingsInner({ variant }: { variant: Variant }) {
       setEmail(u.email ?? "");
       setAvatar(u.avatar_url ?? null);
       setCover(u.cover_url ?? null);
+      setCoverBroken(false);
+      setAvatarBroken(false);
       if (variant === "creator") {
         setUsername(u.creator?.handle ?? "");
         setSavedHandle(u.creator?.handle ?? "");
@@ -148,7 +163,7 @@ function ProfileSettingsInner({ variant }: { variant: Variant }) {
           ),
         );
         setBio(u.creator?.bio ?? "");
-        setAccent(u.creator?.accent_color ?? "#2563eb");
+        setAccent(u.creator?.accent_color ?? "#0b5fd0");
       }
       if (variant === "publisher") {
         setUsername(u.publisher_users?.find((m) => m.is_active)?.publisher?.username ?? "");
@@ -175,25 +190,14 @@ function ProfileSettingsInner({ variant }: { variant: Variant }) {
 
   // The tab follows the URL (?tab=payout), so links from other pages — even while this
   // page is already open — switch to the right tab. Without ?tab it shows Personal.
-  // Creator Preferences live on /creator/job-preferences (industry & keywords + filters).
   const wantedTab = searchParams.get("tab");
   useEffect(() => {
-    if (isCreator && wantedTab === "preferences") {
-      router.replace("/creator/job-preferences");
-      return;
-    }
-    const allowed: TabId[] = isCreator
-      ? TAB_IDS.filter((id) => id !== "preferences")
-      : ["personal", "security"];
+    const allowed: TabId[] = isCreator ? TAB_IDS : ["personal", "security"];
     const next = allowed.find((id) => id === wantedTab) ?? "personal";
     setTab(next);
-  }, [wantedTab, isCreator, router]);
+  }, [wantedTab, isCreator]);
 
   function selectTab(id: TabId) {
-    if (isCreator && id === "preferences") {
-      router.push("/creator/job-preferences");
-      return;
-    }
     setTab(id);
     router.replace(id === "personal" ? (pathname ?? "") : `${pathname ?? ""}?tab=${id}`, {
       scroll: false,
@@ -248,6 +252,7 @@ function ProfileSettingsInner({ variant }: { variant: Variant }) {
     try {
       const res = await uploadAccountPhoto(file);
       setAvatar(res.avatar_url);
+      setAvatarBroken(false);
       notifyAccountUpdated();
       toast.success("Profile photo updated.");
       void refreshUser();
@@ -274,7 +279,24 @@ function ProfileSettingsInner({ variant }: { variant: Variant }) {
     }
   }
 
-  async function onPickCover(file: File | undefined) {
+  function openCoverPicker() {
+    setPendingPreset(coverThemeFromUrl(cover) ?? (cover ? null : DEFAULT_COVER_THEME));
+    setPendingFile(null);
+    setPendingPreview(null);
+    setCoverPickerOpen(true);
+  }
+
+  function closeCoverPicker() {
+    if (coverBusy) return;
+    if (pendingPreview) URL.revokeObjectURL(pendingPreview);
+    setCoverPickerOpen(false);
+    setPendingPreset(null);
+    setPendingFile(null);
+    setPendingPreview(null);
+  }
+
+  /** A file chosen from the device: held as a pending choice until "Save cover". */
+  function onPickCover(file: File | undefined) {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
       toast.error("Choose an image file (JPG, PNG or WebP).");
@@ -284,33 +306,39 @@ function ProfileSettingsInner({ variant }: { variant: Variant }) {
       toast.error("Cover banner must be 3 MB or smaller.");
       return;
     }
-    const previous = cover;
-    const local = URL.createObjectURL(file);
-    setCover(local); // show it in the preview straight away
-    setCoverBusy(true);
-    try {
-      const res = await uploadCoverBanner(file);
-      setCover(res.cover_url ?? local);
-      notifyAccountUpdated();
-      toast.success("Cover banner updated.");
-    } catch (err) {
-      setCover(previous);
-      toast.error(errMessage(err, "Could not upload the cover banner."));
-    } finally {
-      setCoverBusy(false);
-      if (coverRef.current) coverRef.current.value = "";
-    }
+    if (pendingPreview) URL.revokeObjectURL(pendingPreview);
+    setPendingFile(file);
+    setPendingPreview(URL.createObjectURL(file));
+    setPendingPreset(null);
+    if (coverRef.current) coverRef.current.value = "";
   }
 
-  async function onRemoveCover() {
+  function onChoosePreset(id: string) {
+    if (pendingPreview) URL.revokeObjectURL(pendingPreview);
+    setPendingPreset(id);
+    setPendingFile(null);
+    setPendingPreview(null);
+  }
+
+  async function onSaveCover() {
+    if (!pendingFile && !pendingPreset) return;
     setCoverBusy(true);
     try {
-      await removeCoverBanner();
-      setCover(null);
+      const res = pendingFile
+        ? await uploadCoverBanner(pendingFile)
+        : await selectDefaultCover(pendingPreset as string);
+      setCover(res.cover_url);
+      setCoverBroken(false);
       notifyAccountUpdated();
-      toast.success("Cover banner removed.");
+      toast.success("Cover banner updated.");
+      if (pendingPreview) URL.revokeObjectURL(pendingPreview);
+      setCoverPickerOpen(false);
+      setPendingPreset(null);
+      setPendingFile(null);
+      setPendingPreview(null);
+      void refreshUser();
     } catch (err) {
-      toast.error(errMessage(err, "Could not remove the cover banner."));
+      toast.error(errMessage(err, "Could not update the cover banner."));
     } finally {
       setCoverBusy(false);
     }
@@ -357,7 +385,7 @@ function ProfileSettingsInner({ variant }: { variant: Variant }) {
     e.preventDefault();
     setSavingPublic(true);
     try {
-      await updateCreatorProfile({ bio, accent_color: accent });
+      await updateCreatorProfile({ bio });
       notifyAccountUpdated();
       toast.success("Public profile saved.");
       setEditPublic(false);
@@ -452,43 +480,38 @@ function ProfileSettingsInner({ variant }: { variant: Variant }) {
               background: `linear-gradient(120deg, ${accent}55 0%, #1f73e633 55%, #38bdf833 100%)`,
             }}
           >
-            {cover ? (
+            {cover && !coverBroken ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={cover} alt="Your cover banner" className="absolute inset-0 h-full w-full object-cover" />
+              <img
+                src={cover}
+                alt="Your cover banner"
+                onError={() => setCoverBroken(true)}
+                className="absolute inset-0 h-full w-full object-cover"
+              />
             ) : (
-              <p className="absolute bottom-3 left-5 text-xs font-medium text-slate-600">
-                No cover yet · 1500×400 recommended, up to 3 MB
-              </p>
+              <CoverBanner
+                themeId={coverThemeFromUrl(cover) ?? DEFAULT_COVER_THEME}
+                name={name}
+                handle={username}
+              />
             )}
             <input
               ref={coverRef}
               type="file"
               accept="image/png,image/jpeg,image/webp"
               className="sr-only"
-              onChange={(e) => void onPickCover(e.target.files?.[0])}
+              onChange={(e) => onPickCover(e.target.files?.[0])}
             />
             <div className="absolute right-3 top-3 flex gap-2">
               <button
                 type="button"
                 disabled={coverBusy || !loaded}
-                onClick={() => coverRef.current?.click()}
+                onClick={openCoverPicker}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:text-violet-700 disabled:opacity-60"
               >
                 <ImagePlus size={14} aria-hidden="true" />
-                {coverBusy ? "Working…" : cover ? "Change cover" : "Upload cover"}
+                {coverBusy ? "Working…" : "Change cover"}
               </button>
-              {cover ? (
-                <button
-                  type="button"
-                  disabled={coverBusy}
-                  onClick={() => void onRemoveCover()}
-                  aria-label="Remove cover banner"
-                  title="Remove cover"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/95 text-slate-600 shadow-sm ring-1 ring-slate-200 transition hover:text-red-600 disabled:opacity-60"
-                >
-                  <Trash2 size={14} aria-hidden="true" />
-                </button>
-              ) : null}
             </div>
           </div>
         ) : null}
@@ -511,7 +534,12 @@ function ProfileSettingsInner({ variant }: { variant: Variant }) {
               className="group relative block h-24 w-24 overflow-hidden rounded-full bg-slate-100 ring-4 ring-white shadow-md outline-none transition focus-visible:ring-violet-300 disabled:cursor-not-allowed"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={avatar || DEFAULT_AVATAR} alt="Your profile photo" className="h-full w-full object-cover" />
+              <img
+                src={(!avatarBroken && avatar) || DEFAULT_AVATAR}
+                alt="Your profile photo"
+                onError={() => setAvatarBroken(true)}
+                className="h-full w-full object-cover"
+              />
               <span className="absolute inset-0 flex items-center justify-center bg-slate-900/45 text-xs font-semibold text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">
                 {photoBusy ? "Working…" : "Change"}
               </span>
@@ -526,7 +554,7 @@ function ProfileSettingsInner({ variant }: { variant: Variant }) {
 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="break-words text-2xl font-bold text-[#0A2150]">{shownName}</h1>
+              <h1 className="break-words text-2xl font-bold text-[#041b55]">{shownName}</h1>
               <span className="rounded-md bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-700">
                 {ROLE_LABEL[variant]}
               </span>
@@ -752,7 +780,7 @@ function ProfileSettingsInner({ variant }: { variant: Variant }) {
                             <Circle size={18} aria-hidden="true" />
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block text-sm font-semibold text-[#0A2150]">
+                            <span className="block text-sm font-semibold text-[#041b55]">
                               {step.label}
                             </span>
                             <span className="block text-xs text-slate-500">{step.hint}</span>
@@ -772,7 +800,7 @@ function ProfileSettingsInner({ variant }: { variant: Variant }) {
         ) : null}
 
         {tab === "public" && isCreator ? (
-          <>
+          <div className="space-y-5 lg:col-span-2">
             <Card
               title="Public profile"
               editing={editPublic}
@@ -784,25 +812,19 @@ function ProfileSettingsInner({ variant }: { variant: Variant }) {
               {editPublic ? (
                 <form onSubmit={onSavePublicProfile} className="space-y-4">
                   <div>
-                    <label htmlFor="ps-bio" className={authLabel}>Bio</label>
+                    <div className="flex items-center justify-between">
+                      <label htmlFor="ps-bio" className={authLabel}>Bio</label>
+                      <span className="text-xs text-slate-400">{bio.length}/500</span>
+                    </div>
                     <textarea
                       id="ps-bio"
                       value={bio}
                       onChange={(e) => setBio(e.target.value)}
-                      rows={4}
+                      rows={5}
+                      maxLength={500}
                       disabled={!loaded}
+                      placeholder="Tell brands and your audience who you are and what you promote."
                       className={authField}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="ps-accent" className={authLabel}>Accent color</label>
-                    <input
-                      id="ps-accent"
-                      type="color"
-                      value={accent}
-                      onChange={(e) => setAccent(e.target.value)}
-                      disabled={!loaded}
-                      className="mt-1 h-10 w-20 cursor-pointer rounded-lg"
                     />
                   </div>
                   <div className="flex gap-2 pt-1">
@@ -822,38 +844,50 @@ function ProfileSettingsInner({ variant }: { variant: Variant }) {
                   </div>
                 </form>
               ) : (
-                <dl className="grid gap-y-5">
+                <dl className="grid gap-x-10 gap-y-6 md:grid-cols-2">
                   <Field label="Bio" value={bio} />
-                  <Field label="Niches" value={niches.join(", ")} />
-                  <Field
-                    label="Accent color"
-                    value={
-                      <span className="inline-flex items-center gap-2">
-                        <span
-                          className="h-5 w-5 rounded-full ring-1 ring-slate-200"
-                          style={{ background: accent }}
-                        />
-                        {accent.toUpperCase()}
-                      </span>
-                    }
-                  />
+                  <div>
+                    <dt className="text-xs text-slate-500">Niches</dt>
+                    <dd className="mt-2 flex flex-wrap gap-2">
+                      {niches.length > 0 ? (
+                        niches.map((n) => (
+                          <span
+                            key={n}
+                            className="rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-700 ring-1 ring-violet-100"
+                          >
+                            {n}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="text-[15px] text-slate-400">Not added</span>
+                      )}
+                    </dd>
+                  </div>
                 </dl>
               )}
             </Card>
 
-            <CreatorSocialsCard
-              variant="profile"
-              socialLinks={socialLinks}
-              onChange={(key, value) => setSocialLinks((prev) => ({ ...prev, [key]: value }))}
-              onSaved={() => void refreshUser()}
-            />
-            <CreatorSocialsCard
-              variant="audience"
-              socialLinks={socialLinks}
-              onChange={(key, value) => setSocialLinks((prev) => ({ ...prev, [key]: value }))}
-              onSaved={() => void refreshUser()}
-            />
-          </>
+            <div className="grid items-stretch gap-5 lg:grid-cols-2">
+              <CreatorSocialsCard
+                variant="profile"
+                socialLinks={socialLinks}
+                onChange={(key, value) => setSocialLinks((prev) => ({ ...prev, [key]: value }))}
+                onSaved={() => void refreshUser()}
+              />
+              <CreatorSocialsCard
+                variant="audience"
+                socialLinks={socialLinks}
+                onChange={(key, value) => setSocialLinks((prev) => ({ ...prev, [key]: value }))}
+                onSaved={() => void refreshUser()}
+              />
+            </div>
+          </div>
+        ) : null}
+
+        {tab === "preferences" && isCreator ? (
+          <div className="lg:col-span-2">
+            <CreatorPreferencesPanel />
+          </div>
         ) : null}
 
         {tab === "payout" && isCreator ? <CreatorPayoutAccount /> : null}
@@ -961,6 +995,103 @@ function ProfileSettingsInner({ variant }: { variant: Variant }) {
         ) : null}
       </div>
 
+      {/* ——— Cover picker: same design with your name, pick a colour ——— */}
+      {isCreator && coverPickerOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Choose cover colour">
+          <button type="button" aria-label="Close" className="absolute inset-0 bg-slate-900/50 backdrop-blur-[2px]" onClick={closeCoverPicker} />
+          <div className="relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl sm:p-7">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-xl font-bold text-[#041b55]">Cover banner</h2>
+                <p className="mt-0.5 text-sm text-slate-500">Your name and @handle are added automatically. Pick a colour.</p>
+              </div>
+              <button
+                type="button"
+                onClick={closeCoverPicker}
+                aria-label="Close"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="relative mt-5 h-32 overflow-hidden rounded-2xl shadow-sm ring-1 ring-slate-200 sm:h-44">
+              {pendingPreview ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={pendingPreview} alt="Cover preview" className="absolute inset-0 h-full w-full object-cover" />
+              ) : pendingPreset ? (
+                <CoverBanner themeId={pendingPreset} name={name} handle={username} />
+              ) : cover ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={cover} alt="Current cover" className="absolute inset-0 h-full w-full object-cover" />
+              ) : (
+                <CoverBanner themeId={DEFAULT_COVER_THEME} name={name} handle={username} />
+              )}
+            </div>
+
+            <p className="mt-6 text-sm font-semibold text-slate-700">Colour</p>
+            <div className="mt-3 grid grid-cols-3 gap-3 sm:gap-4">
+              {COVER_THEMES.map((c) => {
+                const active = pendingPreset === c.id;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => onChoosePreset(c.id)}
+                    aria-pressed={active}
+                    aria-label={`${c.label} colour`}
+                    className="group text-left outline-none"
+                  >
+                    <span
+                      className="relative block h-16 overflow-hidden rounded-xl transition group-hover:-translate-y-0.5 sm:h-20"
+                      style={{
+                        boxShadow: active ? "0 0 0 2px #fff, 0 0 0 4px #0b5fd0" : "0 0 0 1px #e2e8f0",
+                      }}
+                    >
+                      <CoverBanner themeId={c.id} name={name} handle={username} />
+                      {active ? (
+                        <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#0b5fd0] text-white shadow">
+                          <Check size={12} aria-hidden="true" />
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className={`mt-1.5 block text-xs font-semibold ${active ? "text-[#0b5fd0]" : "text-slate-500"}`}>
+                      {c.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-4 text-xs text-slate-500">
+              <button
+                type="button"
+                onClick={() => coverRef.current?.click()}
+                className="inline-flex items-center gap-1.5 font-semibold text-violet-700 hover:underline"
+              >
+                <ImagePlus size={14} aria-hidden="true" />
+                {pendingFile ? "Choose a different image" : "Or upload your own image"}
+              </button>
+              <span className="min-w-0 truncate">{pendingFile ? pendingFile.name : "1500×400, up to 3 MB"}</span>
+            </div>
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={closeCoverPicker} disabled={coverBusy} className={ghostBtn}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void onSaveCover()}
+                disabled={coverBusy || (!pendingFile && !pendingPreset)}
+                className={primaryBtn}
+              >
+                {coverBusy ? "Saving…" : "Save cover"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {/* ——— Preview & share drawer (opens from the header button) ——— */}
       {isCreator && previewOpen ? (
         <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Profile preview">
@@ -970,9 +1101,9 @@ function ProfileSettingsInner({ variant }: { variant: Variant }) {
             className="absolute inset-0 bg-slate-900/40"
             onClick={() => setPreviewOpen(false)}
           />
-          <div className="relative h-full w-full max-w-md overflow-y-auto bg-[#F8F8FB] p-5 shadow-2xl">
+          <div className="relative h-full w-full max-w-md overflow-y-auto bg-[#f8f9fb] p-5 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-[#0A2150]">Preview &amp; share</h2>
+              <h2 className="text-lg font-bold text-[#041b55]">Preview &amp; share</h2>
               <button
                 type="button"
                 onClick={() => setPreviewOpen(false)}

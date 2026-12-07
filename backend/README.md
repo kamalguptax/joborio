@@ -10,7 +10,7 @@ Your setup uses **XAMPP MySQL** on port **3306** — not PostgreSQL.
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
 DB_PORT=3306
-DB_DATABASE=joborio
+DB_DATABASE=upclift
 DB_USERNAME=root
 DB_PASSWORD=
 ```
@@ -18,8 +18,8 @@ DB_PASSWORD=
 ### Steps
 
 1. Start **MySQL** in XAMPP Control Panel.
-2. Create database **`joborio`** in phpMyAdmin (`http://localhost/phpmyadmin`).
-3. Optional for tests: create **`joborio_test`** (same server).
+2. Create database **`upclift`** in phpMyAdmin (`http://localhost/phpmyadmin`).
+3. Optional for tests: create **`upclift_test`** (same server).
 4. Run migrations with XAMPP PHP:
 
 ```powershell
@@ -37,18 +37,18 @@ If the site is served as `https://your-domain/backend/` (without `/public` in th
 
 1. Deploy the full `backend/` folder; keep `public/` inside it.
 2. Use the repo **`backend/.htaccess`** (rewrites into `public/` and 301s old `/backend/public/` links).
-3. Set **`APP_URL`** to the API base **without** `/public`, e.g. `https://joborio.sevenapps.in/backend`.
-4. Set frontend **`NEXT_PUBLIC_API_URL`** to the same base (e.g. `https://joborio.sevenapps.in/backend`).
+3. Set **`APP_URL`** to the API base **without** `/public`, e.g. `https://upclift.sevenapps.in/backend`.
+4. Set frontend **`NEXT_PUBLIC_API_URL`** to the same base (e.g. `https://upclift.sevenapps.in/backend`).
 5. Prefer pointing the vhost document root at **`backend/public`** when your host allows it (best practice).
 
-Health check: `https://joborio.sevenapps.in/backend/api/v1/health` (or `/up`).
+Health check: `https://upclift.sevenapps.in/backend/api/v1/health` (or `/up`).
 
 ### Demo accounts (after seed)
 
-- Admin: `admin@joborio.com` / `password`
-- Employer: `employer@joborio.com` / `password`
-- Publisher owner: `publisher@joborio.com` / `password` (username `demopub`)
-- Publisher manager: `publisher.manager@joborio.com` / `password`
+- Admin: `admin@upclift.com` / `password`
+- Employer: `employer@upclift.com` / `password`
+- Publisher owner: `publisher@upclift.com` / `password` (username `demopub`)
+- Publisher manager: `publisher.manager@upclift.com` / `password`
 
 ### OAuth
 
@@ -60,20 +60,20 @@ Copy `GOOGLE_*`, `LINKEDIN_*`, `FRONTEND_URL` from `.env.example`.
 c:\xampp2\php\php.exe artisan test
 ```
 
-Uses MySQL database `joborio_test` (create in phpMyAdmin if tests fail).
+Uses MySQL database `upclift_test` (create in phpMyAdmin if tests fail).
 
 ## Module D — PPR (Pay Per Registration)
 
 | Method | Path | Auth |
 |--------|------|------|
-| POST | `/api/v1/webhooks/ppr` | `X-Joborio-Webhook-Secret` or `Authorization: Bearer {secret}` |
+| POST | `/api/v1/webhooks/ppr` | `X-Upclift-Webhook-Secret` or `Authorization: Bearer {secret}` |
 | GET | `/api/v1/ppr/verify/{id}?token=` | Public — email verification link |
 
 **Body (webhook):** `{ "token": "<tracking token>", "email": "user@example.com", "meta": {} }`
 
 **Flow:** Webhook creates `pending_verification` → user hits verify URL → PPR earning in ledger (3-day hold by default).
 
-**Env:** `JOBORIO_PPR_WEBHOOK_SECRET`, `JOBORIO_DEFAULT_PPR_RATE_USD`, `JOBORIO_PPR_ALLOW_NANO` (default `true` for dev; production should require **micro** tier per blueprint).
+**Env:** `UPCLIFT_PPR_WEBHOOK_SECRET`, `UPCLIFT_DEFAULT_PPR_RATE_USD`, `UPCLIFT_PPR_ALLOW_NANO` (default `true` for dev; production should require **micro** tier per blueprint).
 
 Listings support `ppr_rate_usd` (admin CRUD + ingest feed).
 
@@ -97,7 +97,7 @@ Listings support `ppr_rate_usd` (admin CRUD + ingest feed).
 | POST | `/api/v1/admin/payouts/batches` | body/query `mode=manual\|auto` |
 | POST | `/api/v1/admin/payouts/batches/{id}/complete` | Marks lines + earnings **paid** |
 
-**Env:** `JOBORIO_AUTO_PAYOUT_ENABLED`, `JOBORIO_PPR_ALLOW_NANO` (default `false`; set `true` for local PPR on new creators), trust thresholds `JOBORIO_TRUST_*`.
+**Env:** `UPCLIFT_AUTO_PAYOUT_ENABLED`, `UPCLIFT_PPR_ALLOW_NANO` (default `false`; set `true` for local PPR on new creators), trust thresholds `UPCLIFT_TRUST_*`.
 
 Dashboard includes `trust_tier` progress object.
 
@@ -116,7 +116,7 @@ Dashboard includes `trust_tier` progress object.
 **Schedule:** ingest every 2 hours → refreshes creator feeds (blueprint Module C).
 
 Feed file: `database/data/listings-feed.json`  
-Env: `JOBORIO_LISTINGS_INGEST_URL` for remote JSON (optional).
+Env: `UPCLIFT_LISTINGS_INGEST_URL` for remote JSON (optional).
 
 ### Public listing filters
 

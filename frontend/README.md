@@ -41,7 +41,7 @@ Import from `@/lib/api` or individual modules.
 
 ## Admin UI
 
-Login as `admin@joborio.com` → header **Admin** → `/admin/listings`, `/admin/fraud`, `/admin/payouts`.
+Login as `admin@upclift.com` → header **Admin** → `/admin/listings`, `/admin/fraud`, `/admin/payouts`.
 
 ## Wired routes
 
@@ -62,4 +62,4 @@ Login as `admin@joborio.com` → header **Admin** → `/admin/listings`, `/admin
 
 ## API
 
-All calls use `NEXT_PUBLIC_API_URL` + `/api/v1/...`. Auth token is stored in `localStorage` as `joborio_auth_token`.
+All calls use `NEXT_PUBLIC_API_URL` + `/api/v1/...`. Auth token is stored in `localStorage` as `upclift_auth_token`.

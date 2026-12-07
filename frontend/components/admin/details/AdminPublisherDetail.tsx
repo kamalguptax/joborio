@@ -132,7 +132,7 @@ export default function AdminPublisherDetail({
 
       <AdminDrawerSection title="Network">
         {comms.length === 0 ? (
-          <p className="text-[13px] text-[#626875]">No communities yet.</p>
+          <p className="text-[13px] text-[#7b8899]">No communities yet.</p>
         ) : (
           comms.map((c) => (
             <AdminDrawerRow
@@ -153,7 +153,7 @@ export default function AdminPublisherDetail({
         ) : null}
         <Link
           href={adminPath("/admin/portals")}
-          className="inline-flex items-center rounded-lg border border-[#2b2f38] bg-[#181b21] px-3.5 py-2 text-sm font-semibold text-[#ffb27a] hover:border-[#5a3217]"
+          className="inline-flex items-center rounded-lg border border-[#24303f] bg-[#101925] px-3.5 py-2 text-sm font-semibold text-[#8bb7ec] hover:border-[#5a3217]"
         >
           Partner portals
         </Link>

@@ -119,7 +119,7 @@ class PprRegistrationService
             abort(403, 'Invalid verification token.');
         }
 
-        $hours = config('joborio.ppr_verification_hours', 24);
+        $hours = config('upclift.ppr_verification_hours', 24);
         if ($registration->created_at->addHours($hours)->isPast()) {
             $registration->update(['status' => 'rejected']);
             abort(422, 'Verification window expired.');
@@ -150,7 +150,7 @@ class PprRegistrationService
 
     public function expireStalePending(): int
     {
-        $hours = config('joborio.ppr_verification_hours', 24);
+        $hours = config('upclift.ppr_verification_hours', 24);
         $cutoff = now()->subHours($hours);
 
         return PprRegistration::query()
@@ -167,7 +167,7 @@ class PprRegistrationService
     private function isDisposableEmail(string $email): bool
     {
         $domain = Str::after($email, '@');
-        $blocked = config('joborio.ppr_disposable_domains', [
+        $blocked = config('upclift.ppr_disposable_domains', [
             'mailinator.com',
             'guerrillamail.com',
             'tempmail.com',
@@ -186,7 +186,7 @@ class PprRegistrationService
 
     private function dispatchVerificationNotice(PprRegistration $registration, string $url): void
     {
-        Log::info('joborio.ppr.verification', [
+        Log::info('upclift.ppr.verification', [
             'registration_id' => $registration->id,
             'email' => $registration->email,
             'verify_url' => $url,

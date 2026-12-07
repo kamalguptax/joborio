@@ -1,4 +1,4 @@
-const REF_KEY = "joborio_referral_code";
+const REF_KEY = "upclift_referral_code";
 
 export function saveReferralCode(code: string): void {
   if (typeof window === "undefined") return;

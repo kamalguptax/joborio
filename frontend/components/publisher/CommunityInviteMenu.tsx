@@ -107,7 +107,7 @@ export default function CommunityInviteMenu({
         type="button"
         disabled={busy}
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-blue-600 to-violet-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-60"
+        className="inline-flex items-center gap-1 rounded-full bg-blue-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-60"
         aria-expanded={open}
         aria-haspopup="menu"
       >

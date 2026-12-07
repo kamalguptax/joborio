@@ -31,7 +31,7 @@ function VerifyForm() {
     const fromQuery = params.get("email");
     const stored =
       typeof window !== "undefined"
-        ? sessionStorage.getItem("joborio_brand_verify_email")
+        ? sessionStorage.getItem("upclift_brand_verify_email")
         : null;
     setEmail((fromQuery || stored || "").trim());
   }, [params]);
@@ -45,7 +45,7 @@ function VerifyForm() {
       const data = await verifyEmailOtp({ email, otp: otp.trim() });
       setAuthToken(data.token);
       rememberPublicCode(data.user);
-      sessionStorage.removeItem("joborio_brand_verify_email");
+      sessionStorage.removeItem("upclift_brand_verify_email");
       markOnboardingPending(data.user.id, "employer");
       router.push("/brand/onboarding");
     } catch (err) {

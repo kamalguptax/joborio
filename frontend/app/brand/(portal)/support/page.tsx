@@ -91,7 +91,7 @@ export default function EmployerSupportPage() {
 
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-sm font-bold text-[#0A2150]">New ticket</h2>
+          <h2 className="text-sm font-bold text-[#041b55]">New ticket</h2>
           <div className="mt-3 grid gap-3">
             <label className="block text-xs font-semibold uppercase text-slate-400">
               Subject
@@ -151,7 +151,7 @@ export default function EmployerSupportPage() {
         </section>
 
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-sm font-bold text-[#0A2150]">Your tickets</h2>
+          <h2 className="text-sm font-bold text-[#041b55]">Your tickets</h2>
           {loading ? (
             <p className="mt-3 text-sm text-slate-500">Loading…</p>
           ) : tickets.length === 0 ? (
@@ -168,7 +168,7 @@ export default function EmployerSupportPage() {
                     }`}
                   >
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-semibold text-[#0A2150]">{t.subj}</p>
+                      <p className="font-semibold text-[#041b55]">{t.subj}</p>
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${pill(t.status)}`}
                       >
@@ -188,7 +188,7 @@ export default function EmployerSupportPage() {
 
       {sel ? (
         <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-sm font-bold text-[#0A2150]">
+          <h2 className="text-sm font-bold text-[#041b55]">
             Activity timeline · {sel.id}
           </h2>
           <ul className="mt-3 space-y-2">

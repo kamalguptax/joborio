@@ -84,6 +84,17 @@ class AuthController extends Controller
             return $this->error('ROLE_MISMATCH', $mismatch['message'], 403, $mismatch['details']);
         }
 
+        // Admin-only accounts never sign in through the public logins:
+        // the master dashboard has its own page, /admin/login.
+        if ($roles->isAdminOnly($user)) {
+            return $this->error(
+                'USE_ADMIN_LOGIN',
+                'Admin accounts sign in at /admin/login.',
+                403,
+                ['use_login_path' => '/admin/login'],
+            );
+        }
+
         $isPublisher = $user->hasRole('publisher')
             || $user->publisherUsers()->where('is_active', true)->exists();
         $isNetworkMember = $user->hasRole('network_member')
@@ -101,7 +112,7 @@ class AuthController extends Controller
         $user->load('creator', 'publisherUsers.publisher');
         if ($user->creator && $request->ip()) {
             \Illuminate\Support\Facades\Cache::put(
-                'joborio:creator:self_ip:'.$user->creator->id,
+                'upclift:creator:self_ip:'.$user->creator->id,
                 $request->ip(),
                 now()->addDays(90),
             );
@@ -109,6 +120,43 @@ class AuthController extends Controller
 
         return $this->success([
             'user' => $user->load('creator.niches', 'employer', 'roles', 'publisherUsers.publisher'),
+            'token' => $token,
+        ]);
+    }
+
+    /**
+     * Master dashboard (admin console) login. Only accounts with the `admin` role get a token here;
+     * everyone else is refused before any token is issued.
+     */
+    public function adminLogin(Request $request, CaptchaService $captcha): JsonResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required'],
+            'captcha_id' => ['required', 'string'],
+            'captcha_answer' => ['required', 'string'],
+        ]);
+
+        $captcha->assertValid($data['captcha_id'], $data['captcha_answer']);
+
+        $user = User::where('email', $data['email'])->first();
+
+        if (! $user || ! Hash::check($data['password'], $user->password)) {
+            return $this->error('INVALID_CREDENTIALS', 'Invalid email or password.', 401);
+        }
+
+        if (! $user->is_active) {
+            return $this->error('ACCOUNT_DISABLED', 'Account is disabled.', 403);
+        }
+
+        if (! $user->hasRole('admin')) {
+            return $this->error('NOT_ADMIN', 'This account does not have admin access.', 403);
+        }
+
+        $token = $user->createToken('admin')->plainTextToken;
+
+        return $this->success([
+            'user' => $user->load('roles'),
             'token' => $token,
         ]);
     }
@@ -122,8 +170,10 @@ class AuthController extends Controller
 
     public function me(Request $request): JsonResponse
     {
-        return $this->success(
-            $request->user()->load('creator.niches', 'employer', 'roles', 'publisherUsers.publisher')
-        );
+        $user = $request->user()->load('creator.niches', 'employer', 'roles', 'publisherUsers.publisher');
+        // True only for a token issued by /auth/admin/login (master dashboard).
+        $user->setAttribute('admin_session', \App\Http\Middleware\EnsureAdminSession::isAdminSession($request));
+
+        return $this->success($user);
     }
 }

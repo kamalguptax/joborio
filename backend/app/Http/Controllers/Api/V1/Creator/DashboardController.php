@@ -34,11 +34,19 @@ class DashboardController extends Controller
             return $this->error('NOT_A_CREATOR', 'Creator profile not found.', 404);
         }
 
+        [$rangeKey, $rangeStart, $rangeEnd] = $this->resolveRange((string) $request->query('range', 'all'));
+
         $sinceToday = now()->startOfDay();
         $yesterdayStart = now()->subDay()->startOfDay();
         $since3 = now()->subDays(3);
         $since7 = now()->subDays(7);
         $since30 = now()->subDays(30);
+
+        // Custom date picker: ?from=YYYY-MM-DD&to=YYYY-MM-DD (inclusive).
+        [$customStart, $customEnd] = $this->resolveCustomRange(
+            $request->query('from'),
+            $request->query('to'),
+        );
 
         $byCampaign = $this->metricsByCampaign(
             $creator->id,
@@ -47,9 +55,11 @@ class DashboardController extends Controller
             $since3,
             $since7,
             $since30,
+            $customStart,
+            $customEnd,
         );
         $metrics = $byCampaign['all']['metrics'];
-        $earningsByType = $this->earningsByType($creator->id);
+        $earningsByType = $this->earningsByType($creator->id, $rangeStart, $rangeEnd);
         $earnings = [
             'pending_usd' => EarningLedger::where('creator_id', $creator->id)->where('state', 'pending')->sum('net_usd'),
             'approved_usd' => EarningLedger::where('creator_id', $creator->id)->where('state', 'approved')->sum('net_usd'),
@@ -100,9 +110,14 @@ class DashboardController extends Controller
             ],
             'earnings_usd' => $earnings,
             'earnings_by_type' => $earningsByType,
-            'earnings_by_campaign' => app(CampaignEarningsService::class)->forCreator($creator->id),
+            'range' => ['key' => $rangeKey, 'label' => $this->rangeLabel($rangeKey)],
+            'custom_range' => $customStart && $customEnd ? [
+                'from' => $customStart->toDateString(),
+                'to' => $customEnd->copy()->subDay()->toDateString(),
+            ] : null,
+            'earnings_by_campaign' => app(CampaignEarningsService::class)->forCreator($creator->id, $rangeStart, $rangeEnd),
             'earnings_by_job' => app(\App\Services\Payouts\TransactionHistoryService::class)
-                ->forCreatorByJob($creator->id),
+                ->forCreatorByJob($creator->id, $rangeStart, $rangeEnd),
             'ppr' => [
                 'can_earn' => $trustTiers->canEarnPpr($creator),
                 'hold_days' => $trustTiers->holdDaysFor($creator, 'ppr'),
@@ -136,7 +151,7 @@ class DashboardController extends Controller
             ],
             'recent_traffic' => $recentClicks->take(12)->values(),
             'recent_traffic_all' => $recentClicks,
-            'click_dedup_minutes' => (int) config('joborio.click_dedup_minutes', 10),
+            'click_dedup_minutes' => (int) config('upclift.click_dedup_minutes', 10),
             'currency' => $money['code'],
             'currency_symbol' => $money['symbol'],
         ]);
@@ -319,6 +334,8 @@ class DashboardController extends Controller
         Carbon $since3,
         Carbon $since7,
         Carbon $since30,
+        ?Carbon $customStart = null,
+        ?Carbon $customEnd = null,
     ): array {
         $emptyMetrics = [
             'clicks' => 0,
@@ -327,6 +344,7 @@ class DashboardController extends Controller
             'clicks_3d' => 0,
             'clicks_7d' => 0,
             'clicks_30d' => 0,
+            'clicks_range' => 0,
             'clicks_duplicate' => 0,
             'registrations' => 0,
             'registrations_1d' => 0,
@@ -334,6 +352,7 @@ class DashboardController extends Controller
             'registrations_3d' => 0,
             'registrations_7d' => 0,
             'registrations_30d' => 0,
+            'registrations_range' => 0,
             'registrations_pending' => 0,
         ];
         $emptyEarnings = [
@@ -398,6 +417,10 @@ class DashboardController extends Controller
                 if ($created && $created->gte($since30)) {
                     $out[$channel]['metrics']['clicks_30d']++;
                 }
+                if ($created && $customStart && $customEnd
+                    && $created->gte($customStart) && $created->lt($customEnd)) {
+                    $out[$channel]['metrics']['clicks_range']++;
+                }
             }
         }
 
@@ -426,6 +449,10 @@ class DashboardController extends Controller
                 }
                 if ($created && $created->gte($since30)) {
                     $out[$channel]['metrics']['registrations_30d']++;
+                }
+                if ($created && $customStart && $customEnd
+                    && $created->gte($customStart) && $created->lt($customEnd)) {
+                    $out[$channel]['metrics']['registrations_range']++;
                 }
             }
         }
@@ -651,15 +678,88 @@ class DashboardController extends Controller
     }
 
     /**
+     * @return array{0: string, 1: ?Carbon, 2: ?Carbon}
+     */
+    private function resolveRange(string $raw): array
+    {
+        $key = strtolower(trim($raw));
+        if (! in_array($key, ['1d', 'yesterday', '3d', '7d', '30d', 'all'], true)) {
+            $key = 'all';
+        }
+
+        $now = now();
+
+        return match ($key) {
+            'yesterday' => [$key, $now->copy()->subDay()->startOfDay(), $now->copy()->startOfDay()],
+            '3d' => [$key, $now->copy()->subDays(3), null],
+            '7d' => [$key, $now->copy()->subDays(7), null],
+            '30d' => [$key, $now->copy()->subDays(30), null],
+            '1d' => [$key, $now->copy()->startOfDay(), null],
+            default => [$key, null, null],
+        };
+    }
+
+    /**
+     * Inclusive from/to dates -> [start of `from`, start of the day after `to`).
+     * Anything invalid returns [null, null] so the normal ranges keep working.
+     *
+     * @return array{0: ?Carbon, 1: ?Carbon}
+     */
+    private function resolveCustomRange(mixed $from, mixed $to): array
+    {
+        $ok = fn ($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) === 1;
+        if (! $ok($from) || ! $ok($to)) {
+            return [null, null];
+        }
+
+        try {
+            $start = Carbon::createFromFormat('Y-m-d', $from)->startOfDay();
+            $end = Carbon::createFromFormat('Y-m-d', $to)->startOfDay();
+        } catch (\Throwable) {
+            return [null, null];
+        }
+
+        if ($end->lt($start)) {
+            [$start, $end] = [$end, $start];
+        }
+
+        // The date picker allows at most 3 months at a time.
+        $latest = $start->copy()->addMonthsNoOverflow(3);
+        if ($end->gt($latest)) {
+            $end = $latest;
+        }
+
+        return [$start, $end->addDay()];
+    }
+
+    private function rangeLabel(string $key): string
+    {
+        return match ($key) {
+            '1d' => 'Today',
+            'yesterday' => 'Yesterday',
+            '3d' => 'Last 3 days',
+            '7d' => 'Last 7 days',
+            '30d' => 'Last 30 days',
+            default => 'All time',
+        };
+    }
+
+    /**
      * @return array<string, array<string, float>>
      */
-    private function earningsByType(int $creatorId): array
+    private function earningsByType(int $creatorId, ?Carbon $start = null, ?Carbon $end = null): array
     {
         $types = ['ppc', 'ppr', 'ppa', 'ppe'];
         $out = [];
 
         foreach ($types as $type) {
             $base = EarningLedger::query()->where('creator_id', $creatorId)->where('earning_type', $type);
+            if ($start) {
+                $base->where('created_at', '>=', $start);
+            }
+            if ($end) {
+                $base->where('created_at', '<', $end);
+            }
             $out[$type] = [
                 'pending_usd' => (float) (clone $base)->where('state', 'pending')->sum('net_usd'),
                 'approved_usd' => (float) (clone $base)->where('state', 'approved')->sum('net_usd'),
