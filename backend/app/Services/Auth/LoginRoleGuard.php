@@ -73,6 +73,12 @@ class LoginRoleGuard
         return $types;
     }
 
+    /** Admin role and no creator / brand / publisher / network account. */
+    public function isAdminOnly(User $user): bool
+    {
+        return $this->accountTypes($user) === ['admin'];
+    }
+
     public function allows(User $user, string $role): bool
     {
         $types = $this->accountTypes($user);
@@ -97,7 +103,7 @@ class LoginRoleGuard
         }, $types);
 
         $useLoginPath = match (true) {
-            in_array('admin', $types, true) => '/login',
+            $types === ['admin'] => '/admin/login',
             in_array(self::PUBLISHER, $types, true) => self::INFO[self::PUBLISHER]['login_path'],
             in_array('network_member', $types, true) => '/login',
             in_array(self::EMPLOYER, $types, true) && ! in_array(self::CREATOR, $types, true) => self::INFO[self::EMPLOYER]['login_path'],

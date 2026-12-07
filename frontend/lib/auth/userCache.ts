@@ -5,7 +5,7 @@ import type { User } from "@/lib/api/types";
  * account avatar instantly on page load, before /auth/me answers.
  * The cache is tied to the login token, so a different login never sees it.
  */
-const KEY = "joborio_user_cache";
+const KEY = "upclift_user_cache";
 
 const tokenTag = (token: string) => token.slice(-12);
 

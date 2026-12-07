@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Schema;
+use App\Support\CoverPresets;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
@@ -107,17 +108,36 @@ class User extends Authenticatable
         return self::storageUrl($this->attributes['avatar_path'] ?? null);
     }
 
-    /** Public URL of the cover banner (null when none was uploaded). */
+    /**
+     * Public URL of the cover banner. Users without an uploaded image get the default
+     * banner (their name + @handle) in the "sky" colours, or the colour theme they picked.
+     */
     public function getCoverUrlAttribute(): ?string
     {
-        return self::storageUrl($this->attributes['cover_path'] ?? null);
+        $raw = trim((string) ($this->attributes['cover_path'] ?? ''));
+        $id = isset($this->attributes['id']) ? (int) $this->attributes['id'] : null;
+        $name = (string) ($this->attributes['name'] ?? '');
+
+        if ($raw === '') {
+            return CoverPresets::url(CoverPresets::DEFAULT, $id, $name);
+        }
+        if (CoverPresets::isStored($raw)) {
+            return CoverPresets::url(CoverPresets::idFromStored($raw), $id, $name);
+        }
+
+        return self::storageUrl($raw);
     }
 
     private static function storageUrl(?string $path): ?string
     {
         $path = trim((string) $path);
+        if ($path === '') {
+            return null;
+        }
 
-        return $path === '' ? null : Storage::disk('public')->url($path);
+        // Always served through the API: /storage/... needs a symlink, and on this host the API
+        // lives behind /index.php, so url() (which follows the request) gives the working address.
+        return url('/api/v1/media/'.ltrim($path, '/'));
     }
 
     public function creator(): HasOne

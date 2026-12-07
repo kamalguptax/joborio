@@ -24,7 +24,7 @@ function DocNav({ activePath }: { activePath: string }) {
               className={`block rounded-xl px-3 py-2 text-sm leading-snug transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500 ${
                 active
                   ? "bg-violet-50 font-semibold text-violet-700"
-                  : "text-slate-600 hover:bg-slate-50 hover:text-[#0A2150]"
+                  : "text-slate-600 hover:bg-slate-50 hover:text-[#041b55]"
               }`}
             >
               {item.label}
@@ -37,7 +37,7 @@ function DocNav({ activePath }: { activePath: string }) {
 }
 
 const CARD =
-  "rounded-3xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(10,33,80,0.04),0_24px_50px_-34px_rgba(10,33,80,0.3)]";
+  "rounded-3xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(4,27,85,0.04),0_24px_50px_-34px_rgba(4,27,85,0.3)]";
 
 /** Banner + document list sidebar (with optional "on this page" list) + content column. */
 export default function LegalShell({
@@ -56,12 +56,12 @@ export default function LegalShell({
   return (
     <>
       <PageHero compact eyebrow="Legal" title={title} description={description} />
-      <div className="bg-[#F7F8FC] px-4 pb-20 pt-8 sm:px-8 sm:pb-28 sm:pt-12 lg:px-10">
+      <div className="bg-[#f8fafd] px-4 pb-20 pt-8 sm:px-8 sm:pb-28 sm:pt-12 lg:px-10">
         <div className="mx-auto grid w-full max-w-6xl gap-6 lg:grid-cols-[17.5rem_minmax(0,1fr)] lg:gap-10">
           <div className="min-w-0">
             {/* Phones and tablets: collapsible list */}
             <details className={`group lg:hidden ${CARD}`}>
-              <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-sm font-semibold text-[#0A2150] [&::-webkit-details-marker]:hidden">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-sm font-semibold text-[#041b55] [&::-webkit-details-marker]:hidden">
                 Legal documents
                 <ChevronDown size={18} aria-hidden="true" className="text-slate-400 transition group-open:rotate-180" />
               </summary>

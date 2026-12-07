@@ -28,7 +28,7 @@ class LoginRoleTest extends TestCase
     private function captcha(): array
     {
         $id = 'test-'.uniqid();
-        Cache::put('joborio:captcha:'.$id, '7', now()->addMinutes(10));
+        Cache::put('upclift:captcha:'.$id, '7', now()->addMinutes(10));
 
         return ['captcha_id' => $id, 'captcha_answer' => '7'];
     }

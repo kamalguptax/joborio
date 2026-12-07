@@ -90,7 +90,7 @@ export default function EmployerTeamPage() {
               {members.map((m) => (
                 <tr key={m.id} className="border-b border-slate-100">
                   <td className="px-3 py-3">
-                    <p className="font-semibold text-[#0A2150]">{m.name}</p>
+                    <p className="font-semibold text-[#041b55]">{m.name}</p>
                     <p className="text-xs text-slate-500">{m.email}</p>
                   </td>
                   <td className="px-3 py-3">
@@ -190,7 +190,7 @@ export default function EmployerTeamPage() {
       </section>
 
       <section className="mt-6 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-sm font-bold text-[#0A2150]">
+        <h2 className="text-sm font-bold text-[#041b55]">
           Permission matrix (default)
         </h2>
         <table className="mt-3 min-w-full text-left text-sm">
@@ -210,7 +210,7 @@ export default function EmployerTeamPage() {
                 {row.map((cell, i) => (
                   <td
                     key={`${row[0]}-${i}`}
-                    className={`px-2 py-2 ${i === 0 ? "font-semibold text-[#0A2150]" : "text-slate-600"}`}
+                    className={`px-2 py-2 ${i === 0 ? "font-semibold text-[#041b55]" : "text-slate-600"}`}
                   >
                     {cell}
                   </td>

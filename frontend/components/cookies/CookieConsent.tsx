@@ -27,7 +27,7 @@ export default function CookieConsent() {
         className="pointer-events-auto mx-auto flex max-w-3xl flex-col gap-4 rounded-3xl border border-indigo-100 bg-white p-5 shadow-2xl shadow-indigo-900/15 sm:flex-row sm:items-center sm:p-6"
       >
         <div className="min-w-0 flex-1">
-          <p id="cookie-consent-title" className="text-base font-bold text-[#172b63]">
+          <p id="cookie-consent-title" className="text-base font-bold text-[#2a4570]">
             Cookies on Upclift
           </p>
           <p id="cookie-consent-body" className="mt-1 text-sm leading-6 text-slate-500">
@@ -41,14 +41,14 @@ export default function CookieConsent() {
           <button
             type="button"
             onClick={() => choose("rejected")}
-            className="rounded-full border border-slate-200 px-5 py-2.5 text-sm font-semibold text-[#172b63] transition hover:bg-slate-50"
+            className="rounded-full border border-slate-200 px-5 py-2.5 text-sm font-semibold text-[#2a4570] transition hover:bg-slate-50"
           >
             Reject
           </button>
           <button
             type="button"
             onClick={() => choose("accepted")}
-            className="rounded-full bg-gradient-to-r from-[#0A5FCF] to-[#2563EB] px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition hover:brightness-110"
+            className="rounded-full bg-[#0b5fd0] px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition hover:brightness-110"
           >
             Accept
           </button>

@@ -88,7 +88,7 @@ export default function PublisherWebhookIntegrationPage() {
         steps={[
           {
             title: "Copy your inbound URL",
-            body: "Partners send POST requests to this URL. Include your webhook secret in the X-Joborio-Webhook-Secret header.",
+            body: "Partners send POST requests to this URL. Include your webhook secret in the X-Upclift-Webhook-Secret header.",
           },
           {
             title: "Generate a webhook secret",
@@ -111,10 +111,10 @@ export default function PublisherWebhookIntegrationPage() {
             <h2 className="text-lg font-bold">Inbound webhook URL</h2>
             <p className="mt-1 text-sm text-slate-500">
               POST partner events here. Authenticate with{" "}
-              <code className="text-xs">X-Joborio-Webhook-Secret</code>.
+              <code className="text-xs">X-Upclift-Webhook-Secret</code>.
             </p>
             <div className="mt-4 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3">
-              <p className="break-all font-mono text-sm font-medium text-[#172b63]">
+              <p className="break-all font-mono text-sm font-medium text-[#2a4570]">
                 {data.inbound_webhook_url}
               </p>
               <button
@@ -122,7 +122,7 @@ export default function PublisherWebhookIntegrationPage() {
                 onClick={() =>
                   void copyText("inbound", data.inbound_webhook_url)
                 }
-                className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#172b63] px-4 py-2 text-xs font-bold text-white"
+                className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#2a4570] px-4 py-2 text-xs font-bold text-white"
               >
                 {copied === "inbound" ? <Check size={14} /> : <Copy size={14} />}
                 {copied === "inbound" ? "Copied" : "Copy URL"}
@@ -142,7 +142,7 @@ export default function PublisherWebhookIntegrationPage() {
             {data.webhook_events.length === 0 ? (
               <p className="mt-4 text-sm text-slate-500">
                 No events yet. Send{" "}
-                <code className="text-xs">X-Joborio-Webhook-Secret</code> with
+                <code className="text-xs">X-Upclift-Webhook-Secret</code> with
                 your payload to the inbound URL. Duplicate{" "}
                 <code className="text-xs">event_id</code> values are ignored.
               </p>
@@ -153,7 +153,7 @@ export default function PublisherWebhookIntegrationPage() {
                     key={e.id}
                     className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2"
                   >
-                    <p className="font-semibold text-[#172b63]">
+                    <p className="font-semibold text-[#2a4570]">
                       {e.event_type} · {e.status} · {e.direction}
                     </p>
                     <p className="text-xs text-slate-500">

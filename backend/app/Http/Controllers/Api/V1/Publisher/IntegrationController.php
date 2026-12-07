@@ -243,7 +243,7 @@ class IntegrationController extends Controller
         ]);
         $invite->load('community:id,code,name', 'publisher:id,code');
 
-        $frontend = rtrim((string) config('joborio.frontend_url', 'https://joborio.com'), '/');
+        $frontend = rtrim((string) config('upclift.frontend_url', 'https://upclift.com'), '/');
 
         return $this->success([
             'invitation' => [

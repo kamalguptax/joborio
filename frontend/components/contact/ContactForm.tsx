@@ -39,12 +39,12 @@ const inputBad = "border-red-300 focus:border-red-400 focus:ring-red-100";
 
 /** `empty` greys the text of a select that still shows its placeholder. */
 function inputClass(invalid: boolean, empty = false) {
-  return `${inputBase} ${invalid ? inputBad : inputOk} ${empty ? "text-slate-400" : "text-[#0A2150]"}`;
+  return `${inputBase} ${invalid ? inputBad : inputOk} ${empty ? "text-slate-400" : "text-[#041b55]"}`;
 }
 
 function Label({ htmlFor, children, optional }: { htmlFor: string; children: ReactNode; optional?: boolean }) {
   return (
-    <label htmlFor={htmlFor} className="text-sm font-semibold text-[#0A2150]">
+    <label htmlFor={htmlFor} className="text-sm font-semibold text-[#041b55]">
       {children}
       {optional ? <span className="font-normal text-slate-400"> (optional)</span> : null}
     </label>
@@ -176,12 +176,12 @@ export default function ContactForm() {
     return (
       <div
         role="status"
-        className="rounded-3xl border border-emerald-100 bg-white p-8 text-center shadow-[0_18px_40px_-30px_rgba(10,33,80,0.25)] sm:p-12"
+        className="rounded-3xl border border-emerald-100 bg-white p-8 text-center shadow-[0_18px_40px_-30px_rgba(4,27,85,0.25)] sm:p-12"
       >
         <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
           <CheckCircle2 size={28} aria-hidden="true" />
         </span>
-        <h2 className="mt-5 text-xl font-bold text-[#0A2150]">Message sent</h2>
+        <h2 className="mt-5 text-xl font-bold text-[#041b55]">Message sent</h2>
         <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-slate-500">
           Thanks for reaching out. Our team will reply to <span className="font-semibold text-slate-700">{sentTo}</span>.
         </p>
@@ -203,7 +203,7 @@ export default function ContactForm() {
       ref={formRef}
       onSubmit={onSubmit}
       noValidate
-      className="space-y-5 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(10,33,80,0.04),0_18px_40px_-30px_rgba(10,33,80,0.25)] sm:p-8"
+      className="space-y-5 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(4,27,85,0.04),0_18px_40px_-30px_rgba(4,27,85,0.25)] sm:p-8"
     >
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
@@ -293,7 +293,7 @@ export default function ContactForm() {
                 Select one
               </option>
               {CONTACT_ROLES.map((r) => (
-                <option key={r} value={r} className="text-[#0A2150]">
+                <option key={r} value={r} className="text-[#041b55]">
                   {r}
                 </option>
               ))}
@@ -325,7 +325,7 @@ export default function ContactForm() {
                 Select a subject
               </option>
               {CONTACT_SUBJECTS.map((s) => (
-                <option key={s} value={s} className="text-[#0A2150]">
+                <option key={s} value={s} className="text-[#041b55]">
                   {s}
                 </option>
               ))}
@@ -373,7 +373,7 @@ export default function ContactForm() {
       </div>
 
       <div>
-        <span id="ct-file-label" className="text-sm font-semibold text-[#0A2150]">
+        <span id="ct-file-label" className="text-sm font-semibold text-[#041b55]">
           Attachment <span className="font-normal text-slate-400">(optional)</span>
         </span>
         <input
@@ -390,7 +390,7 @@ export default function ContactForm() {
           <div className="mt-2 flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
             <FileText size={20} className="shrink-0 text-violet-600" aria-hidden="true" />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-[#0A2150]">{file.name}</p>
+              <p className="truncate text-sm font-semibold text-[#041b55]">{file.name}</p>
               <p className="text-xs text-slate-500">{formatFileSize(file.size)}</p>
             </div>
             <button

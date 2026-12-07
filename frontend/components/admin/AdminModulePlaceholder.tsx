@@ -24,7 +24,7 @@ export default function AdminModulePlaceholder({
         <p className="mt-2 max-w-2xl text-sm text-zinc-400">{blurb}</p>
       </div>
 
-      <div className="rounded-xl border border-[#2b2f38] bg-[#0b0c0f] p-5">
+      <div className="rounded-xl border border-[#24303f] bg-[#070d15] p-5">
         <p className="text-sm text-zinc-400">
           This module follows the Control Room navigation. Wire live APIs here
           next — existing tools below stay available.
@@ -35,7 +35,7 @@ export default function AdminModulePlaceholder({
               <Link
                 key={item.href}
                 href={adminPath(item.href)}
-                className="rounded-md border border-[#2b2f38] bg-[#181b21] px-3 py-1.5 text-xs font-semibold text-[#ffb27a] transition hover:border-[#5a3217]"
+                className="rounded-md border border-[#24303f] bg-[#101925] px-3 py-1.5 text-xs font-semibold text-[#8bb7ec] transition hover:border-[#5a3217]"
               >
                 {item.label} →
               </Link>

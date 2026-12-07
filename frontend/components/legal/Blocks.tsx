@@ -8,13 +8,13 @@ export type Tone = "light" | "dark";
 const TONE = {
   light: {
     p: "text-slate-600",
-    lead: "text-[#0A2150]",
-    strong: "text-[#0A2150]",
+    lead: "text-[#041b55]",
+    strong: "text-[#041b55]",
     link: "text-violet-600",
     dot: "bg-violet-400",
     rule: "divide-slate-100 border-slate-200 bg-slate-50/60",
     key: "text-slate-500",
-    val: "text-[#0A2150]",
+    val: "text-[#041b55]",
   },
   dark: {
     p: "text-slate-300",

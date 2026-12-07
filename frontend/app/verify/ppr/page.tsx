@@ -15,12 +15,12 @@ function VerifyPprContent() {
   const failed = status === "error" || (!verified && status !== null);
 
   return (
-    <main className="flex min-h-svh items-center justify-center bg-[#f5f7ff] px-5 pt-20">
+    <main className="flex min-h-svh items-center justify-center bg-[#f5f9ff] px-5 pt-20">
       <div className="max-w-md rounded-3xl border border-slate-200 bg-white p-10 text-center shadow-lg">
         {verified ? (
           <>
             <CheckCircle2 className="mx-auto text-emerald-500" size={48} />
-            <h1 className="mt-4 text-2xl font-bold text-[#172b63]">
+            <h1 className="mt-4 text-2xl font-bold text-[#2a4570]">
               Email verified
             </h1>
             <p className="mt-3 text-slate-600">
@@ -31,7 +31,7 @@ function VerifyPprContent() {
         ) : failed ? (
           <>
             <XCircle className="mx-auto text-red-500" size={48} />
-            <h1 className="mt-4 text-2xl font-bold text-[#172b63]">
+            <h1 className="mt-4 text-2xl font-bold text-[#2a4570]">
               Verification failed
             </h1>
             <p className="mt-3 text-slate-600">
@@ -43,7 +43,7 @@ function VerifyPprContent() {
         )}
         <Link
           href="/"
-          className="mt-8 inline-block rounded-full bg-gradient-to-r from-blue-600 to-purple-600 px-6 py-2.5 text-sm font-bold text-white"
+          className="mt-8 inline-block rounded-full bg-blue-600 px-6 py-2.5 text-sm font-bold text-white"
         >
           Back to Upclift
         </Link>

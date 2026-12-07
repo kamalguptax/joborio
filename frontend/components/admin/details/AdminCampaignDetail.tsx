@@ -49,7 +49,7 @@ export default function AdminCampaignDetail({
   }, [programId]);
 
   if (error) return <p className="text-sm text-[#ff5d6c]">{error}</p>;
-  if (!program) return <p className="text-sm text-[#626875]">Loading campaign…</p>;
+  if (!program) return <p className="text-sm text-[#7b8899]">Loading campaign…</p>;
 
   const listing = (program.listing ?? {}) as Record<string, unknown>;
   const title = String(program.title ?? "Campaign");
@@ -130,7 +130,7 @@ export default function AdminCampaignDetail({
               employerUserId > 0 && onOpenBrand ? (
                 <button
                   type="button"
-                  className="text-[#ffb27a] hover:underline"
+                  className="text-[#8bb7ec] hover:underline"
                   onClick={() => onOpenBrand(employerUserId)}
                 >
                   {brandName}
@@ -191,13 +191,13 @@ export default function AdminCampaignDetail({
         ) : null}
         <Link
           href={adminPath("/admin/distribution")}
-          className="inline-flex items-center rounded-lg border border-[#2b2f38] bg-[#181b21] px-3.5 py-2 text-sm font-semibold text-[#ffb27a] hover:border-[#5a3217]"
+          className="inline-flex items-center rounded-lg border border-[#24303f] bg-[#101925] px-3.5 py-2 text-sm font-semibold text-[#8bb7ec] hover:border-[#5a3217]"
         >
           Open distribution
         </Link>
         <Link
           href={adminPath("/admin/campaigns")}
-          className="inline-flex items-center rounded-lg border border-[#2b2f38] bg-[#181b21] px-3.5 py-2 text-sm font-semibold text-[#9096a1] hover:text-[#ecedef]"
+          className="inline-flex items-center rounded-lg border border-[#24303f] bg-[#101925] px-3.5 py-2 text-sm font-semibold text-[#98a6b8] hover:text-[#ecf0f5]"
         >
           Edit in list
         </Link>

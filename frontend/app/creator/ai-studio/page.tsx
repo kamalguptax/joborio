@@ -105,7 +105,7 @@ export default function AiStudioPage() {
             type="button"
             onClick={run}
             disabled={quota.remaining <= 0}
-            className="mt-6 w-full rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 py-3 text-sm font-bold text-white disabled:opacity-50"
+            className="mt-6 w-full rounded-xl bg-blue-600 py-3 text-sm font-bold text-white disabled:opacity-50"
           >
             Generate post
           </button>

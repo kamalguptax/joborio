@@ -86,7 +86,7 @@ export default function EmployerTrackingPage() {
 
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-sm font-bold text-[#0A2150]">
+          <h2 className="text-sm font-bold text-[#041b55]">
             Tracking link generator
           </h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -169,7 +169,7 @@ export default function EmployerTrackingPage() {
         </section>
 
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-sm font-bold text-[#0A2150]">Diagnostics</h2>
+          <h2 className="text-sm font-bold text-[#041b55]">Diagnostics</h2>
           <dl className="mt-3 space-y-2 text-sm">
             {diag.map((d) => (
               <div
@@ -177,12 +177,12 @@ export default function EmployerTrackingPage() {
                 className="flex justify-between gap-3 border-b border-slate-50 py-1"
               >
                 <dt className="text-slate-400">{d.k}</dt>
-                <dd className="font-medium text-[#0A2150]">{d.v}</dd>
+                <dd className="font-medium text-[#041b55]">{d.v}</dd>
               </div>
             ))}
             <div className="flex justify-between gap-3 border-b border-slate-50 py-1">
               <dt className="text-slate-400">Test conversion</dt>
-              <dd className="font-medium text-[#0A2150]">{testLabel}</dd>
+              <dd className="font-medium text-[#041b55]">{testLabel}</dd>
             </div>
           </dl>
           <button
@@ -211,7 +211,7 @@ export default function EmployerTrackingPage() {
 
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-sm font-bold text-[#0A2150]">API keys</h2>
+          <h2 className="text-sm font-bold text-[#041b55]">API keys</h2>
           {newSecret ? (
             <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
               Copy this secret now. It is shown once.
@@ -290,7 +290,7 @@ export default function EmployerTrackingPage() {
         </section>
 
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-sm font-bold text-[#0A2150]">Example payloads</h2>
+          <h2 className="text-sm font-bold text-[#041b55]">Example payloads</h2>
           <div className="mt-2 flex flex-wrap gap-2">
             {Object.keys(PAYLOADS).map((p) => (
               <button

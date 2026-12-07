@@ -229,11 +229,11 @@ export default function AdminBlogPage() {
         </div>
       ) : null}
 
-      <p className="mt-4 text-sm text-[#626875]">{posts.length} posts</p>
+      <p className="mt-4 text-sm text-[#7b8899]">{posts.length} posts</p>
 
       <div className="mt-3">
         <AdminTableWrap>
-          <thead className="border-b border-[#1e2128] text-[10.5px] uppercase tracking-[0.06em] text-[#9096a1]">
+          <thead className="border-b border-[#182433] text-[10.5px] uppercase tracking-[0.06em] text-[#98a6b8]">
             <tr>
               <th className="px-3 py-2 text-left font-medium">Post</th>
               <th className="px-3 py-2 text-left font-medium">Category</th>
@@ -244,7 +244,7 @@ export default function AdminBlogPage() {
           </thead>
           <tbody>
             {posts.map((p) => (
-              <tr key={p.id} className="border-t border-[#1e2128]">
+              <tr key={p.id} className="border-t border-[#182433]">
                 <td className="px-3 py-2.5">
                   <div className="flex items-center gap-3">
                     {p.image ? (
@@ -255,28 +255,28 @@ export default function AdminBlogPage() {
                         className="h-10 w-14 rounded object-cover"
                       />
                     ) : (
-                      <span className="flex h-10 w-14 items-center justify-center rounded bg-[#181b21] text-[10px] text-[#626875]">
+                      <span className="flex h-10 w-14 items-center justify-center rounded bg-[#101925] text-[10px] text-[#7b8899]">
                         No img
                       </span>
                     )}
                     <div>
                       <button
                         type="button"
-                        className="text-left font-semibold text-[#ecedef] hover:text-[#ffb27a]"
+                        className="text-left font-semibold text-[#ecf0f5] hover:text-[#8bb7ec]"
                         onClick={() => openEdit(p.id)}
                       >
                         {p.title}
                       </button>
-                      <div className="font-mono text-[11px] text-[#626875]">
+                      <div className="font-mono text-[11px] text-[#7b8899]">
                         {p.slug}
                       </div>
                     </div>
                   </div>
                 </td>
-                <td className="px-3 py-2.5 text-[13px] text-[#9096a1]">
+                <td className="px-3 py-2.5 text-[13px] text-[#98a6b8]">
                   {p.category}
                 </td>
-                <td className="px-3 py-2.5 font-mono text-[12px] text-[#626875]">
+                <td className="px-3 py-2.5 font-mono text-[12px] text-[#7b8899]">
                   {p.date}
                 </td>
                 <td className="px-3 py-2.5">
@@ -319,7 +319,7 @@ export default function AdminBlogPage() {
       <AdminDetailDrawer wide open={!!editor} onClose={() => setEditor(null)}>
         {editor ? (
           <div className="space-y-4 pb-8">
-            <h2 className="font-[family-name:var(--font-admin-display)] text-[22px] font-semibold text-[#ecedef]">
+            <h2 className="font-[family-name:var(--font-admin-display)] text-[22px] font-semibold text-[#ecf0f5]">
               {editor.id ? "Edit post" : "New post"}
             </h2>
 
@@ -387,8 +387,8 @@ export default function AdminBlogPage() {
               onChange={(e) => setEditor({ ...editor, tags: e.target.value })}
             />
 
-            <div className="space-y-2 rounded-xl border border-[#1e2128] bg-[#0b0c0f] p-3">
-              <p className="text-sm font-semibold text-[#ecedef]">Cover image</p>
+            <div className="space-y-2 rounded-xl border border-[#182433] bg-[#070d15] p-3">
+              <p className="text-sm font-semibold text-[#ecf0f5]">Cover image</p>
               {editor.image ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -428,7 +428,7 @@ export default function AdminBlogPage() {
               onChange={(body) => setEditor({ ...editor, body })}
             />
 
-            <label className="flex items-center gap-2 text-sm text-[#9096a1]">
+            <label className="flex items-center gap-2 text-sm text-[#98a6b8]">
               <input
                 type="checkbox"
                 checked={editor.featured}
@@ -438,7 +438,7 @@ export default function AdminBlogPage() {
               />
               Featured on blog home
             </label>
-            <label className="flex items-center gap-2 text-sm text-[#9096a1]">
+            <label className="flex items-center gap-2 text-sm text-[#98a6b8]">
               <input
                 type="checkbox"
                 checked={editor.is_published}

@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Cache;
 
 class PlatformSettingsService
 {
-    private const CACHE_KEY = 'joborio:platform_settings';
+    private const CACHE_KEY = 'upclift:platform_settings';
 
     private const MAP_KEYS = [
         'google_maps_enabled' => ['secret' => false, 'group' => 'maps'],
@@ -83,7 +83,7 @@ class PlatformSettingsService
 
     public function googleMapsServerKey(): string
     {
-        return (string) ($this->get('google_maps_api_key', config('joborio.google_maps.api_key')) ?? '');
+        return (string) ($this->get('google_maps_api_key', config('upclift.google_maps.api_key')) ?? '');
     }
 
     public function googleMapsBrowserKey(): string
@@ -95,8 +95,8 @@ class PlatformSettingsService
     {
         return $this->getBool(
             'google_maps_enabled',
-            (bool) config('joborio.google_maps.enabled', true),
-            (bool) config('joborio.google_maps.enabled', true),
+            (bool) config('upclift.google_maps.enabled', true),
+            (bool) config('upclift.google_maps.enabled', true),
         );
     }
 
@@ -104,14 +104,14 @@ class PlatformSettingsService
     {
         return $this->getBool(
             'geolocation_tracking',
-            (bool) config('joborio.google_maps.geolocation_tracking', true),
-            (bool) config('joborio.google_maps.geolocation_tracking', true),
+            (bool) config('upclift.google_maps.geolocation_tracking', true),
+            (bool) config('upclift.google_maps.geolocation_tracking', true),
         );
     }
 
     public function frontendUrl(): string
     {
-        return (string) ($this->get('frontend_url', config('joborio.frontend_url')) ?? '');
+        return (string) ($this->get('frontend_url', config('upclift.frontend_url')) ?? '');
     }
 
     /**
@@ -122,19 +122,19 @@ class PlatformSettingsService
         return [
             'bonus_usd' => (float) $this->get(
                 'referral_bonus_usd',
-                (string) config('joborio.referral.bonus_usd', 5),
+                (string) config('upclift.referral.bonus_usd', 5),
             ),
             'bonus_threshold_usd' => (float) $this->get(
                 'referral_bonus_threshold_usd',
-                (string) config('joborio.referral.bonus_threshold_approved_usd', 10),
+                (string) config('upclift.referral.bonus_threshold_approved_usd', 10),
             ),
             'override_percent' => (float) $this->get(
                 'referral_override_percent',
-                (string) config('joborio.referral.override_percent', 3),
+                (string) config('upclift.referral.override_percent', 3),
             ),
             'override_months' => (int) $this->get(
                 'referral_override_months',
-                (string) config('joborio.referral.override_months', 2),
+                (string) config('upclift.referral.override_months', 2),
             ),
         ];
     }
@@ -161,41 +161,41 @@ class PlatformSettingsService
         return [
             'platform_fee_percent' => (float) $this->get(
                 'payout_platform_fee_percent',
-                (string) config('joborio.platform_fee_percent', 25),
+                (string) config('upclift.platform_fee_percent', 25),
             ),
             'min_payout_usd' => (float) $this->get(
                 'payout_min_usd',
-                (string) config('joborio.min_payout_usd', 10),
+                (string) config('upclift.min_payout_usd', 10),
             ),
             'ppc_rate_usd' => (float) $this->get(
                 'payout_ppc_rate_usd',
-                (string) config('joborio.default_ppc_rate_usd', 0.01),
+                (string) config('upclift.default_ppc_rate_usd', 0.01),
             ),
             'ppr_rate_usd' => (float) $this->get(
                 'payout_ppr_rate_usd',
-                (string) config('joborio.default_ppr_rate_usd', 0.30),
+                (string) config('upclift.default_ppr_rate_usd', 0.30),
             ),
             'ppa_rate_usd' => (float) $this->get(
                 'payout_ppa_rate_usd',
-                (string) config('joborio.default_ppa_rate_usd', 5),
+                (string) config('upclift.default_ppa_rate_usd', 5),
             ),
             'ppc_hold_days' => (int) $this->get(
                 'payout_ppc_hold_days',
-                (string) config('joborio.ppc_hold_days', 5),
+                (string) config('upclift.ppc_hold_days', 5),
             ),
             'ppc_hold_days_higher' => (int) $this->get(
                 'payout_ppc_hold_days_higher',
-                (string) config('joborio.ppc_hold_days_micro', 3),
+                (string) config('upclift.ppc_hold_days_micro', 3),
             ),
             'ppr_hold_days' => (int) $this->get(
                 'payout_ppr_hold_days',
-                (string) config('joborio.ppr_hold_days', 3),
+                (string) config('upclift.ppr_hold_days', 3),
             ),
             'currency' => $money['code'],
             'currency_symbol' => $money['symbol'],
             'ppa_hold_days' => (int) $this->get(
                 'payout_ppa_hold_days',
-                (string) config('joborio.ppa_hold_days', 7),
+                (string) config('upclift.ppa_hold_days', 7),
             ),
         ];
     }
@@ -241,14 +241,14 @@ class PlatformSettingsService
             'maps' => [
                 'google_maps_enabled' => $this->mapsEnabled(),
                 'geolocation_tracking' => $this->geolocationTracking(),
-                'google_maps_api_key' => $this->secretField('google_maps_api_key', config('joborio.google_maps.api_key')),
+                'google_maps_api_key' => $this->secretField('google_maps_api_key', config('upclift.google_maps.api_key')),
                 'google_maps_browser_api_key' => $this->secretField(
                     'google_maps_browser_api_key',
                     env('GOOGLE_MAPS_BROWSER_API_KEY', ''),
                 ),
             ],
             'general' => [
-                'frontend_url' => $this->get('frontend_url', config('joborio.frontend_url')) ?? '',
+                'frontend_url' => $this->get('frontend_url', config('upclift.frontend_url')) ?? '',
             ],
             'referral' => $this->referralTerms(),
             'payout' => $this->payoutStructure(),

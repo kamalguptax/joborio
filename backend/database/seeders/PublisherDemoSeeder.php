@@ -33,7 +33,7 @@ class PublisherDemoSeeder extends Seeder
         }
 
         $owner = User::firstOrCreate(
-            ['email' => 'publisher@joborio.com'],
+            ['email' => 'publisher@upclift.com'],
             [
                 'name' => 'Demo Publisher',
                 'password' => Hash::make('password'),
@@ -46,7 +46,7 @@ class PublisherDemoSeeder extends Seeder
         }
 
         $manager = User::firstOrCreate(
-            ['email' => 'publisher.manager@joborio.com'],
+            ['email' => 'publisher.manager@upclift.com'],
             [
                 'name' => 'Demo Pub Manager',
                 'password' => Hash::make('password'),
@@ -65,8 +65,8 @@ class PublisherDemoSeeder extends Seeder
                 'display_name' => 'Demo Publisher Network',
                 'country_code' => 'IN',
                 'network_type' => 'publisher',
-                'social_url' => 'https://linkedin.com/company/joborio-demo-pub',
-                'website_url' => 'https://joborio.com',
+                'social_url' => 'https://linkedin.com/company/upclift-demo-pub',
+                'website_url' => 'https://upclift.com',
                 'integration_preference' => 'dashboard',
                 'niche_ids' => $nicheIds,
                 'job_preferences' => ['full_time', 'remote'],
@@ -135,7 +135,7 @@ class PublisherDemoSeeder extends Seeder
                 'currency' => 'USD',
                 'status' => 'active',
                 'effective_from' => now()->subDays(5),
-                'approved_by_user_id' => User::query()->where('email', 'admin@joborio.com')->value('id'),
+                'approved_by_user_id' => User::query()->where('email', 'admin@upclift.com')->value('id'),
                 'notes' => 'Demo default split — publisher keeps 70%.',
             ]
         );
@@ -180,19 +180,19 @@ class PublisherDemoSeeder extends Seeder
 
         $memberSpecs = [
             [
-                'email' => 'member.tech1@joborio.com',
+                'email' => 'member.tech1@upclift.com',
                 'name' => 'Asha Verma',
                 'display_name' => 'Asha V',
                 'community' => $techCommunity,
             ],
             [
-                'email' => 'member.tech2@joborio.com',
+                'email' => 'member.tech2@upclift.com',
                 'name' => 'Rohan Mehta',
                 'display_name' => 'Rohan M',
                 'community' => $techCommunity,
             ],
             [
-                'email' => 'member.edu1@joborio.com',
+                'email' => 'member.edu1@upclift.com',
                 'name' => 'Priya Shah',
                 'display_name' => 'Priya S',
                 'community' => $eduCommunity,
@@ -240,7 +240,7 @@ class PublisherDemoSeeder extends Seeder
         PublisherInvitation::firstOrCreate(
             [
                 'publisher_id' => $publisher->id,
-                'email' => 'invite.pending@joborio.com',
+                'email' => 'invite.pending@upclift.com',
                 'status' => 'pending',
             ],
             [
@@ -401,15 +401,15 @@ class PublisherDemoSeeder extends Seeder
                 'key_hash' => $key['key_hash'],
                 'webhook_secret_prefix' => $secret['webhook_secret_prefix'],
                 'webhook_secret_hash' => $secret['webhook_secret_hash'],
-                'outbound_webhook_url' => 'https://example.com/webhooks/joborio-publisher',
+                'outbound_webhook_url' => 'https://example.com/webhooks/upclift-publisher',
                 'is_active' => true,
                 'created_by_user_id' => $owner->id,
             ]);
         }
 
         $this->command?->info('Publisher demo ready:');
-        $this->command?->info('  Owner:    publisher@joborio.com / password  (username: demopub)');
-        $this->command?->info('  Manager:  publisher.manager@joborio.com / password');
-        $this->command?->info('  Members:  member.tech1@joborio.com, member.tech2@joborio.com, member.edu1@joborio.com / password');
+        $this->command?->info('  Owner:    publisher@upclift.com / password  (username: demopub)');
+        $this->command?->info('  Manager:  publisher.manager@upclift.com / password');
+        $this->command?->info('  Members:  member.tech1@upclift.com, member.tech2@upclift.com, member.edu1@upclift.com / password');
     }
 }

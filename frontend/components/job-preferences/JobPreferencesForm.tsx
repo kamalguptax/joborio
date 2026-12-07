@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { MapPin, Building2, Star, Globe2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { MapPin, Building2, Star } from "lucide-react";
+import MultiSelect from "@/components/ui/MultiSelect";
 import { toast } from "@/components/ui/Toast";
 import { fetchJobMasterFilters } from "@/lib/api/jobMasters";
 import {
@@ -92,7 +93,7 @@ type Props = {
 };
 
 const field =
-  "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-[#172b63] outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10";
+  "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-[#2a4570] outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10";
 
 export default function JobPreferencesForm({
   initial,
@@ -100,14 +101,11 @@ export default function JobPreferencesForm({
   onJobTypesChange,
 }: Props) {
   const [countries, setCountries] = useState<string[]>(initial.countries);
-  const [countryDraft, setCountryDraft] = useState("");
   const [regionDraft, setRegionDraft] = useState("");
   const [industries, setIndustries] = useState<string[]>(
     initial.opportunity_targeting?.industry ?? [],
   );
-  const [industryDraft, setIndustryDraft] = useState("");
   const [industryOptions, setIndustryOptions] = useState<string[]>(INDUSTRY_FALLBACK);
-  const [showIndustryPicker, setShowIndustryPicker] = useState(false);
   const [experience, setExperience] = useState<string[]>(
     initial.opportunity_preferences?.experience?.length
       ? initial.opportunity_preferences.experience
@@ -150,32 +148,10 @@ export default function JobPreferencesForm({
     };
   }, []);
 
-  const availableIndustries = useMemo(
-    () =>
-      industryOptions.filter(
-        (opt) =>
-          !industries.some((i) => i.toLowerCase() === opt.toLowerCase()),
-      ),
-    [industryOptions, industries],
-  );
-
   const addCountry = (code: string) => {
     const next = code.toUpperCase();
     if (!next) return;
     setCountries((prev) => (prev.includes(next) ? prev : [...prev, next]));
-    setCountryDraft("");
-  };
-
-  const addIndustry = (raw: string) => {
-    const label = raw.trim();
-    if (!label) return;
-    setIndustries((prev) =>
-      prev.some((i) => i.toLowerCase() === label.toLowerCase())
-        ? prev
-        : [...prev, label].slice(0, 20),
-    );
-    setIndustryDraft("");
-    setShowIndustryPicker(false);
   };
 
   const toggleExperience = (id: string) => {
@@ -207,8 +183,12 @@ export default function JobPreferencesForm({
         opportunity_preferences: prefs,
       });
       toast.success("Preferences saved.");
-    } catch {
-      toast.error("Could not save preferences. Please try again.");
+    } catch (err) {
+      toast.error(
+        err instanceof Error && err.message
+          ? err.message
+          : "Could not save preferences. Please try again.",
+      );
     } finally {
       setSaving(false);
     }
@@ -223,37 +203,27 @@ export default function JobPreferencesForm({
             <MapPin size={18} strokeWidth={2} />
           </span>
           <div className="min-w-0 flex-1">
-            <h3 className="text-[15px] font-bold text-[#0A2150]">Location</h3>
+            <h3 className="text-[15px] font-bold text-[#041b55]">Location</h3>
             <p className="mt-0.5 text-sm text-slate-500">
               Where is this opportunity available?
             </p>
 
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <label className="block text-xs font-semibold text-slate-500">
+              <div className="block text-xs font-semibold text-slate-500">
                 Select Country
-                <div className="relative mt-1.5">
-                  <Globe2
-                    size={16}
-                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                  />
-                  <select
-                    className={`${field} pl-9`}
-                    value={countryDraft}
-                    onChange={(e) => {
-                      const code = e.target.value;
-                      setCountryDraft(code);
-                      if (code) addCountry(code);
-                    }}
-                  >
-                    <option value="">Select country</option>
-                    {COUNTRY_OPTIONS.map((c) => (
-                      <option key={c.code} value={c.code}>
-                        {c.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </label>
+                <MultiSelect
+                  options={COUNTRY_OPTIONS.map((c) => ({
+                    value: c.code,
+                    label: c.label,
+                  }))}
+                  value={countries}
+                  onChange={(next) =>
+                    setCountries(next.map((c) => c.toUpperCase()))
+                  }
+                  placeholder="Select country"
+                  searchPlaceholder="Search country…"
+                />
+              </div>
 
               <label className="block text-xs font-semibold text-slate-500">
                 Select State / City (Optional)
@@ -265,27 +235,6 @@ export default function JobPreferencesForm({
                 />
               </label>
             </div>
-
-            {countries.length > 0 ? (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {countries.map((code) => {
-                  const label =
-                    COUNTRY_OPTIONS.find((c) => c.code === code)?.label ?? code;
-                  return (
-                    <button
-                      key={code}
-                      type="button"
-                      onClick={() =>
-                        setCountries((prev) => prev.filter((c) => c !== code))
-                      }
-                      className="rounded-full bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white"
-                    >
-                      {label} ×
-                    </button>
-                  );
-                })}
-              </div>
-            ) : null}
 
             <p className="mt-3 text-xs text-slate-500">
               Popular:{" "}
@@ -328,73 +277,21 @@ export default function JobPreferencesForm({
             <Building2 size={18} strokeWidth={2} />
           </span>
           <div className="min-w-0 flex-1">
-            <h3 className="text-[15px] font-bold text-[#0A2150]">Industry</h3>
+            <h3 className="text-[15px] font-bold text-[#041b55]">Industry</h3>
             <p className="mt-0.5 text-sm text-slate-500">
               Which industry do you focus on?
             </p>
 
-            <label className="mt-4 block text-xs font-semibold text-slate-500">
+            <div className="mt-4 block text-xs font-semibold text-slate-500">
               Select Industry
-              <select
-                className={`${field} mt-1.5`}
-                value={industryDraft}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  setIndustryDraft(v);
-                  if (v) addIndustry(v);
-                }}
-              >
-                <option value="">Select industry</option>
-                {availableIndustries.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <div className="mt-3 flex flex-wrap gap-2">
-              {industries.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() =>
-                    setIndustries((prev) => prev.filter((x) => x !== item))
-                  }
-                  className="rounded-full bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white"
-                >
-                  {item} ×
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => setShowIndustryPicker((v) => !v)}
-                className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
-              >
-                + Add More
-              </button>
+              <MultiSelect
+                options={industryOptions.map((o) => ({ value: o, label: o }))}
+                value={industries}
+                onChange={(next) => setIndustries(next.slice(0, 20))}
+                placeholder="Select industry"
+                searchPlaceholder="Search industry…"
+              />
             </div>
-
-            {showIndustryPicker ? (
-              <div className="mt-3 max-h-40 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2">
-                {availableIndustries.length === 0 ? (
-                  <p className="px-2 py-1 text-xs text-slate-500">
-                    All listed industries are selected.
-                  </p>
-                ) : (
-                  availableIndustries.map((opt) => (
-                    <button
-                      key={opt}
-                      type="button"
-                      onClick={() => addIndustry(opt)}
-                      className="block w-full rounded-lg px-2.5 py-1.5 text-left text-sm text-[#0A2150] hover:bg-white"
-                    >
-                      {opt}
-                    </button>
-                  ))
-                )}
-              </div>
-            ) : null}
           </div>
         </div>
       </section>
@@ -406,7 +303,7 @@ export default function JobPreferencesForm({
             <Star size={18} strokeWidth={2} />
           </span>
           <div className="min-w-0 flex-1">
-            <h3 className="text-[15px] font-bold text-[#0A2150]">
+            <h3 className="text-[15px] font-bold text-[#041b55]">
               Experience Level
             </h3>
             <p className="mt-0.5 text-sm text-slate-500">

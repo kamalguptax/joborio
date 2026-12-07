@@ -14,7 +14,7 @@ class PlatformSettingsTest extends TestCase
     {
         $this->seed();
 
-        $admin = User::where('email', 'admin@joborio.com')->first();
+        $admin = User::where('email', 'admin@upclift.com')->first();
         $this->assertNotNull($admin);
 
         $put = $this->actingAs($admin, 'sanctum')->putJson('/api/v1/admin/platform-settings', [

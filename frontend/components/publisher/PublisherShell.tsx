@@ -17,6 +17,7 @@ import DashboardShell, { type DashboardNavItem } from "@/components/layout/Dashb
 import { clearAuthToken } from "@/lib/auth/session";
 import { logoutApi } from "@/lib/api/auth";
 import { fetchPublisherWallet } from "@/lib/api/publisher";
+import NotificationBell from "@/components/notifications/NotificationBell";
 
 type PublisherNavItem = DashboardNavItem & { ownerOnly?: boolean };
 
@@ -61,11 +62,11 @@ function PublisherWalletChip() {
     };
     load();
     window.addEventListener("focus", load);
-    window.addEventListener("joborio:wallet-updated", load);
+    window.addEventListener("upclift:wallet-updated", load);
     return () => {
       alive = false;
       window.removeEventListener("focus", load);
-      window.removeEventListener("joborio:wallet-updated", load);
+      window.removeEventListener("upclift:wallet-updated", load);
     };
   }, []);
 
@@ -127,6 +128,7 @@ export default function PublisherShell({
           >
             <Settings size={18} />
           </Link>
+          <NotificationBell scope="publisher" />
         </div>
       }
       onSignOut={async () => {

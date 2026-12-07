@@ -169,7 +169,7 @@ class XmlClickController extends Controller
         string $code,
         string $referenceId = '',
     ): void {
-        $windowStart = now()->subMinutes((int) config('joborio.click_dedup_minutes', 10));
+        $windowStart = now()->subMinutes((int) config('upclift.click_dedup_minutes', 10));
         $ip = ClickContext::ip($request);
         $jobKey = ClickDedup::jobKey($referenceId !== '' ? $referenceId : null, $outbound);
 
@@ -234,7 +234,7 @@ class XmlClickController extends Controller
 
     private function recordClick(Request $request, int $creatorId, string $outbound, string $code, string $referenceId = ''): void
     {
-        $windowStart = now()->subMinutes((int) config('joborio.click_dedup_minutes', 10));
+        $windowStart = now()->subMinutes((int) config('upclift.click_dedup_minutes', 10));
         $ip = ClickContext::ip($request);
         $clickedAt = ClickContext::clickedAt();
         $jobKey = ClickDedup::jobKey($referenceId !== '' ? $referenceId : null, $outbound);

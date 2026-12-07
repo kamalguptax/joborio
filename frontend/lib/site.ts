@@ -3,7 +3,7 @@
  * Set NEXT_PUBLIC_APP_URL in production if the domain ever changes.
  */
 export const SITE_URL = (
-  process.env.NEXT_PUBLIC_APP_URL || "https://joborio.com"
+  process.env.NEXT_PUBLIC_APP_URL || "https://upclift.com"
 ).replace(/\/$/, "");
 
 export const SITE_NAME = "Upclift";

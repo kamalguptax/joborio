@@ -28,7 +28,7 @@ function Metric({
 }) {
   return (
     <div className="min-w-0 rounded-xl bg-slate-50 px-2 py-2.5 text-center sm:px-3">
-      <p className="break-words text-base font-bold tabular-nums text-[#172b63] sm:text-lg">{value}</p>
+      <p className="break-words text-base font-bold tabular-nums text-[#2a4570] sm:text-lg">{value}</p>
       <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
         {label}
       </p>
@@ -84,7 +84,7 @@ export default function PublisherReportsPanel() {
   return (
     <>
       <div className="mb-6">
-        <h2 className="text-xl font-bold text-[#172b63]">
+        <h2 className="text-xl font-bold text-[#2a4570]">
           Campaign & member performance
         </h2>
         <p className="mt-1 max-w-2xl text-sm text-slate-500">
@@ -99,7 +99,7 @@ export default function PublisherReportsPanel() {
             key={label}
             className="rounded-2xl border border-slate-200 bg-white px-4 py-4 shadow-sm"
           >
-            <p className="text-2xl font-bold text-[#172b63]">{value}</p>
+            <p className="text-2xl font-bold text-[#2a4570]">{value}</p>
             <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-slate-400">
               {label}
             </p>
@@ -110,7 +110,7 @@ export default function PublisherReportsPanel() {
       <section className="mb-10">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h3 className="text-lg font-bold text-[#172b63]">Communities</h3>
+            <h3 className="text-lg font-bold text-[#2a4570]">Communities</h3>
             <p className="mt-1 text-sm text-slate-500">
               {communities.length} community
               {communities.length === 1 ? "" : "ies"} · click a card to open
@@ -145,7 +145,7 @@ export default function PublisherReportsPanel() {
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="truncate text-base font-bold text-[#172b63] group-hover:text-violet-700">
+                    <p className="truncate text-base font-bold text-[#2a4570] group-hover:text-violet-700">
                       {c.name}
                     </p>
                     <p className="mt-1 truncate text-xs text-slate-500">
@@ -184,7 +184,7 @@ export default function PublisherReportsPanel() {
       <section>
         <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h3 className="text-lg font-bold text-[#172b63]">Campaigns</h3>
+            <h3 className="text-lg font-bold text-[#2a4570]">Campaigns</h3>
             <p className="mt-1 text-sm text-slate-500">
               {assignments.length} assignment
               {assignments.length === 1 ? "" : "s"} · click a card for campaign
@@ -213,7 +213,7 @@ export default function PublisherReportsPanel() {
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="truncate text-base font-bold text-[#172b63] group-hover:text-violet-700">
+                    <p className="truncate text-base font-bold text-[#2a4570] group-hover:text-violet-700">
                       {a.program_title ?? "Campaign"}
                     </p>
                     <p className="mt-1 truncate text-xs text-slate-500">

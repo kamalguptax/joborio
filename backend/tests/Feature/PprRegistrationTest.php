@@ -49,13 +49,13 @@ class PprRegistrationTest extends TestCase
     public function test_webhook_creates_pending_registration_and_verify_creates_earning(): void
     {
         [, , $token] = $this->creatorWithToken();
-        $secret = config('joborio.ppr_webhook_secret');
+        $secret = config('upclift.ppr_webhook_secret');
 
         $response = $this->postJson('/api/v1/webhooks/ppr', [
             'token' => $token->token,
             'email' => 'applicant@example.com',
         ], [
-            'X-Joborio-Webhook-Secret' => $secret,
+            'X-Upclift-Webhook-Secret' => $secret,
         ]);
 
         $response->assertCreated()
@@ -85,17 +85,17 @@ class PprRegistrationTest extends TestCase
     public function test_duplicate_email_per_listing_is_idempotent(): void
     {
         [, , $token] = $this->creatorWithToken();
-        $secret = config('joborio.ppr_webhook_secret');
+        $secret = config('upclift.ppr_webhook_secret');
 
         $payload = [
             'token' => $token->token,
             'email' => 'dup@example.com',
         ];
 
-        $this->postJson('/api/v1/webhooks/ppr', $payload, ['X-Joborio-Webhook-Secret' => $secret])
+        $this->postJson('/api/v1/webhooks/ppr', $payload, ['X-Upclift-Webhook-Secret' => $secret])
             ->assertCreated();
 
-        $second = $this->postJson('/api/v1/webhooks/ppr', $payload, ['X-Joborio-Webhook-Secret' => $secret]);
+        $second = $this->postJson('/api/v1/webhooks/ppr', $payload, ['X-Upclift-Webhook-Secret' => $secret]);
         $second->assertOk()->assertJsonPath('data.duplicate', true);
 
         $this->assertSame(1, PprRegistration::where('email', 'dup@example.com')->count());
@@ -108,7 +108,7 @@ class PprRegistrationTest extends TestCase
         $this->postJson('/api/v1/webhooks/ppr', [
             'token' => $token->token,
             'email' => 'x@example.com',
-        ], ['X-Joborio-Webhook-Secret' => 'wrong'])
+        ], ['X-Upclift-Webhook-Secret' => 'wrong'])
             ->assertUnauthorized();
     }
 }

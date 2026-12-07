@@ -42,7 +42,7 @@ export default function GooglePlacesLocationInput({
       if (cancelled) return;
       setMapsReady(false);
       setHint(
-        "Google Maps key was rejected. Use the Maps JavaScript + Places key in Admin → Platform settings, allow joborio.com referrers, and enable billing.",
+        "Google Maps key was rejected. Use the Maps JavaScript + Places key in Admin → Platform settings, allow upclift.com referrers, and enable billing.",
       );
     };
 

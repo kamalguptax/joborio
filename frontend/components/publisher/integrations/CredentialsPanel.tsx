@@ -13,7 +13,7 @@ import {
 import { toast } from "@/components/ui/Toast";
 
 const field =
-  "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-[#172b63] outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10";
+  "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-[#2a4570] outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10";
 
 type Props = {
   credentials: PublisherCredential[];
@@ -156,7 +156,7 @@ export default function CredentialsPanel({
         <button
           type="submit"
           disabled={busy}
-          className="mt-4 rounded-full bg-gradient-to-r from-blue-600 to-violet-600 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+          className="mt-4 rounded-full bg-blue-600 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"
         >
           Generate key + webhook secret
         </button>
@@ -175,7 +175,7 @@ export default function CredentialsPanel({
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <p className="font-semibold text-[#172b63]">
+                    <p className="font-semibold text-[#2a4570]">
                       {c.name}{" "}
                       <span
                         className={`text-xs font-bold uppercase ${
@@ -244,7 +244,7 @@ export default function CredentialsPanel({
                       type="button"
                       disabled={busy}
                       onClick={() => void onSaveUrl(c.id)}
-                      className="rounded-full bg-[#172b63] px-3 py-2 text-xs font-bold text-white"
+                      className="rounded-full bg-[#2a4570] px-3 py-2 text-xs font-bold text-white"
                     >
                       Save
                     </button>

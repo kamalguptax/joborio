@@ -34,7 +34,7 @@ const cards = [
     text: "Want to run campaigns or work with us? Start with the partner page.",
     cta: "See partners",
     href: "/publisher",
-    tint: "from-emerald-50 to-emerald-100/60 text-emerald-600",
+    tint: "from-blue-50 to-blue-100/60 text-blue-600",
   },
 ];
 
@@ -48,7 +48,7 @@ export default function ContactPage() {
         highlight="Say hello."
         description="Questions about creators, payouts or partnerships? Send a message and we'll point you to the right place."
       />
-      <section className="bg-[#F7F8FC] px-4 pb-20 pt-10 sm:px-8 sm:pb-28 sm:pt-14 lg:px-10">
+      <section className="bg-[#f8fafd] px-4 pb-20 pt-10 sm:px-8 sm:pb-28 sm:pt-14 lg:px-10">
         <div className="mx-auto grid w-full max-w-6xl items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
           <ContactForm />
 
@@ -57,7 +57,7 @@ export default function ContactPage() {
               <Link
                 key={title}
                 href={href}
-                className="group flex flex-col rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(10,33,80,0.04),0_18px_40px_-30px_rgba(10,33,80,0.25)] transition duration-300 hover:border-violet-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
+                className="group flex flex-col rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(4,27,85,0.04),0_18px_40px_-30px_rgba(4,27,85,0.25)] transition duration-300 hover:border-violet-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
               >
                 <span className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br ${tint}`}>
                   <Icon size={20} aria-hidden="true" />

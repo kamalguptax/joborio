@@ -96,7 +96,7 @@ export default function SingleSelect({
           if (disabled) return;
           setOpen((v) => !v);
         }}
-        className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-sm font-medium text-[#172b63] transition focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-500/10 disabled:cursor-not-allowed disabled:opacity-60"
+        className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-sm font-medium text-[#2a4570] transition focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-500/10 disabled:cursor-not-allowed disabled:opacity-60"
       >
         <span className={`min-w-0 flex-1 truncate ${selected ? "" : "text-slate-400"}`}>
           {selected?.label ?? placeholder}
@@ -138,7 +138,7 @@ export default function SingleSelect({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={searchPlaceholder}
-              className="h-9 w-full bg-transparent text-sm text-[#0A2150] outline-none placeholder:text-slate-400"
+              className="h-9 w-full bg-transparent text-sm text-[#041b55] outline-none placeholder:text-slate-400"
             />
           </div>
           <ul

@@ -68,8 +68,8 @@ class AttributionDisputeService
 
     private function evaluateEmployerDisputeRate(Program $program): void
     {
-        $threshold = (float) config('joborio.disputes.employer_pause_rate', 0.20);
-        $windowDays = (int) config('joborio.disputes.rate_window_days', 90);
+        $threshold = (float) config('upclift.disputes.employer_pause_rate', 0.20);
+        $windowDays = (int) config('upclift.disputes.rate_window_days', 90);
 
         $total = PpaApplication::query()
             ->where('program_id', $program->id)
@@ -94,8 +94,8 @@ class AttributionDisputeService
 
     private function evaluateCreatorDisputeRate(int $creatorId): void
     {
-        $threshold = (float) config('joborio.disputes.creator_review_rate', 0.15);
-        $windowDays = (int) config('joborio.disputes.rate_window_days', 90);
+        $threshold = (float) config('upclift.disputes.creator_review_rate', 0.15);
+        $windowDays = (int) config('upclift.disputes.rate_window_days', 90);
 
         $total = PpaApplication::query()
             ->where('creator_id', $creatorId)

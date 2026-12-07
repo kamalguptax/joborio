@@ -875,7 +875,7 @@ export default function AdminManualCampaignsPage() {
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-[#ffb27a]">{String(p.title)}</p>
+                    <p className="font-semibold text-[#8bb7ec]">{String(p.title)}</p>
                     <p className="text-xs text-zinc-500">
                       {String(p.status)} · {String(p.pricing_model).toUpperCase()} ·{" "}
                       {String(p.promotion_type ?? type)}
@@ -1052,7 +1052,7 @@ export default function AdminManualCampaignsPage() {
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-[#ffb27a]">{String(p.title)}</p>
+                    <p className="font-semibold text-[#8bb7ec]">{String(p.title)}</p>
                     <p className="text-xs text-zinc-500">
                       #{String(p.id)} · {String(p.status)} ·{" "}
                       {String(p.pricing_model).toUpperCase()} ·{" "}

@@ -301,7 +301,7 @@ class ProgramController extends Controller
     private function platformEmployer(User $admin): Employer
     {
         $existing = Employer::query()
-            ->whereIn('company_name', ['Upclift Platform', 'JobOrio Platform'])
+            ->whereIn('company_name', ['Upclift Platform', 'Upclift Platform'])
             ->first();
         if ($existing) {
             return $existing;
@@ -319,7 +319,7 @@ class ProgramController extends Controller
         return Employer::create([
             'user_id' => $admin->id,
             'company_name' => 'Upclift Platform',
-            'website' => 'https://joborio.com',
+            'website' => 'https://upclift.com',
             'country_code' => 'IN',
         ]);
     }

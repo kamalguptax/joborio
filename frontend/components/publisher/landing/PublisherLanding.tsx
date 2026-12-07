@@ -92,13 +92,13 @@ const toolkit: { title: string; text: string; icon: LucideIcon; tone: string }[]
     title: "Campaign Marketplace",
     text: "Find jobs and campaigns worth giving to your members.",
     icon: Store,
-    tone: "bg-amber-100 text-amber-600",
+    tone: "bg-blue-100 text-blue-600",
   },
   {
     title: "Post Studio",
     text: "Turn a campaign into a post and poster your members can share.",
     icon: Zap,
-    tone: "bg-rose-100 text-rose-600",
+    tone: "bg-blue-100 text-blue-600",
   },
   {
     title: "Earnings",
@@ -189,16 +189,16 @@ function Toolkit() {
         {toolkit.map(({ title, text, icon: Icon, tone }) => (
           <li
             key={title}
-            className="group relative min-w-0 overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(10,33,80,0.04),0_18px_40px_-28px_rgba(10,33,80,0.25)] transition duration-300 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_28px_50px_-30px_rgba(10,95,207,0.45)] sm:p-7"
+            className="group relative min-w-0 overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(4,27,85,0.04),0_18px_40px_-28px_rgba(4,27,85,0.25)] transition duration-300 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_28px_50px_-30px_rgba(11,95,208,0.45)] sm:p-7"
           >
             <span
               aria-hidden="true"
-              className="absolute inset-x-0 top-0 h-1 origin-left scale-x-0 bg-gradient-to-r from-[#0A5FCF] to-[#2563EB] transition-transform duration-300 group-hover:scale-x-100 motion-reduce:transition-none"
+              className="absolute inset-x-0 top-0 h-1 origin-left scale-x-0 bg-[#0b5fd0] transition-transform duration-300 group-hover:scale-x-100 motion-reduce:transition-none"
             />
             <span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${tone}`}>
               <Icon size={22} aria-hidden="true" />
             </span>
-            <h3 className="mt-5 text-lg font-bold text-[#0A2150]">{title}</h3>
+            <h3 className="mt-5 text-lg font-bold text-[#041b55]">{title}</h3>
             <p className="text-body mt-2 leading-7 text-slate-500">{text}</p>
           </li>
         ))}
@@ -213,12 +213,12 @@ function Integrations() {
       <div
         className="relative isolate overflow-hidden rounded-[28px] px-6 py-12 text-white sm:rounded-[44px] sm:px-12 sm:py-16 lg:px-16"
         style={{
-          backgroundImage: "linear-gradient(135deg, #0A2150 0%, #0B3D91 42%, #0a4aa8 100%)",
-          backgroundColor: "#0B3D91",
+          backgroundImage: "linear-gradient(135deg, #041b55 0%, #01306f 42%, #0849a8 100%)",
+          backgroundColor: "#01306f",
         }}
       >
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-          <div className="absolute -left-20 -top-24 h-72 w-72 rounded-full bg-[#2563EB]/30 blur-[100px]" />
+          <div className="absolute -left-20 -top-24 h-72 w-72 rounded-full bg-[#0b5fd0]/30 blur-[100px]" />
           <div className="absolute -bottom-28 right-0 h-80 w-80 rounded-full bg-violet-500/35 blur-[110px]" />
           <div className="absolute inset-0 opacity-40 [background-image:radial-gradient(rgba(255,255,255,0.14)_1px,transparent_1px)] [background-size:26px_26px] [mask-image:radial-gradient(ellipse_at_30%_50%,black,transparent_75%)]" />
         </div>
@@ -237,7 +237,7 @@ function Integrations() {
               key={title}
               className="min-w-0 rounded-3xl bg-white/[0.07] p-6 ring-1 ring-white/15 backdrop-blur transition hover:bg-white/[0.12] sm:p-7"
             >
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[#0A4AA8]">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[#0849a8]">
                 <Icon size={22} aria-hidden="true" />
               </span>
               <h3 className="mt-5 text-lg font-bold">{title}</h3>
@@ -264,12 +264,12 @@ function NetworkTypes() {
           {networkTypes.map(({ label, text, icon: Icon }) => (
             <li
               key={label}
-              className="min-w-0 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_28px_50px_-30px_rgba(10,95,207,0.4)] sm:p-7"
+              className="min-w-0 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_28px_50px_-30px_rgba(11,95,208,0.4)] sm:p-7"
             >
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#0A5FCF] to-[#2563EB] text-white shadow-[0_10px_24px_-10px_rgba(10,95,207,0.8)]">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0b5fd0] text-white shadow-[0_10px_24px_-10px_rgba(11,95,208,0.8)]">
                 <Icon size={22} aria-hidden="true" />
               </span>
-              <h3 className="mt-5 text-lg font-bold text-[#0A2150]">{label}</h3>
+              <h3 className="mt-5 text-lg font-bold text-[#041b55]">{label}</h3>
               <p className="text-body mt-2 leading-7 text-slate-500">{text}</p>
             </li>
           ))}
@@ -277,7 +277,7 @@ function NetworkTypes() {
 
         <p className="mt-8 text-sm text-slate-500">
           Already approved?{" "}
-          <Link href="/publisher/login" className="inline-flex items-center gap-1 font-semibold text-[#0A4AA8] hover:underline">
+          <Link href="/publisher/login" className="inline-flex items-center gap-1 font-semibold text-[#0849a8] hover:underline">
             Sign in to your publisher studio <ArrowRight size={14} aria-hidden="true" />
           </Link>
         </p>

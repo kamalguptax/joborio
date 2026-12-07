@@ -1,28 +1,30 @@
 import Link from "next/link";
 
 export default function Logo({
-  compact = false,
-  tone = "light",
+  compact = true,
+  tone = "dark",
+  className = "",
 }: {
   compact?: boolean;
-  /** "light" = white wordmark (dark backgrounds), "dark" = navy wordmark (white backgrounds). */
+  /** "dark" = logo for white/light backgrounds (navy wordmark), "light" = logo for dark backgrounds (white wordmark). */
   tone?: "light" | "dark";
+  className?: string;
 }) {
-  const src = tone === "dark" ? "/images/upclift-logo-light.svg" : "/images/upclift-logo-dark.svg";
+  const src = tone === "dark" ? "/images/upclift-logo.svg" : "/images/upclift-logo-on-dark.svg";
   return (
     <Link
       href="/"
       aria-label="Upclift"
-      className={`flex shrink-0 items-center transition-all duration-300 ${
-        compact ? "w-[120px] sm:w-[132px]" : "w-[120px] min-[400px]:w-[150px] sm:w-[176px]"
-      }`}
+      className={`block shrink-0 transition-all duration-300 ${
+        compact ? "w-[90px] sm:w-[102px]" : "w-[102px] sm:w-[100px]"
+      } ${className}`}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={src}
-        alt="Upclift Logo"
-        width={1175}
-        height={310}
+        alt="Upclift"
+        width={1628}
+        height={541}
         className="h-auto w-full object-contain"
       />
     </Link>

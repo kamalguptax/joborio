@@ -128,7 +128,7 @@ export default function EmployerBillingPage() {
           onSuccess={(result) => {
             setPrepaidBalance(Number(result.prepaid_balance_usd ?? 0));
             load();
-            window.dispatchEvent(new Event("joborio:wallet-updated"));
+            window.dispatchEvent(new Event("upclift:wallet-updated"));
           }}
         />
       </div>
@@ -155,7 +155,7 @@ export default function EmployerBillingPage() {
                 <p className="text-xs font-semibold uppercase text-slate-400">
                   {k.l}
                 </p>
-                <p className="mt-2 text-xl font-bold text-[#0A2150]">
+                <p className="mt-2 text-xl font-bold text-[#041b55]">
                   {typeof k.v === "number" && k.l !== "Campaigns"
                     ? money(k.v)
                     : k.v}
@@ -166,7 +166,7 @@ export default function EmployerBillingPage() {
           </div>
 
           <section className="mt-6 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 className="text-sm font-bold text-[#0A2150]">
+            <h2 className="text-sm font-bold text-[#041b55]">
               Campaign-wise expenditure
             </h2>
             {expenditure.length === 0 ? (
@@ -186,7 +186,7 @@ export default function EmployerBillingPage() {
                 <tbody>
                   {expenditure.map((e) => (
                     <tr key={e.id} className="border-b border-slate-100">
-                      <td className="px-3 py-2 font-medium text-[#0A2150]">
+                      <td className="px-3 py-2 font-medium text-[#041b55]">
                         {e.name}
                       </td>
                       <td className="px-3 py-2">{money(e.budget)}</td>
@@ -200,7 +200,7 @@ export default function EmployerBillingPage() {
           </section>
 
           <section className="mt-6 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 className="text-sm font-bold text-[#0A2150]">
+            <h2 className="text-sm font-bold text-[#041b55]">
               Transaction ledger
             </h2>
             {ledger.length === 0 ? (

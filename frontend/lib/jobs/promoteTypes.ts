@@ -16,7 +16,7 @@ const NEEDLES: Record<PromoteJobTypeId, string[]> = {
   contract: ["contract"],
 };
 
-const STORAGE_KEY = "joborio_promote_job_types";
+const STORAGE_KEY = "upclift_promote_job_types";
 
 export function isPromoteJobType(value: string): value is PromoteJobTypeId {
   return PROMOTE_JOB_TYPES.some((type) => type.id === value);

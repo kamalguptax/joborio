@@ -23,12 +23,16 @@ class WithdrawalController extends Controller
             return $this->error('NOT_A_CREATOR', 'Creator profile not found.', 404);
         }
 
+        $page = $this->withdrawals->statementPage('creator', (int) $creator->id, $request->query());
+
         return $this->success([
             'role' => 'creator',
             'available_usd' => $this->withdrawals->availableUsd('creator', (int) $creator->id),
             'min_payout_usd' => $this->withdrawals->minPayoutUsd(),
-            'rows' => $this->withdrawals->statement('creator', (int) $creator->id),
-        ]);
+            'rows' => $page['rows'],
+            'totals' => $page['totals'],
+            'statuses' => $page['statuses'],
+        ], 200, $page['meta']);
     }
 
     public function index(Request $request): JsonResponse

@@ -87,7 +87,7 @@ export async function openRazorpayCheckout(options: {
       description: options.description,
       order_id: options.orderId,
       prefill: options.prefill,
-      theme: { color: "#172b63" },
+      theme: { color: "#2a4570" },
       handler: (response) => resolve(response),
       modal: {
         ondismiss: () => reject(new Error("Payment cancelled.")),

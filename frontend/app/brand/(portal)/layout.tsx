@@ -54,11 +54,11 @@ function BrandWalletChip() {
     };
     load();
     window.addEventListener("focus", load);
-    window.addEventListener("joborio:wallet-updated", load);
+    window.addEventListener("upclift:wallet-updated", load);
     return () => {
       alive = false;
       window.removeEventListener("focus", load);
-      window.removeEventListener("joborio:wallet-updated", load);
+      window.removeEventListener("upclift:wallet-updated", load);
     };
   }, []);
 

@@ -141,7 +141,7 @@ export default function AdminBrandsPage() {
       {showCreate ? (
         <form
           onSubmit={submitCreate}
-          className="mt-4 grid gap-3 rounded-xl border border-[#1e2128] bg-[#0b0c0f] p-4 sm:grid-cols-2"
+          className="mt-4 grid gap-3 rounded-xl border border-[#182433] bg-[#070d15] p-4 sm:grid-cols-2"
         >
           <AdminInput
             required
@@ -218,7 +218,7 @@ export default function AdminBrandsPage() {
               {creating ? "Creating…" : "Create profile"}
             </AdminButton>
             {form.initial_wallet_usd ? (
-              <span className="text-sm text-[#9096a1]">
+              <span className="text-sm text-[#98a6b8]">
                 Wallet seed:{" "}
                 {formatMoney(Number(form.initial_wallet_usd) || 0)}
               </span>
@@ -253,11 +253,11 @@ export default function AdminBrandsPage() {
         </div>
       ) : null}
 
-      <p className="mt-4 text-sm text-[#626875]">{total} brands</p>
+      <p className="mt-4 text-sm text-[#7b8899]">{total} brands</p>
 
       <div className="mt-3">
         <AdminTableWrap>
-          <thead className="border-b border-[#1e2128] text-[10.5px] uppercase tracking-[0.06em] text-[#9096a1]">
+          <thead className="border-b border-[#182433] text-[10.5px] uppercase tracking-[0.06em] text-[#98a6b8]">
             <tr>
               <th className="px-3 py-2 text-left font-medium">Brand ID</th>
               <th className="px-3 py-2 text-left font-medium">Company</th>
@@ -270,24 +270,24 @@ export default function AdminBrandsPage() {
             {users.map((u) => (
               <tr
                 key={u.id}
-                className="cursor-pointer border-t border-[#1e2128] hover:bg-[#111317]"
+                className="cursor-pointer border-t border-[#182433] hover:bg-[#0b131d]"
                 onClick={() => openBrand(u)}
               >
-                <td className="px-3 py-2.5 font-mono text-[12px] text-[#9096a1]">
+                <td className="px-3 py-2.5 font-mono text-[12px] text-[#98a6b8]">
                   {u.employer?.id
                     ? `EMP-${u.employer.id}`
                     : u.public_code || `BR-${u.id}`}
                 </td>
-                <td className="px-3 py-2.5 font-semibold text-[#ecedef]">
+                <td className="px-3 py-2.5 font-semibold text-[#ecf0f5]">
                   {u.employer?.company_name || u.name}
                 </td>
-                <td className="px-3 py-2.5 text-[13px] text-[#9096a1]">
+                <td className="px-3 py-2.5 text-[13px] text-[#98a6b8]">
                   {u.email}
                 </td>
                 <td className="px-3 py-2.5">
                   <AdminPill status={u.is_active ? "active" : "pending"} />
                 </td>
-                <td className="px-3 py-2.5 font-mono text-[12px] text-[#626875]">
+                <td className="px-3 py-2.5 font-mono text-[12px] text-[#7b8899]">
                   {u.created_at?.slice(0, 10)}
                 </td>
               </tr>
@@ -305,7 +305,7 @@ export default function AdminBrandsPage() {
           >
             Prev
           </AdminButton>
-          <span className="text-sm text-[#626875]">
+          <span className="text-sm text-[#7b8899]">
             Page {page} / {lastPage}
           </span>
           <AdminButton

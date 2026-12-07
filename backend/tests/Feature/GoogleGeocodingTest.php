@@ -13,7 +13,7 @@ class GoogleGeocodingTest extends TestCase
 
     public function test_geocoding_parses_google_response(): void
     {
-        config(['joborio.google_maps.api_key' => 'test-key']);
+        config(['upclift.google_maps.api_key' => 'test-key']);
 
         Http::fake([
             'maps.googleapis.com/*' => Http::response([

@@ -19,7 +19,7 @@ export default function PostBody({ blocks }: { blocks: BlogBlock[] }) {
               <h2
                 key={i}
                 id={slugifyHeading(b.text)}
-                className="mt-12 scroll-mt-28 text-balance text-2xl font-bold leading-tight tracking-tight text-[#0A2150] sm:text-[1.75rem]"
+                className="mt-12 scroll-mt-28 text-balance text-2xl font-bold leading-tight tracking-tight text-[#041b55] sm:text-[1.75rem]"
               >
                 {b.text}
               </h2>
@@ -29,7 +29,7 @@ export default function PostBody({ blocks }: { blocks: BlogBlock[] }) {
             return (
               <h3
                 key={i}
-                className="mt-8 text-xl font-semibold leading-snug tracking-tight text-[#0A2150]"
+                className="mt-8 text-xl font-semibold leading-snug tracking-tight text-[#041b55]"
               >
                 {b.text}
               </h3>
@@ -73,7 +73,7 @@ export default function PostBody({ blocks }: { blocks: BlogBlock[] }) {
                 key={i}
                 className="my-10 rounded-r-3xl border-l-4 border-violet-600 bg-violet-50/70 py-6 pl-6 pr-6 sm:pl-8"
               >
-                <p className="text-balance text-xl font-semibold leading-snug text-[#0A2150] sm:text-2xl">
+                <p className="text-balance text-xl font-semibold leading-snug text-[#041b55] sm:text-2xl">
                   {b.text}
                 </p>
                 {b.cite ? (
@@ -92,7 +92,7 @@ export default function PostBody({ blocks }: { blocks: BlogBlock[] }) {
                   <Lightbulb size={20} aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-base font-bold text-[#0A2150]">{b.title}</p>
+                  <p className="text-base font-bold text-[#041b55]">{b.title}</p>
                   <p className="mt-1 text-base leading-7 text-slate-600">{b.text}</p>
                 </div>
               </aside>

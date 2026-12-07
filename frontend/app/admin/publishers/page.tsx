@@ -156,11 +156,11 @@ export default function AdminPublishersPage() {
               {rows.map((p) => (
                 <tr
                   key={p.id}
-                  className="cursor-pointer border-t border-zinc-800/80 hover:bg-[#111317]"
+                  className="cursor-pointer border-t border-zinc-800/80 hover:bg-[#0b131d]"
                   onClick={() => setSelected(p)}
                 >
                   <td className="px-4 py-3">
-                    <p className="font-semibold text-[#ffb27a]">
+                    <p className="font-semibold text-[#8bb7ec]">
                       {p.display_name}{" "}
                       <span className="font-medium text-zinc-500">
                         @{p.username}
@@ -214,7 +214,7 @@ export default function AdminPublishersPage() {
                     ) : (
                       <button
                         type="button"
-                        className="text-xs font-semibold text-[#ffb27a] hover:underline"
+                        className="text-xs font-semibold text-[#8bb7ec] hover:underline"
                         onClick={() => setSelected(p)}
                       >
                         Detail

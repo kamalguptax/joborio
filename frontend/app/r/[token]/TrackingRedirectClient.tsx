@@ -6,7 +6,7 @@ import { useResolvedParam } from "@/lib/hooks/useResolvedParam";
 import { STATIC_EXPORT_PLACEHOLDER } from "@/lib/staticExport";
 
 /**
- * joborio.com/r/{token} (or /r/static/?t=…) → api.joborio.com/r/{token}
+ * upclift.com/r/{token} (or /r/static/?t=…) → api.upclift.com/r/{token}
  * Keeps share links on the public site, not the API host.
  */
 export default function TrackingRedirectClient() {
@@ -31,7 +31,7 @@ export default function TrackingRedirectClient() {
   }, [ready, token]);
 
   return (
-    <main className="flex min-h-svh items-center justify-center bg-[#F8F8FB] px-4 text-center">
+    <main className="flex min-h-svh items-center justify-center bg-[#f8f9fb] px-4 text-center">
       <p className="text-sm font-semibold text-slate-600">
         {ready && !token ? "Invalid tracking link." : "Opening link…"}
       </p>

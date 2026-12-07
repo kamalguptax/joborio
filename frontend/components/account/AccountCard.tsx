@@ -9,6 +9,7 @@ export function Card({
   badge,
   editing,
   onEdit,
+  fill,
   children,
 }: {
   title: string;
@@ -16,12 +17,18 @@ export function Card({
   badge?: ReactNode;
   editing?: boolean;
   onEdit?: () => void;
+  /** Stretch to the row height and let content use mt-auto to pin a footer to the bottom. */
+  fill?: boolean;
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+    <section
+      className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7 ${
+        fill ? "flex h-full flex-col" : ""
+      }`}
+    >
       <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
-        <h2 className="flex min-w-0 items-center gap-2 text-lg font-bold text-[#0A2150]">
+        <h2 className="flex min-w-0 items-center gap-2 text-lg font-bold text-[#041b55]">
           <span className="truncate">{title}</span>
           {badge}
         </h2>
@@ -37,7 +44,7 @@ export function Card({
           </button>
         ) : null}
       </div>
-      <div className="pt-4">{children}</div>
+      <div className={`pt-5 ${fill ? "flex flex-1 flex-col" : ""}`}>{children}</div>
     </section>
   );
 }
@@ -46,7 +53,7 @@ export function Field({ label, value, wide }: { label: string; value: ReactNode;
   return (
     <div className={wide ? "sm:col-span-2" : ""}>
       <dt className="text-xs text-slate-500">{label}</dt>
-      <dd className="mt-1 whitespace-pre-line break-words text-[15px] font-semibold text-[#0A2150]">
+      <dd className="mt-1 whitespace-pre-line break-words text-[15px] font-semibold text-[#041b55]">
         {value || <span className="font-normal text-slate-400">Not added</span>}
       </dd>
     </div>

@@ -76,7 +76,7 @@ export default function CreatorLeaderboardBoard({
     if (blurOthers && !isYou) {
       return (
         <span
-          className={`inline-block truncate font-semibold text-[#0A2150] blur-[5px] select-none ${className}`}
+          className={`inline-block truncate font-semibold text-[#041b55] blur-[5px] select-none ${className}`}
           title="Hidden on leaderboard"
           aria-label="Creator name hidden"
         >
@@ -95,7 +95,7 @@ export default function CreatorLeaderboardBoard({
     return (
       <Link
         href={creatorProfilePath(r.handle)}
-        className={`truncate font-semibold text-[#0A2150] hover:text-violet-600 ${className}`}
+        className={`truncate font-semibold text-[#041b55] hover:text-violet-600 ${className}`}
       >
         @{r.handle}
       </Link>
@@ -110,7 +110,7 @@ export default function CreatorLeaderboardBoard({
         <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-50 text-violet-600">
           <Trophy size={26} />
         </span>
-        <p className="mt-5 text-lg font-bold text-[#0A2150]">
+        <p className="mt-5 text-lg font-bold text-[#041b55]">
           No ranked creators yet
         </p>
         <p className="mx-auto mt-2 max-w-sm text-sm text-slate-500">
@@ -126,7 +126,7 @@ export default function CreatorLeaderboardBoard({
         {top.map((r, i) => (
           <li
             key={r.handle}
-            className={`rounded-3xl border bg-white p-6 text-center shadow-[0_1px_2px_rgba(10,33,80,0.04),0_18px_40px_-30px_rgba(10,33,80,0.25)] ${
+            className={`rounded-3xl border bg-white p-6 text-center shadow-[0_1px_2px_rgba(4,27,85,0.04),0_18px_40px_-30px_rgba(4,27,85,0.25)] ${
               you && r.handle.toLowerCase() === you
                 ? "border-violet-300 ring-1 ring-violet-200"
                 : "border-slate-200/80"
@@ -141,7 +141,7 @@ export default function CreatorLeaderboardBoard({
             <p className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
               {r.trust_tier}
             </p>
-            <p className="mt-4 text-2xl font-bold tabular-nums text-[#0A2150]">
+            <p className="mt-4 text-2xl font-bold tabular-nums text-[#041b55]">
               {r.verified_clicks_30d.toLocaleString()}
             </p>
             <p className="text-xs text-slate-500">verified clicks</p>
@@ -161,7 +161,7 @@ export default function CreatorLeaderboardBoard({
             return (
               <li
                 key={r.handle}
-                className={`flex items-center gap-4 rounded-2xl border bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(10,33,80,0.04)] ${
+                className={`flex items-center gap-4 rounded-2xl border bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(4,27,85,0.04)] ${
                   isYou
                     ? "border-violet-300 ring-1 ring-violet-200"
                     : "border-slate-200/80"
@@ -174,7 +174,7 @@ export default function CreatorLeaderboardBoard({
                 <span className="hidden text-[11px] font-semibold uppercase tracking-wide text-slate-400 sm:block">
                   {r.trust_tier}
                 </span>
-                <span className="text-right text-sm font-bold tabular-nums text-[#0A2150]">
+                <span className="text-right text-sm font-bold tabular-nums text-[#041b55]">
                   {r.verified_clicks_30d.toLocaleString()} clicks
                   {typeof r.earnings_usd_30d === "number" ? (
                     <span className="mt-0.5 block text-xs font-semibold text-emerald-700">

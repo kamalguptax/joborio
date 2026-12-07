@@ -19,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,
             'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
+            'admin.session' => \App\Http\Middleware\EnsureAdminSession::class,
             'tracking.cors' => \App\Http\Middleware\TrackingCors::class,
         ]);
         $middleware->trustProxies(at: '*');

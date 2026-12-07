@@ -38,6 +38,7 @@ class Program extends Model
         'min_trust_tier',
         'starts_at',
         'ends_at',
+        'launch_notified_at',
     ];
 
     protected function casts(): array
@@ -57,7 +58,30 @@ class Program extends Model
             'wizard_payload' => 'array',
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
+            'launch_notified_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Whenever a campaign becomes live (created active, approved, resumed from
+        // draft...), tell creators and publishers once. The job claims the launch
+        // atomically, so repeated saves cannot notify twice.
+        static::saved(function (Program $program) {
+            if ($program->status !== 'active' || $program->launch_notified_at !== null) {
+                return;
+            }
+
+            if (! $program->wasRecentlyCreated && ! $program->wasChanged('status')) {
+                return;
+            }
+
+            if (! \Illuminate\Support\Facades\Schema::hasColumn('programs', 'launch_notified_at')) {
+                return;
+            }
+
+            \App\Jobs\NotifyCampaignLaunchedJob::dispatch($program->id)->afterCommit();
+        });
     }
 
     public function postPromoteSubmissions(): \Illuminate\Database\Eloquent\Relations\HasMany

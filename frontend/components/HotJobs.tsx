@@ -19,10 +19,10 @@ const fallbackJobs = [
 
 const colorClasses: Record<string, string> = {
   blue: "bg-blue-50 text-blue-700",
-  pink: "bg-pink-50 text-pink-600",
+  pink: "bg-blue-50 text-blue-600",
   cyan: "bg-cyan-50 text-cyan-600",
   green: "bg-green-50 text-green-700",
-  orange: "bg-orange-50 text-orange-600",
+  orange: "bg-blue-50 text-blue-600",
   purple: "bg-purple-50 text-purple-700",
   teal: "bg-teal-50 text-teal-600",
   red: "bg-red-50 text-red-600",
@@ -140,13 +140,13 @@ export default function HotJobs() {
               size={26}
               fill="#ff4b4b"
               strokeWidth={1.8}
-              className="mt-1 shrink-0 text-orange-400"
+              className="mt-1 shrink-0 text-blue-400"
             />
             <div>
-              <h2 className="text-2xl font-bold leading-tight text-[#24375C] sm:text-[26px]">
+              <h2 className="text-2xl font-bold leading-tight text-[#24375c] sm:text-[26px]">
                 Hot Jobs
               </h2>
-              <p className="mt-1 text-sm text-[#8290AA]">
+              <p className="mt-1 text-sm text-[#8290aa]">
                 Top opportunities this week. Start sharing and earn!
               </p>
             </div>
@@ -154,7 +154,7 @@ export default function HotJobs() {
 
           <Link
             href="/jobs"
-            className="hidden shrink-0 items-center gap-1 text-sm font-semibold text-[#0A5FCF] transition hover:text-[#0a5fcf] sm:flex"
+            className="hidden shrink-0 items-center gap-1 text-sm font-semibold text-[#0b5fd0] transition hover:text-[#0b5fd0] sm:flex"
           >
             View All Jobs
             <ArrowRight size={15} />
@@ -170,7 +170,7 @@ export default function HotJobs() {
             type="button"
             onClick={() => scrollByCards("left")}
             disabled={atStart}
-            className="absolute left-[-16px] top-[92px] z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-gray-100 bg-white text-[#52617D] shadow-md transition hover:bg-gray-50 disabled:pointer-events-none disabled:opacity-0 md:flex"
+            className="absolute left-[-16px] top-[92px] z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-gray-100 bg-white text-[#52617d] shadow-md transition hover:bg-gray-50 disabled:pointer-events-none disabled:opacity-0 md:flex"
             aria-label="Previous jobs"
           >
             <ChevronLeft size={20} />
@@ -186,12 +186,12 @@ export default function HotJobs() {
                 data-card
                 className="w-[calc(50%_-_6px)] shrink-0 snap-start sm:w-[calc(33.333%_-_8px)] lg:w-[calc(20%_-_9.6px)]"
               >
-                <div className="group h-full rounded-2xl border border-[#E9EEF6] bg-white p-4 transition duration-300">
-                  <div className="flex h-14 items-center justify-center rounded-xl bg-[#FAFBFD] text-lg font-bold text-[#0A5FCF]">
+                <div className="group h-full rounded-2xl border border-[#eff2f7] bg-white p-4 transition duration-300">
+                  <div className="flex h-14 items-center justify-center rounded-xl bg-[#fafbfd] text-lg font-bold text-[#0b5fd0]">
                     {(job.company ?? "J").slice(0, 2).toUpperCase()}
                   </div>
                   <div className="mt-3">
-                    <h3 className="text-base font-bold text-[#273B60]">
+                    <h3 className="text-base font-bold text-[#273b60]">
                       {job.company}
                     </h3>
                     <p className="mt-1 min-h-[38px] text-sm font-medium leading-snug text-[#536584]">
@@ -225,7 +225,7 @@ export default function HotJobs() {
             type="button"
             onClick={() => scrollByCards("right")}
             disabled={atEnd}
-            className="absolute right-[-16px] top-[92px] z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-gray-100 bg-white text-[#52617D] shadow-md transition hover:bg-gray-50 disabled:pointer-events-none disabled:opacity-0 md:flex"
+            className="absolute right-[-16px] top-[92px] z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-gray-100 bg-white text-[#52617d] shadow-md transition hover:bg-gray-50 disabled:pointer-events-none disabled:opacity-0 md:flex"
             aria-label="Next jobs"
           >
             <ChevronRight size={20} />
@@ -241,7 +241,7 @@ export default function HotJobs() {
                 onClick={() => goToDot(i)}
                 aria-label={`Go to slide ${i + 1}`}
                 className={`h-1.5 rounded-full transition-all duration-300 ${
-                  i === activeDot ? "w-6 bg-[#0A5FCF]" : "w-1.5 bg-[#E1E6F0]"
+                  i === activeDot ? "w-6 bg-[#0b5fd0]" : "w-1.5 bg-[#e1e6f0]"
                 }`}
               />
             ))}
@@ -251,7 +251,7 @@ export default function HotJobs() {
         <div className="mt-5 flex justify-center sm:hidden">
           <Link
             href="/jobs"
-            className="flex items-center gap-1 text-sm font-semibold text-[#0A5FCF]"
+            className="flex items-center gap-1 text-sm font-semibold text-[#0b5fd0]"
           >
             View All Jobs
             <ArrowRight size={15} />

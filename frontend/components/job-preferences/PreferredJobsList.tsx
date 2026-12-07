@@ -78,7 +78,7 @@ export default function PreferredJobsList({
                     </span>
                   ) : null}
                 </div>
-                <h3 className="mt-3 line-clamp-2 font-bold text-[#172b63]">
+                <h3 className="mt-3 line-clamp-2 font-bold text-[#2a4570]">
                   {job.title}
                 </h3>
                 {job.rateLabel ? (
@@ -93,7 +93,7 @@ export default function PreferredJobsList({
                   {viewHref ? (
                     <Link
                       href={viewHref}
-                      className="inline-flex h-8 items-center justify-center rounded-full border border-slate-200 bg-white px-3 text-xs font-bold leading-none text-[#172b63]"
+                      className="inline-flex h-8 items-center justify-center rounded-full border border-slate-200 bg-white px-3 text-xs font-bold leading-none text-[#2a4570]"
                     >
                       View
                     </Link>
@@ -102,7 +102,7 @@ export default function PreferredJobsList({
                     <ShareLinkButton
                       url={shareUrl}
                       title={job.title}
-                      className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-bold leading-none text-[#172b63]"
+                      className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-bold leading-none text-[#2a4570]"
                     />
                   ) : null}
                   <button
@@ -113,7 +113,7 @@ export default function PreferredJobsList({
                       setCopiedId(job.id);
                       setTimeout(() => setCopiedId(null), 2000);
                     }}
-                    className="inline-flex items-center gap-1 rounded-full bg-[#172b63] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-full bg-[#2a4570] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
                   >
                     {copiedId === job.id ? (
                       <>
@@ -135,7 +135,7 @@ export default function PreferredJobsList({
         <div className="flex justify-center">
           <Link
             href={viewMoreHref}
-            className="inline-flex items-center justify-center rounded-full bg-gradient-to-r from-blue-600 to-purple-600 px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:opacity-95"
+            className="inline-flex items-center justify-center rounded-full bg-blue-600 px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:opacity-95"
           >
             View more
           </Link>

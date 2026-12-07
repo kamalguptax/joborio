@@ -2,8 +2,14 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import {
+  compactNumber,
+  fetchHomeHighlights,
+  formatUsd,
+  type HomeTopCreator,
+} from "@/lib/api/homeHighlights";
 
 /* Image path fallbacks: pehla fail ho to agla try hoga */
 const HERO_SOURCES = ["/images/hero-img.png"];
@@ -71,12 +77,152 @@ const w = {
   strokeLinejoin: "round" as const,
 };
 
+/* Creator ka naam blur rakhna hai (privacy)? false karoge to poora naam dikhega. */
+const BLUR_CREATOR_NAMES = true;
+
+/* ------------------------------------------------------------------ */
+/*  Top Creator card (live data from /api/v1/public/home-highlights)   */
+/* ------------------------------------------------------------------ */
+
+function CreatorAvatar({ name, photoUrl }: { name: string; photoUrl: string | null }) {
+  const [failed, setFailed] = useState(false);
+  const ring =
+    "h-11 w-11 shrink-0 rounded-full ring-2 ring-pink-400 ring-offset-2";
+
+  if (photoUrl && !failed) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={photoUrl}
+        alt=""
+        width={44}
+        height={44}
+        onError={() => setFailed(true)}
+        className={`${ring} object-cover`}
+      />
+    );
+  }
+
+  return (
+    <span
+      aria-hidden="true"
+      className={`${ring} flex items-center justify-center bg-gradient-to-br from-orange-400 to-pink-500 text-base font-bold uppercase text-white`}
+    >
+      {(name.trim()[0] || "?").toUpperCase()}
+    </span>
+  );
+}
+
+function TopCreatorSkeleton() {
+  return (
+    <div
+      className="h-full w-full animate-pulse rounded-2xl bg-white p-3.5 shadow-xl motion-reduce:animate-none"
+      aria-hidden="true"
+    >
+      <div className="h-4 w-28 rounded bg-slate-200" />
+      <div className="mt-4 flex items-center gap-3">
+        <div className="h-11 w-11 rounded-full bg-slate-200" />
+        <div className="flex-1 space-y-2">
+          <div className="h-3 w-24 rounded bg-slate-200" />
+          <div className="h-3 w-16 rounded bg-slate-100" />
+        </div>
+      </div>
+      <div className="mt-4 h-14 rounded-xl bg-slate-100" />
+      <div className="mt-4 h-8 rounded bg-slate-100" />
+    </div>
+  );
+}
+
+function TopCreatorCard({ c }: { c: HomeTopCreator }) {
+  const weekly = c.period === "week";
+  const change = c.changePercent;
+
+  return (
+    <div className="h-full w-full rounded-2xl bg-white p-3.5 text-slate-900 shadow-xl">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-sm font-bold text-[#01306f]">👑 Top Creator</p>
+          <p className="ml-6 text-[10px] uppercase tracking-widest text-slate-400">
+            {weekly ? "This week" : "All time"}
+          </p>
+        </div>
+        <span className="shrink-0 rounded-lg bg-violet-100 px-2 py-1 text-[11px] font-bold text-violet-700">
+          🔥 #1
+        </span>
+      </div>
+
+      <div className="mt-3 flex items-center gap-3">
+        <CreatorAvatar name={c.name} photoUrl={c.photoUrl} />
+        <div className="min-w-0">
+          <p
+            className={`truncate text-xs font-bold text-[#01306f] ${
+              BLUR_CREATOR_NAMES ? "select-none blur-[5px]" : ""
+            }`}
+          >
+            {c.name} <span className="text-sky-500">●</span>
+          </p>
+          <p className="truncate text-[11px] text-slate-500">{c.niche || "Creator"}</p>
+          <span className="mt-1 inline-block rounded-full bg-pink-500 px-2.5 py-0.5 text-[10px] font-semibold text-white">
+            Top Creator
+          </span>
+        </div>
+      </div>
+
+      <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-emerald-50 px-3 py-2">
+        <div className="min-w-0">
+          <p className="text-[11px] text-slate-600">
+            {weekly ? "Total earnings this week" : "Total earnings"}
+          </p>
+          <p className="text-xl font-bold text-[#01306f]">{formatUsd(c.earningsUsd)}</p>
+        </div>
+        {change !== null ? (
+          <span
+            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+              change >= 0 ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"
+            }`}
+          >
+            {change >= 0 ? "+" : ""}
+            {change}%
+          </span>
+        ) : null}
+      </div>
+
+      <div className="mt-3 flex justify-between gap-2 px-1 text-[11px]">
+        <div>
+          <p className="font-bold">{compactNumber(c.views)}</p>
+          <p className="text-slate-400">Views</p>
+        </div>
+        <div>
+          <p className="font-bold">{compactNumber(c.clicks)}</p>
+          <p className="text-slate-400">Clicks</p>
+        </div>
+        <div>
+          <p className="font-bold">{compactNumber(c.campaigns)}</p>
+          <p className="text-slate-400">Campaigns</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /*  Hero                                                               */
 /* ------------------------------------------------------------------ */
 
 export default function Hero() {
   const [srcIdx, setSrcIdx] = useState(0);
+  /* undefined = loading, null = no creator with earnings yet (card hidden) */
+  const [topCreator, setTopCreator] = useState<HomeTopCreator | null | undefined>(undefined);
+
+  useEffect(() => {
+    let alive = true;
+    fetchHomeHighlights().then((h) => {
+      if (alive) setTopCreator(h.topCreator);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   return (
     <section className="hero-section relative isolate flex min-h-[100svh] flex-col overflow-hidden bg-[linear-gradient(135deg,#0B1D4F_0%,#14296B_45%,#3F2AA8_100%)] pt-[var(--nav-h,80px)] text-white min-[993px]:h-[100svh] min-[993px]:min-h-[440px]">
@@ -148,22 +294,22 @@ export default function Hero() {
         </g>
         <defs>
           <linearGradient id="paint0_linear_2007_1436" x1="1498.33" y1="134.175" x2="1010.42" y2="979.257" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#1D4EB8" />
-            <stop offset="1" stopColor="#0572C4" />
+            <stop stopColor="#0849a8" />
+            <stop offset="1" stopColor="#0b5fd0" />
           </linearGradient>
           <linearGradient id="paint1_linear_2007_1436" x1="10.343" y1="755.523" x2="773.714" y2="1111.29" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#0a5fcf" />
-            <stop offset="0.48" stopColor="#4fe9d3" />
-            <stop offset="0.7" stopColor="#FFAD6D" />
-            <stop offset="1" stopColor="#2D5EE7" />
+            <stop stopColor="#0b5fd0" />
+            <stop offset="0.48" stopColor="#8bb7ec" />
+            <stop offset="0.7" stopColor="#8bb7ec" />
+            <stop offset="1" stopColor="#2d7ee7" />
           </linearGradient>
           <linearGradient id="paint2_linear_2007_1436" x1="1348.07" y1="261.911" x2="955.127" y2="942.502" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#1D4EB8" />
-            <stop offset="1" stopColor="#0572C4" />
+            <stop stopColor="#0849a8" />
+            <stop offset="1" stopColor="#0b5fd0" />
           </linearGradient>
           <linearGradient id="paint3_linear_2007_1436" x1="1452.97" y1="199.948" x2="1023.2" y2="944.329" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#1D4EB8" />
-            <stop offset="1" stopColor="#0572C4" />
+            <stop stopColor="#0849a8" />
+            <stop offset="1" stopColor="#0b5fd0" />
           </linearGradient>
         </defs>
       </svg>
@@ -186,7 +332,7 @@ export default function Hero() {
             style={{ fontSize: "var(--hero-h1)" }}
           >
             Your audience has value.
-            <span className="mt-1 block bg-gradient-to-r from-[#8DBBFF] via-[#7CC8FB] to-[#8DBBFF] bg-clip-text text-transparent">
+            <span className="mt-1 block bg-gradient-to-r from-[#8bb7ec] via-[#8bb7ec] to-[#8bb7ec] bg-clip-text text-transparent">
               Make every useful share count.
             </span>
           </h1>
@@ -202,7 +348,7 @@ export default function Hero() {
           <div className="mt-5 flex flex-wrap gap-3 min-[993px]:mt-7 min-[993px]:flex-nowrap min-[993px]:gap-4">
             <Link
               href="/creator/register"
-              className="btn-tap group inline-flex h-12 min-w-[150px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-[#0A5FCF] to-[#2563EB] px-5 text-sm font-semibold shadow-lg shadow-indigo-900/40 transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-8 sm:text-base min-[993px]:h-[52px] min-[993px]:flex-none min-[993px]:px-10"
+              className="btn-tap group inline-flex h-12 min-w-[150px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#0b5fd0] px-5 text-sm font-semibold shadow-lg shadow-indigo-900/40 transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-8 sm:text-base min-[993px]:h-[52px] min-[993px]:flex-none min-[993px]:px-10"
             >
               Start Earning <Arrow />
             </Link>
@@ -224,7 +370,7 @@ export default function Hero() {
                   width={88}
                   height={88}
                   unoptimized
-                  className="h-10 w-10 rounded-full border-2 border-[#0B3D91] bg-slate-300 object-cover sm:h-11 sm:w-11"
+                  className="h-10 w-10 rounded-full border-2 border-[#01306f] bg-slate-300 object-cover sm:h-11 sm:w-11"
                 />
               ))}
             </div>
@@ -251,7 +397,7 @@ export default function Hero() {
 
               {/* Jelly circles */}
               <div className="hero-jelly-b absolute bottom-0 right-[10%] aspect-square w-[78%] rounded-full bg-[linear-gradient(145deg,#F25ECA_8.8%,#FF9775_57%,#FFB16C_93.8%)] opacity-60" />
-              <div className="hero-jelly-a absolute bottom-[5%] right-[10%] z-[1] aspect-square w-[78%] rounded-full bg-[linear-gradient(145deg,#F25ECA_8.8%,#FF9775_57%,#FFB16C_93.8%)] shadow-[inset_0_-14px_30px_rgba(150,40,160,0.35),inset_0_10px_24px_rgba(255,255,255,0.25)]">
+              <div className="hero-jelly-a absolute bottom-[5%] right-[10%] z-[1] aspect-square w-[78%] rounded-full bg-[linear-gradient(145deg,#F25ECA_8.8%,#FF9775_57%,#FFB16C_93.8%)] shadow-[inset_0_-14px_30px_rgba(11,95,208,0.35),inset_0_10px_24px_rgba(255,255,255,0.25)]">
                 <div className="absolute inset-0 rounded-[inherit] bg-[radial-gradient(circle_at_30%_22%,rgba(255,255,255,0.5),transparent_38%)]" />
               </div>
 
@@ -279,7 +425,7 @@ export default function Hero() {
 
               <Bubble x={7.5} y={38.6} className="bg-white">
                 <svg className="h-[42%] w-[56%]" viewBox="0 0 40 30">
-                  <rect width="40" height="30" rx="8" fill="#FF0000" />
+                  <rect width="40" height="30" rx="8" fill="#ff0000" />
                   <path d="M16 9l10 6-10 6z" fill="white" />
                 </svg>
               </Bubble>
@@ -290,7 +436,7 @@ export default function Hero() {
                 </svg>
               </Bubble>
 
-              <Bubble x={18.9} y={81.1} className="bg-[#0A66C2]">
+              <Bubble x={18.9} y={81.1} className="bg-[#0a66c2]">
                 <span className="text-xs font-bold leading-none sm:text-sm min-[993px]:text-base">in</span>
               </Bubble>
 
@@ -341,60 +487,12 @@ export default function Hero() {
                 </div>
               </div>
 
-              {/* Top Creator */}
-              <div className="order-first col-span-2 md:order-none md:col-span-1 min-[993px]:absolute min-[993px]:bottom-[3%] min-[993px]:right-0 min-[993px]:z-[4] min-[993px]:w-[clamp(170px,40%,270px)] [@media(min-width:993px)_and_(max-height:700px)]:hidden">
-                <div className="h-full w-full rounded-2xl bg-white p-3.5 text-slate-900 shadow-xl">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold text-[#0B3D91]">👑 Top Creator</p>
-                      <p className="ml-6 text-[10px] uppercase tracking-widest text-slate-400">This week</p>
-                    </div>
-                    <span className="shrink-0 rounded-lg bg-violet-100 px-2 py-1 text-[11px] font-bold text-violet-700">
-                      🔥 #1
-                    </span>
-                  </div>
-
-                  <div className="mt-3 flex items-center gap-3">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-orange-400 to-pink-500 text-base font-bold text-white ring-2 ring-pink-400 ring-offset-2">
-                      S
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-[#0B3D91] blur-[5px]">
-                        Sneha Verma <span className="text-sky-500">●</span>
-                      </p>
-                      <p className="truncate text-[11px] text-slate-500">Career &amp; Job Updates</p>
-                      <span className="mt-1 inline-block rounded-full bg-pink-500 px-2.5 py-0.5 text-[10px] font-semibold text-white">
-                        Top Creator
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-emerald-50 px-3 py-2">
-                    <div className="min-w-0">
-                      <p className="text-[11px] text-slate-600">Total earnings this week</p>
-                      <p className="text-xl font-bold text-[#0B3D91]">$1,420</p>
-                    </div>
-                    <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-                      +32%
-                    </span>
-                  </div>
-
-                  <div className="mt-3 flex justify-between gap-2 px-1 text-[11px]">
-                    <div>
-                      <p className="font-bold">1.2M</p>
-                      <p className="text-slate-400">Views</p>
-                    </div>
-                    <div>
-                      <p className="font-bold">89,248</p>
-                      <p className="text-slate-400">Clicks</p>
-                    </div>
-                    <div>
-                      <p className="font-bold">6</p>
-                      <p className="text-slate-400">Campaigns</p>
-                    </div>
-                  </div>
+              {/* Top Creator (live) */}
+              {topCreator !== null ? (
+                <div className="order-first col-span-2 md:order-none md:col-span-1 min-[993px]:absolute min-[993px]:bottom-[3%] min-[993px]:right-0 min-[993px]:z-[4] min-[993px]:w-[clamp(170px,40%,270px)] [@media(min-width:993px)_and_(max-height:700px)]:hidden">
+                  {topCreator === undefined ? <TopCreatorSkeleton /> : <TopCreatorCard c={topCreator} />}
                 </div>
-              </div>
+              ) : null}
             </div>
           </div>
         </div>

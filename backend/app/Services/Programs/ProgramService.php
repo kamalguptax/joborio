@@ -50,7 +50,7 @@ class ProgramService
 
             $isDraft = (bool) ($data['as_draft'] ?? false);
             $isTrial = (bool) ($data['trial_without_ip'] ?? false) || $isDraft;
-            $wantsLive = (bool) ($data['force_active'] ?? config('joborio.employer_programs.auto_activate', true));
+            $wantsLive = (bool) ($data['force_active'] ?? config('upclift.employer_programs.auto_activate', true));
             $billingOk = EmployerBilling::canGoLive($employer) || (bool) ($data['skip_billing_gate'] ?? false);
             $autoActive = ! $isDraft && $wantsLive && ($isTrial || $billingOk);
             $status = $isDraft

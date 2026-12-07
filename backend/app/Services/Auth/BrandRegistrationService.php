@@ -115,7 +115,7 @@ class BrandRegistrationService
         $otp = (string) random_int(100000, 999999);
         Cache::put($this->otpKey($user->email), Hash::make($otp), now()->addMinutes(15));
 
-        $frontend = rtrim((string) config('joborio.frontend_url', 'https://joborio.com'), '/');
+        $frontend = rtrim((string) config('upclift.frontend_url', 'https://upclift.com'), '/');
         $verifyUrl = $frontend.'/brand/verify?email='.urlencode($user->email);
 
         $sent = true;
@@ -164,6 +164,6 @@ class BrandRegistrationService
 
     private function otpKey(string $email): string
     {
-        return 'joborio:brand_otp:'.strtolower(trim($email));
+        return 'upclift:brand_otp:'.strtolower(trim($email));
     }
 }

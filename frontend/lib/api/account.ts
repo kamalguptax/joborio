@@ -1,3 +1,4 @@
+import { resolveMediaUrl, withCacheBust } from "@/lib/mediaUrl";
 import { apiFetch } from "@/lib/api/client";
 import { getApiBaseUrl } from "@/lib/config";
 import { getAuthToken } from "@/lib/auth/session";
@@ -70,7 +71,11 @@ export async function uploadAccountPhoto(file: File): Promise<{ avatar_url: stri
   if (!res.ok || !json?.success) {
     throw new Error(json?.error?.message || json?.message || "Could not upload the photo.");
   }
-  return { avatar_url: json.data?.avatar_url ?? json.data?.user?.avatar_url ?? null };
+  return {
+    avatar_url: withCacheBust(
+      resolveMediaUrl(json.data?.avatar_url ?? json.data?.user?.avatar_url ?? null),
+    ),
+  };
 }
 
 export async function uploadCoverBanner(file: File): Promise<{ cover_url: string | null }> {
@@ -98,7 +103,9 @@ export async function uploadCoverBanner(file: File): Promise<{ cover_url: string
   if (!res.ok || !json?.success) {
     throw new Error(json?.error?.message || json?.message || "Could not upload the cover banner.");
   }
-  return { cover_url: json.data?.cover_url ?? json.data?.user?.cover_url ?? null };
+  return {
+    cover_url: withCacheBust(resolveMediaUrl(json.data?.cover_url ?? json.data?.user?.cover_url ?? null)),
+  };
 }
 
 export function removeCoverBanner() {
@@ -117,5 +124,22 @@ export function removeAccountPhoto() {
 
 /** Tells the sidebar to reload the name / photo after a change. */
 export function notifyAccountUpdated() {
-  if (typeof window !== "undefined") window.dispatchEvent(new Event("joborio:account-updated"));
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("upclift:account-updated"));
+}
+
+export type CoverPreset = { id: string; label: string; url: string };
+
+/** The built-in cover banners a creator can pick from. */
+export async function fetchCoverPresets(): Promise<CoverPreset[]> {
+  const res = await apiFetch<{ presets: CoverPreset[] }>("/api/v1/media/cover-presets");
+  return res.presets ?? [];
+}
+
+/** Sets one of the built-in covers as the banner. */
+export async function selectDefaultCover(preset: string): Promise<{ cover_url: string | null }> {
+  const res = await apiFetch<{ cover_url?: string | null; user?: { cover_url?: string | null } }>(
+    "/api/v1/auth/profile/cover",
+    { method: "POST", auth: true, body: JSON.stringify({ preset }) },
+  );
+  return { cover_url: resolveMediaUrl(res.cover_url ?? res.user?.cover_url ?? null) };
 }

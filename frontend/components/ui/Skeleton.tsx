@@ -220,7 +220,7 @@ export function JobCardsSkeleton({ count = 6, className = "sm:grid-cols-2 lg:gri
 /** Full-screen placeholder for layouts that gate on auth (sidebar + page). */
 export function ShellSkeleton() {
   return (
-    <div className="min-h-svh bg-[#F8F8FB] lg:grid lg:grid-cols-[16.5rem_minmax(0,1fr)]">
+    <div className="min-h-svh bg-[#f8f9fb] lg:grid lg:grid-cols-[16.5rem_minmax(0,1fr)]">
       <aside aria-hidden="true" className="hidden border-r border-slate-200 bg-white p-5 lg:block">
         <div className="flex items-center gap-2.5">
           <Skeleton className="h-8 w-8 rounded-full" />
@@ -242,7 +242,7 @@ export function ShellSkeleton() {
 /** Centered card placeholder for stand-alone public screens (invite, verify, profile). */
 export function CenteredCardSkeleton() {
   return (
-    <main className="flex min-h-svh items-center justify-center bg-[#F8F8FB] px-4">
+    <main className="flex min-h-svh items-center justify-center bg-[#f8f9fb] px-4">
       <Live className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7">
         <div aria-hidden="true" className="space-y-5">
           <div className="flex items-center gap-3">

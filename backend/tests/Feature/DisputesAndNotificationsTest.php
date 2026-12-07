@@ -19,7 +19,7 @@ class DisputesAndNotificationsTest extends TestCase
     {
         Mail::fake();
         $this->seed();
-        config(['joborio.ppa_allow_below_mid' => true]);
+        config(['upclift.ppa_allow_below_mid' => true]);
 
         $admin = User::factory()->create();
         $admin->assignRole('admin');
@@ -66,12 +66,12 @@ class DisputesAndNotificationsTest extends TestCase
             ['token' => 'disputetoken']
         );
 
-        $secret = config('joborio.ppa_webhook_secret');
+        $secret = config('upclift.ppa_webhook_secret');
         $webhook = $this->postJson('/api/v1/webhooks/ppa', [
             'token' => $token->token,
             'external_application_id' => 'app-dispute-1',
             'email' => 'candidate@example.com',
-        ], ['X-Joborio-Webhook-Secret' => $secret])->assertCreated();
+        ], ['X-Upclift-Webhook-Secret' => $secret])->assertCreated();
 
         $applicationId = $webhook->json('data.application_id');
 

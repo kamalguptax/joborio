@@ -4,6 +4,7 @@ use App\Jobs\EvaluateTrustTiersJob;
 use App\Jobs\ExpireUnverifiedPprJob;
 use App\Jobs\IngestListingsJob;
 use App\Jobs\ProcessEarningHoldsJob;
+use App\Jobs\PruneReadNotificationsJob;
 use App\Jobs\ProcessReferralRewardsJob;
 use App\Jobs\RunAutoPayoutBatchJob;
 use App\Jobs\SyncCommunityXmlFeedsJob;
@@ -19,12 +20,14 @@ Schedule::job(new ProcessEarningHoldsJob)->hourly();
 Schedule::job(new ProcessReferralRewardsJob)->hourly();
 Schedule::job(new ExpireUnverifiedPprJob)->hourly();
 Schedule::job(new EvaluateTrustTiersJob)->daily();
+Schedule::job(new PruneReadNotificationsJob)->daily();
 Schedule::job(new SyncCommunityXmlFeedsJob)->hourly();
+Schedule::command('syndication:purge')->daily();
 
-if (config('joborio.auto_payout_enabled', true)) {
+if (config('upclift.auto_payout_enabled', true)) {
     Schedule::job(new RunAutoPayoutBatchJob)->weeklyOn(1, '06:00');
 }
 
-if (config('joborio.listings_ingest_enabled', true)) {
+if (config('upclift.listings_ingest_enabled', true)) {
     Schedule::job(new IngestListingsJob)->everyTwoHours();
 }

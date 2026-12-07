@@ -1,4 +1,4 @@
-JobOrio — PM2 deploy (you are NOT using dist)
+Upclift — PM2 deploy (you are NOT using dist)
 =============================================
 
 How it works
@@ -32,8 +32,8 @@ Never for PM2
 
 After deploy
 ------------
-1. Purge Cloudflare cache for joborio.com (Caching → Purge Everything)
+1. Purge Cloudflare cache for upclift.com (Caching → Purge Everything)
 2. Hard refresh: Ctrl+Shift+R
 3. Check: ls .next/static/chunks/*.css on the server
-4. Open one of those CSS URLs: https://joborio.com/_next/static/chunks/<name>.css
+4. Open one of those CSS URLs: https://upclift.com/_next/static/chunks/<name>.css
    Must be 200, not 404.

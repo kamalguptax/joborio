@@ -311,7 +311,7 @@ export default function DashboardBreadcrumb({
               )}
               {isLast || !item.href ? (
                 <span
-                  className={isLast ? "text-[#0A2150]" : undefined}
+                  className={isLast ? "text-[#041b55]" : undefined}
                   aria-current={isLast ? "page" : undefined}
                 >
                   {item.label}

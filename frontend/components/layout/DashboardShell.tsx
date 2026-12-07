@@ -122,8 +122,8 @@ function useAccountProfile(): {
         .catch(() => undefined);
     };
     load();
-    window.addEventListener("joborio:account-updated", load);
-    return () => window.removeEventListener("joborio:account-updated", load);
+    window.addEventListener("upclift:account-updated", load);
+    return () => window.removeEventListener("upclift:account-updated", load);
   }, []);
   return {
     avatarUrl: user?.avatar_url ?? null,
@@ -202,7 +202,7 @@ function MenuLink({
       href={href}
       onClick={onDone}
       {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-      className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium text-slate-700 transition hover:bg-slate-50 hover:text-[#0A2150] focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500"
+      className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium text-slate-700 transition hover:bg-slate-50 hover:text-[#041b55] focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500"
     >
       <Icon size={18} aria-hidden="true" />
       <span className="truncate">{children}</span>
@@ -259,7 +259,7 @@ function AccountMenu({
           const avatar = (
             <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={avatarUrl || DEFAULT_AVATAR} alt="" className="h-full w-full object-cover" />
+              <img src={avatarUrl || DEFAULT_AVATAR} alt="" onError={(e) => { if (!e.currentTarget.src.endsWith(DEFAULT_AVATAR)) e.currentTarget.src = DEFAULT_AVATAR; }} className="h-full w-full object-cover" />
             </span>
           );
           return completion ? (
@@ -270,7 +270,7 @@ function AccountMenu({
             avatar
           );
         })()}
-        <span className="min-w-0 flex-1 truncate text-sm font-bold text-[#0A2150]">{userName}</span>
+        <span className="min-w-0 flex-1 truncate text-sm font-bold text-[#041b55]">{userName}</span>
         <ChevronDown
           size={16}
           aria-hidden="true"
@@ -293,7 +293,7 @@ function AccountMenu({
                   }`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={avatarUrl || DEFAULT_AVATAR} alt="" className="h-full w-full object-cover" />
+                  <img src={avatarUrl || DEFAULT_AVATAR} alt="" onError={(e) => { if (!e.currentTarget.src.endsWith(DEFAULT_AVATAR)) e.currentTarget.src = DEFAULT_AVATAR; }} className="h-full w-full object-cover" />
                 </span>
               );
               return completion ? (
@@ -305,14 +305,14 @@ function AccountMenu({
               );
             })()}
             <div className="min-w-0">
-              <p className="truncate text-[15px] font-bold text-[#0A2150]">{userName}</p>
+              <p className="truncate text-[15px] font-bold text-[#041b55]">{userName}</p>
               {userHint ? <p className="truncate text-xs text-slate-500">{userHint}</p> : null}
             </div>
           </div>
 
           {completion && completion.percent < 100 ? (
             <div className="mx-1 mb-2 rounded-xl bg-violet-50/70 px-3 py-2.5">
-              <div className="flex items-center justify-between text-xs font-semibold text-[#0A2150]">
+              <div className="flex items-center justify-between text-xs font-semibold text-[#041b55]">
                 <span>Profile {completion.percent}% complete</span>
                 <span className="text-slate-500">
                   {completion.done}/{completion.total}
@@ -433,10 +433,11 @@ export default function DashboardShell({
   );
 
   return (
-    <div className="min-h-svh bg-[#F8F8FB] text-[#0A2150] lg:grid lg:grid-cols-[16.5rem_minmax(0,1fr)]">
+    <div className="min-h-svh bg-[#f7f9fc] text-[#041b55] lg:grid lg:grid-cols-[16.5rem_minmax(0,1fr)]">
       <Toaster />
       {/* Desktop sidebar: full height, pinned */}
-      <aside className="hidden border-r border-slate-200/80 bg-white lg:sticky lg:top-0 lg:flex lg:h-svh lg:flex-col">
+      <aside className="hidden border-r border-[#dee5ef] bg-white lg:sticky lg:top-0 lg:flex lg:h-svh lg:flex-col">
+        <div aria-hidden="true" className="h-1 shrink-0 bg-brand-gradient" />
         <div className="px-5 pb-4 pt-6">
           <Logo tone="dark" />
         </div>
@@ -472,28 +473,28 @@ export default function DashboardShell({
                 aria-current={active ? "page" : undefined}
                 className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
                   active
-                    ? "bg-gradient-to-r from-violet-50 to-fuchsia-500/60 text-violet-700 shadow-[inset_0_0_0_1px_rgba(196,181,253,0.45)]"
-                    : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                    ? "bg-[#eef5fd] text-violet-700 shadow-[inset_0_0_0_1px_rgba(11,95,208,0.16)]"
+                    : "text-slate-600 hover:bg-[#f5f8fc] hover:text-slate-900"
                 }`}
               >
                 {active ? (
                   <span
                     aria-hidden="true"
-                    className="absolute -left-3 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-gradient-to-b from-[#0A5FCF] to-[#2563EB]"
+                    className="absolute -left-3 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-gradient-to-b from-[#0b5fd0] to-[#0b5fd0]"
                   />
                 ) : null}
                 <span
                   className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition ${
                     active
                       ? "bg-white text-violet-600 shadow-sm ring-1 ring-violet-100"
-                      : "bg-slate-100/80 text-slate-500 group-hover:bg-white group-hover:text-slate-700 group-hover:ring-1 group-hover:ring-slate-200"
+                      : "bg-[#eff3f9] text-slate-500 group-hover:bg-white group-hover:text-slate-700 group-hover:ring-1 group-hover:ring-slate-200"
                   }`}
                 >
                   <Icon size={17} />
                 </span>
                 <span className="min-w-0 flex-1 truncate">{item.label}</span>
                 {item.badge != null && String(item.badge) !== "" ? (
-                  <span className="ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-blue-600 px-1.5 text-[10px] font-bold text-white">
+                  <span className="ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-violet-600 px-1.5 text-[10px] font-bold text-white">
                     {item.badge}
                   </span>
                 ) : null}
@@ -504,8 +505,8 @@ export default function DashboardShell({
 
         <div className="shrink-0 space-y-3 border-t border-slate-100 p-4">
           {sidebarExtra ? <div>{sidebarExtra}</div> : null}
-          <div className="rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50 to-fuchsia-500/70 p-4">
-            <p className="text-sm font-bold text-[#0A2150]">Need a hand?</p>
+          <div className="rounded-2xl border border-violet-100 bg-gradient-to-br from-[#eef5fd] to-[#e7f1fe] p-4">
+            <p className="text-sm font-bold text-[#041b55]">Need a hand?</p>
             <p className="mt-1 text-xs leading-relaxed text-slate-500">
               Ask the chat assistant, get in touch or share feedback and we will help you out.
             </p>
@@ -535,7 +536,7 @@ export default function DashboardShell({
         </div>
       </aside>
 
-      <div className="min-w-0 overflow-x-hidden bg-[radial-gradient(55%_38%_at_100%_0%,rgba(10,95,207,0.07),transparent_65%)]">
+      <div className="min-w-0 overflow-x-hidden bg-[radial-gradient(55%_38%_at_100%_0%,rgba(11,95,208,0.07),transparent_65%)]">
         {/* Mobile top bar */}
         <div className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur lg:hidden">
           <div className="flex items-center justify-between gap-3 px-4 py-3">
@@ -571,14 +572,14 @@ export default function DashboardShell({
                   aria-current={active ? "page" : undefined}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${
                     active
-                      ? "bg-violet-600 text-white"
+                      ? "bg-[#0b5fd0] text-white shadow-sm"
                       : "bg-white text-slate-600 ring-1 ring-slate-200"
                   }`}
                 >
                   <Icon size={14} />
                   {item.label}
                   {item.badge != null && String(item.badge) !== "" ? (
-                    <span className="ml-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-600 px-1 text-[9px] font-bold text-white">
+                    <span className="ml-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-violet-600 px-1 text-[9px] font-bold text-white">
                       {item.badge}
                     </span>
                   ) : null}

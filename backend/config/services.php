@@ -52,7 +52,7 @@ return [
         'key_secret' => env('RAZORPAY_KEY_SECRET'),
         'webhook_secret' => env('RAZORPAY_WEBHOOK_SECRET'),
         // Used to convert USD campaign budgets into INR paise for Checkout
-        'usd_inr_rate' => (float) env('RAZORPAY_USD_INR_RATE', env('JOBORIO_USD_INR_RATE', 83)),
+        'usd_inr_rate' => (float) env('RAZORPAY_USD_INR_RATE', env('UPCLIFT_USD_INR_RATE', 83)),
     ],
 
     // Meta Marketing API (system token + ad account) — campaigns created PAUSED

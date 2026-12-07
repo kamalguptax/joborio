@@ -35,7 +35,7 @@ export default function CreatedByCreatorsCard({
   return (
     <div
       aria-labelledby="created-by-heading"
-      className={`relative isolate overflow-hidden rounded-3xl bg-gradient-to-b from-[#12256b] to-[#0a1440] p-6 text-white shadow-2xl shadow-indigo-950/30 ${className}`}
+      className={`relative isolate overflow-hidden rounded-3xl bg-gradient-to-b from-[#01306f] to-[#021936] p-6 text-white shadow-2xl shadow-indigo-950/30 ${className}`}
     >
       {/* soft glow */}
       <div

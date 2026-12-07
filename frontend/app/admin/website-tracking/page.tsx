@@ -127,7 +127,7 @@ export default function AdminWebsiteTrackingPage() {
             <li>Copy the embed script into <code>&lt;head&gt;</code> on every page.</li>
             <li>Page views appear here within seconds.</li>
             <li>
-              Optional: call <code>joborioTrack(&apos;event_name&apos;, &#123; &#125;)</code> for
+              Optional: call <code>upcliftTrack(&apos;event_name&apos;, &#123; &#125;)</code> for
               custom events.
             </li>
           </ol>

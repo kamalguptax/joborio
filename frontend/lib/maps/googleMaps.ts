@@ -73,8 +73,8 @@ declare global {
         };
       };
     };
-    __joborioMapsLoading?: Promise<void>;
-    __joborioMapsKey?: string;
+    __upcliftMapsLoading?: Promise<void>;
+    __upcliftMapsKey?: string;
     gm_authFailure?: () => void;
   }
 }
@@ -84,14 +84,14 @@ export function getGoogleMapsApiKey(): string {
 }
 
 export async function resolveGoogleMapsApiKey(): Promise<string> {
-  if (typeof window !== "undefined" && window.__joborioMapsKey) {
-    return window.__joborioMapsKey;
+  if (typeof window !== "undefined" && window.__upcliftMapsKey) {
+    return window.__upcliftMapsKey;
   }
 
   const env = getGoogleMapsApiKey();
   if (env) {
     if (typeof window !== "undefined") {
-      window.__joborioMapsKey = env;
+      window.__upcliftMapsKey = env;
     }
     return env;
   }
@@ -100,7 +100,7 @@ export async function resolveGoogleMapsApiKey(): Promise<string> {
   const cfg = await fetchMapsConfig();
   const key = (cfg.browser_api_key || "").trim();
   if (typeof window !== "undefined") {
-    window.__joborioMapsKey = key;
+    window.__upcliftMapsKey = key;
   }
   return key;
 }
@@ -150,14 +150,14 @@ export async function loadGoogleMaps(opts?: {
     );
   }
 
-  if (window.__joborioMapsLoading) {
-    return window.__joborioMapsLoading;
+  if (window.__upcliftMapsLoading) {
+    return window.__upcliftMapsLoading;
   }
 
   // Always include places so autocomplete and maps share one script load.
   const libraries = "places";
 
-  window.__joborioMapsLoading = new Promise((resolve, reject) => {
+  window.__upcliftMapsLoading = new Promise((resolve, reject) => {
     const script = document.createElement("script");
     script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&libraries=${libraries}`;
     script.async = true;
@@ -166,7 +166,7 @@ export async function loadGoogleMaps(opts?: {
     document.head.appendChild(script);
   });
 
-  return window.__joborioMapsLoading;
+  return window.__upcliftMapsLoading;
 }
 
 export function countryCodeFromPlace(place: GooglePlaceResult): string | undefined {

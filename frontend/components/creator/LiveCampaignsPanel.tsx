@@ -186,7 +186,7 @@ export default function LiveCampaignsPanel({
               }}
               className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                 active
-                  ? "bg-gradient-to-r from-blue-600 to-purple-600 text-white shadow-sm"
+                  ? "bg-blue-600 text-white shadow-sm"
                   : "border border-slate-200 bg-slate-50 text-slate-600 hover:border-purple-200"
               }`}
             >
@@ -226,7 +226,7 @@ export default function LiveCampaignsPanel({
                   key={p.id}
                   className="flex h-full flex-col rounded-2xl border border-slate-200 bg-slate-50/80 p-4"
                 >
-                  <h3 className="line-clamp-2 font-bold text-[#172b63]">{p.title}</h3>
+                  <h3 className="line-clamp-2 font-bold text-[#2a4570]">{p.title}</h3>
                   <p className="mt-2 text-sm text-slate-500">
                     {model} {formatMoney(campaignRateUsd(p), currency)} /{" "}
                     {rateUnit(String(p.pricing_model))}
@@ -237,7 +237,7 @@ export default function LiveCampaignsPanel({
                   <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
                     <Link
                       href="/creator/campaigns"
-                      className="inline-flex h-8 items-center justify-center rounded-full border border-slate-200 bg-white px-3 text-xs font-bold leading-none text-[#172b63]"
+                      className="inline-flex h-8 items-center justify-center rounded-full border border-slate-200 bg-white px-3 text-xs font-bold leading-none text-[#2a4570]"
                     >
                       View more
                     </Link>
@@ -245,7 +245,7 @@ export default function LiveCampaignsPanel({
                       <ShareLinkButton
                         url={shareUrl}
                         title={p.title}
-                        className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-bold leading-none text-[#172b63]"
+                        className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-bold leading-none text-[#2a4570]"
                       />
                     ) : null}
                     <button
@@ -256,7 +256,7 @@ export default function LiveCampaignsPanel({
                         setCopiedId(p.id);
                         setTimeout(() => setCopiedId(null), 2000);
                       }}
-                      className="inline-flex h-8 items-center justify-center gap-1 rounded-full bg-[#172b63] px-3 text-xs font-bold leading-none text-white disabled:opacity-50"
+                      className="inline-flex h-8 items-center justify-center gap-1 rounded-full bg-[#2a4570] px-3 text-xs font-bold leading-none text-white disabled:opacity-50"
                     >
                       {copiedId === p.id ? (
                         <>

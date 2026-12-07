@@ -39,21 +39,21 @@ function Kpi({
   return (
     <Link
       href={adminPath(href)}
-      className={`flex flex-col gap-0.5 rounded-lg border px-3 py-2.5 text-left transition hover:border-[#2b2f38] hover:bg-[#111317] ${
+      className={`flex flex-col gap-0.5 rounded-lg border px-3 py-2.5 text-left transition hover:border-[#24303f] hover:bg-[#0b131d] ${
         hero
-          ? "border-[#3a2412] bg-[linear-gradient(180deg,#160d06,#0b0c0f)]"
-          : "border-[#1e2128] bg-[#0b0c0f]"
+          ? "border-[#3a2412] bg-[linear-gradient(180deg,#160d06,#070d15)]"
+          : "border-[#182433] bg-[#070d15]"
       }`}
     >
-      <span className="text-[11.5px] text-[#9096a1]">{label}</span>
+      <span className="text-[11.5px] text-[#98a6b8]">{label}</span>
       <span
-        className={`font-[family-name:var(--font-admin-display)] font-semibold tabular-nums tracking-tight text-[#ecedef] ${
+        className={`font-[family-name:var(--font-admin-display)] font-semibold tabular-nums tracking-tight text-[#ecf0f5] ${
           sm ? "text-[17px]" : "text-[22px]"
         }`}
       >
         {value}
       </span>
-      <span className="text-[11px] text-[#626875]">{hint || "\u00a0"}</span>
+      <span className="text-[11px] text-[#7b8899]">{hint || "\u00a0"}</span>
     </Link>
   );
 }
@@ -67,25 +67,25 @@ function HBar({
 }) {
   const max = Math.max(...rows.map((r) => r[1]), 1);
   if (rows.length === 0) {
-    return <p className="text-[13px] text-[#626875]">No data in this range.</p>;
+    return <p className="text-[13px] text-[#7b8899]">No data in this range.</p>;
   }
   return (
     <div className="flex flex-col gap-2">
       {rows.map(([label, value]) => (
         <div key={label} className="flex items-center gap-2">
           <span
-            className="w-24 shrink-0 truncate text-[13px] text-[#9096a1]"
+            className="w-24 shrink-0 truncate text-[13px] text-[#98a6b8]"
             title={label}
           >
             {label}
           </span>
-          <span className="h-2 flex-1 overflow-hidden rounded bg-[#181b21]">
+          <span className="h-2 flex-1 overflow-hidden rounded bg-[#101925]">
             <i
-              className="block h-full bg-[#ff8a3d]"
+              className="block h-full bg-[#2a7de1]"
               style={{ width: `${(value / max) * 100}%` }}
             />
           </span>
-          <span className="w-[70px] shrink-0 text-right text-[12px] tabular-nums text-[#ecedef]">
+          <span className="w-[70px] shrink-0 text-right text-[12px] tabular-nums text-[#ecf0f5]">
             {format(value)}
           </span>
         </div>
@@ -162,13 +162,13 @@ function LineChart({ days }: { days: DayPoint[] }) {
           x2={W - pr}
           y1={y}
           y2={y}
-          stroke="#1e2128"
+          stroke="#182433"
           strokeDasharray={i === 0 ? undefined : "3 4"}
         />
-        <text x={pl - 6} y={y + 3} textAnchor="end" fill="#9096a1" fontSize="10">
+        <text x={pl - 6} y={y + 3} textAnchor="end" fill="#98a6b8" fontSize="10">
           {fmt(Math.round((mc * i) / 4))}
         </text>
-        <text x={W - pr + 6} y={y + 3} fill="#ffb27a" fontSize="10">
+        <text x={W - pr + 6} y={y + 3} fill="#8bb7ec" fontSize="10">
           {fmt(Math.round((mv * i) / 4))}
         </text>
       </g>
@@ -184,7 +184,7 @@ function LineChart({ days }: { days: DayPoint[] }) {
         textAnchor={
           i === 0 && n > 1 ? "start" : i === n - 1 && n > 1 ? "end" : "middle"
         }
-        fill="#9096a1"
+        fill="#98a6b8"
         fontSize="10"
       >
         {series[i].label}
@@ -204,14 +204,14 @@ function LineChart({ days }: { days: DayPoint[] }) {
         {n > 1 ? (
           <polygon
             points={`${pl},${H - pb} ${pc} ${X(n - 1)},${H - pb}`}
-            fill="#6ea8ff"
+            fill="#8bb7ec"
             opacity={0.13}
           />
         ) : null}
         <polyline
           points={pc}
           fill="none"
-          stroke="#6ea8ff"
+          stroke="#8bb7ec"
           strokeWidth="1.6"
           strokeLinejoin="round"
           strokeLinecap="round"
@@ -219,7 +219,7 @@ function LineChart({ days }: { days: DayPoint[] }) {
         <polyline
           points={pv}
           fill="none"
-          stroke="#ff8a3d"
+          stroke="#2a7de1"
           strokeWidth="1.8"
           strokeLinejoin="round"
           strokeLinecap="round"
@@ -230,15 +230,15 @@ function LineChart({ days }: { days: DayPoint[] }) {
               cx={X(n - 1)}
               cy={Yv(last.conversions)}
               r="3.5"
-              fill="#ff8a3d"
+              fill="#2a7de1"
             />
-            <circle cx={X(n - 1)} cy={Yc(last.clicks)} r="3" fill="#6ea8ff" />
+            <circle cx={X(n - 1)} cy={Yc(last.clicks)} r="3" fill="#8bb7ec" />
           </>
         ) : null}
         {labs}
       </svg>
       {!hasSignal ? (
-        <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-[13px] text-[#626875]">
+        <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-[13px] text-[#7b8899]">
           No click / conversion activity in this range yet
         </p>
       ) : null}
@@ -250,7 +250,7 @@ function toneDot(tone: string) {
   if (tone === "good") return "#3dd68c";
   if (tone === "bad") return "#ff5d6c";
   if (tone === "warn") return "#f2c94c";
-  return "#ff8a3d";
+  return "#2a7de1";
 }
 
 export default function AdminDashboardPage() {
@@ -372,10 +372,10 @@ export default function AdminDashboardPage() {
     <>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-[family-name:var(--font-admin-display)] text-[22px] font-semibold tracking-tight text-[#ecedef]">
+          <h1 className="font-[family-name:var(--font-admin-display)] text-[22px] font-semibold tracking-tight text-[#ecf0f5]">
             Operations overview
           </h1>
-          <p className="mt-1 text-[13px] text-[#9096a1]">
+          <p className="mt-1 text-[13px] text-[#98a6b8]">
             Last {period} days · reporting timezone {tz}
           </p>
         </div>
@@ -481,16 +481,16 @@ export default function AdminDashboardPage() {
       </div>
 
       <div className="mt-4 grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <section className="rounded-[10px] border border-[#1e2128] bg-[#0b0c0f] p-4 sm:p-5">
-          <h3 className="mb-3 flex flex-wrap items-center gap-3 font-[family-name:var(--font-admin-display)] text-[15px] font-semibold text-[#ecedef]">
+        <section className="rounded-[10px] border border-[#182433] bg-[#070d15] p-4 sm:p-5">
+          <h3 className="mb-3 flex flex-wrap items-center gap-3 font-[family-name:var(--font-admin-display)] text-[15px] font-semibold text-[#ecf0f5]">
             Clicks and conversions
-            <span className="flex flex-wrap gap-3 text-[12px] font-normal text-[#9096a1]">
+            <span className="flex flex-wrap gap-3 text-[12px] font-normal text-[#98a6b8]">
               <span className="inline-flex items-center gap-1.5">
-                <b className="inline-block h-2 w-2 rounded-sm bg-[#6ea8ff]" />
+                <b className="inline-block h-2 w-2 rounded-sm bg-[#8bb7ec]" />
                 Clicks (left)
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <b className="inline-block h-2 w-2 rounded-sm bg-[#ff8a3d]" />
+                <b className="inline-block h-2 w-2 rounded-sm bg-[#2a7de1]" />
                 Conversions (right)
               </span>
             </span>
@@ -498,14 +498,14 @@ export default function AdminDashboardPage() {
           <LineChart days={chartDays} />
         </section>
 
-        <section className="rounded-[10px] border border-[#1e2128] bg-[#0b0c0f] p-3.5">
+        <section className="rounded-[10px] border border-[#182433] bg-[#070d15] p-3.5">
           <div className="mb-2.5 flex items-center justify-between gap-2">
-            <h3 className="font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecedef]">
+            <h3 className="font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecf0f5]">
               Conversion status
             </h3>
             <Link
               href={adminPath("/admin/activity")}
-              className="text-[12px] font-medium text-[#ffb27a] hover:underline"
+              className="text-[12px] font-medium text-[#8bb7ec] hover:underline"
             >
               Open
             </Link>
@@ -533,7 +533,7 @@ export default function AdminDashboardPage() {
               title={`rejected ${k.rejected}`}
             />
           </div>
-          <div className="mb-3.5 flex flex-wrap gap-3 text-[12px] text-[#9096a1]">
+          <div className="mb-3.5 flex flex-wrap gap-3 text-[12px] text-[#98a6b8]">
             <span className="inline-flex items-center gap-1.5">
               <b className="inline-block h-2 w-2 rounded-sm bg-[#3dd68c]" />
               Approved {k.approved}
@@ -547,7 +547,7 @@ export default function AdminDashboardPage() {
               Rejected {k.rejected}
             </span>
           </div>
-          <h3 className="mb-2.5 mt-3.5 font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecedef]">
+          <h3 className="mb-2.5 mt-3.5 font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecf0f5]">
             Billable by category
           </h3>
           <HBar
@@ -558,8 +558,8 @@ export default function AdminDashboardPage() {
       </div>
 
       <div className="mt-3 grid gap-3 lg:grid-cols-3">
-        <section className="rounded-[10px] border border-[#1e2128] bg-[#0b0c0f] p-3.5">
-          <h3 className="mb-2.5 font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecedef]">
+        <section className="rounded-[10px] border border-[#182433] bg-[#070d15] p-3.5">
+          <h3 className="mb-2.5 font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecf0f5]">
             Needs attention
           </h3>
           <div>
@@ -601,32 +601,32 @@ export default function AdminDashboardPage() {
               <Link
                 key={a.label}
                 href={adminPath(a.href)}
-                className="flex w-full items-center gap-2.5 border-t border-[#1e2128] py-2 text-left text-[13px] first:border-t-0 hover:bg-[#111317]"
+                className="flex w-full items-center gap-2.5 border-t border-[#182433] py-2 text-left text-[13px] first:border-t-0 hover:bg-[#0b131d]"
               >
                 <span
                   className="h-1.5 w-1.5 shrink-0 rounded-full"
                   style={{
-                    background: a.count > 0 ? toneDot(a.tone) : "#2b2f38",
+                    background: a.count > 0 ? toneDot(a.tone) : "#24303f",
                   }}
                 />
-                <span className="min-w-[30px] font-[family-name:var(--font-admin-display)] text-[15px] font-semibold tabular-nums text-[#ecedef]">
+                <span className="min-w-[30px] font-[family-name:var(--font-admin-display)] text-[15px] font-semibold tabular-nums text-[#ecf0f5]">
                   {a.count}
                 </span>
-                <span className="min-w-0 flex-1 text-[#9096a1]">{a.label}</span>
-                <span className="text-[#626875]">›</span>
+                <span className="min-w-0 flex-1 text-[#98a6b8]">{a.label}</span>
+                <span className="text-[#7b8899]">›</span>
               </Link>
             ))}
           </div>
         </section>
 
-        <section className="rounded-[10px] border border-[#1e2128] bg-[#0b0c0f] p-3.5">
+        <section className="rounded-[10px] border border-[#182433] bg-[#070d15] p-3.5">
           <div className="mb-2.5 flex items-center justify-between gap-2">
-            <h3 className="font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecedef]">
+            <h3 className="font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecf0f5]">
               Top earners in range
             </h3>
             <Link
               href={adminPath("/admin/payouts")}
-              className="text-[12px] font-medium text-[#ffb27a] hover:underline"
+              className="text-[12px] font-medium text-[#8bb7ec] hover:underline"
             >
               All
             </Link>
@@ -638,44 +638,44 @@ export default function AdminDashboardPage() {
             ])}
             format={(v) => money(v)}
           />
-          <h3 className="mb-2.5 mt-3.5 font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecedef]">
+          <h3 className="mb-2.5 mt-3.5 font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecf0f5]">
             Who gets what
           </h3>
           <div className="mb-2 flex h-3 overflow-hidden rounded-md">
             <i
-              className="block bg-[#ff8a3d]"
+              className="block bg-[#2a7de1]"
               style={{ width: `${ops?.commission_percent ?? 30}%` }}
             />
-            <i className="block flex-1 bg-[#6ea8ff]" />
+            <i className="block flex-1 bg-[#8bb7ec]" />
           </div>
-          <div className="flex flex-wrap gap-3 text-[12px] text-[#9096a1]">
+          <div className="flex flex-wrap gap-3 text-[12px] text-[#98a6b8]">
             <span className="inline-flex items-center gap-1.5">
-              <b className="inline-block h-2 w-2 rounded-sm bg-[#ff8a3d]" />
+              <b className="inline-block h-2 w-2 rounded-sm bg-[#2a7de1]" />
               Upclift {ops?.commission_percent ?? 30}%
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <b className="inline-block h-2 w-2 rounded-sm bg-[#6ea8ff]" />
+              <b className="inline-block h-2 w-2 rounded-sm bg-[#8bb7ec]" />
               Creator-side {ops?.creator_percent ?? 70}% (publisher and
               members come out of this)
             </span>
           </div>
         </section>
 
-        <section className="rounded-[10px] border border-[#1e2128] bg-[#0b0c0f] p-3.5">
+        <section className="rounded-[10px] border border-[#182433] bg-[#070d15] p-3.5">
           <div className="mb-2.5 flex items-center justify-between gap-2">
-            <h3 className="font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecedef]">
+            <h3 className="font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecf0f5]">
               Client data feeds
             </h3>
             <Link
               href={adminPath("/admin/client-api")}
-              className="text-[12px] font-medium text-[#ffb27a] hover:underline"
+              className="text-[12px] font-medium text-[#8bb7ec] hover:underline"
             >
               Manage
             </Link>
           </div>
           <div>
             {feeds.length === 0 ? (
-              <p className="text-[13px] text-[#626875]">
+              <p className="text-[13px] text-[#7b8899]">
                 No client API links yet. Add one to pull brand conversions.
               </p>
             ) : (
@@ -698,7 +698,7 @@ export default function AdminDashboardPage() {
                   <Link
                     key={f.id}
                     href={adminPath("/admin/client-api")}
-                    className="flex w-full items-center gap-2.5 border-t border-[#1e2128] py-2 text-left first:border-t-0 hover:bg-[#111317]"
+                    className="flex w-full items-center gap-2.5 border-t border-[#182433] py-2 text-left first:border-t-0 hover:bg-[#0b131d]"
                   >
                     <span
                       className="h-1.5 w-1.5 shrink-0 rounded-full"
@@ -707,14 +707,14 @@ export default function AdminDashboardPage() {
                           ? "#ff5d6c"
                           : f.is_active
                             ? "#3dd68c"
-                            : "#626875",
+                            : "#7b8899",
                       }}
                     />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] text-[#ecedef]">
+                      <span className="block truncate text-[13px] text-[#ecf0f5]">
                         {f.name}
                       </span>
-                      <span className="block truncate text-[11px] text-[#626875]">
+                      <span className="block truncate text-[11px] text-[#7b8899]">
                         {f.format || "feed"} · last {last}
                       </span>
                     </span>
@@ -724,7 +724,7 @@ export default function AdminDashboardPage() {
                           ? "bg-[#2a1216] text-[#ff5d6c]"
                           : f.is_active
                             ? "bg-[#0f2318] text-[#3dd68c]"
-                            : "bg-[#181b21] text-[#626875]"
+                            : "bg-[#101925] text-[#7b8899]"
                       }`}
                     >
                       {status}
@@ -734,14 +734,14 @@ export default function AdminDashboardPage() {
               })
             )}
           </div>
-          <h3 className="mb-2 mt-3.5 font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecedef]">
+          <h3 className="mb-2 mt-3.5 font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecf0f5]">
             Latest client report
           </h3>
-          <p className="m-0 text-[13px] text-[#626875]">
+          <p className="m-0 text-[13px] text-[#7b8899]">
             No client report matched yet. Upload one on{" "}
             <Link
               href={adminPath("/admin/import")}
-              className="text-[#ffb27a] hover:underline"
+              className="text-[#8bb7ec] hover:underline"
             >
               Data Import
             </Link>
@@ -750,8 +750,8 @@ export default function AdminDashboardPage() {
         </section>
       </div>
 
-      <section className="mt-3 rounded-[10px] border border-[#1e2128] bg-[#0b0c0f] p-3.5">
-        <h3 className="mb-2.5 font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecedef]">
+      <section className="mt-3 rounded-[10px] border border-[#182433] bg-[#070d15] p-3.5">
+        <h3 className="mb-2.5 font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecf0f5]">
           Everything in the network
         </h3>
         <div className="flex flex-wrap gap-2">
@@ -770,12 +770,12 @@ export default function AdminDashboardPage() {
             <Link
               key={String(label)}
               href={adminPath(String(href))}
-              className="flex items-baseline gap-1.5 rounded-lg border border-[#1e2128] bg-[#0b0c0f] px-2.5 py-1.5 hover:bg-[#111317]"
+              className="flex items-baseline gap-1.5 rounded-lg border border-[#182433] bg-[#070d15] px-2.5 py-1.5 hover:bg-[#0b131d]"
             >
-              <b className="font-[family-name:var(--font-admin-display)] text-[14px] font-semibold tabular-nums text-[#ecedef]">
+              <b className="font-[family-name:var(--font-admin-display)] text-[14px] font-semibold tabular-nums text-[#ecf0f5]">
                 {fmt(Number(value))}
               </b>
-              <span className="text-[12px] text-[#9096a1]">{label}</span>
+              <span className="text-[12px] text-[#98a6b8]">{label}</span>
             </Link>
           ))}
         </div>

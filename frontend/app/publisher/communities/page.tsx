@@ -33,7 +33,7 @@ import BackButton from "@/components/ui/BackButton";
 import PageHeader from "@/components/layout/PageHeader";
 
 const field =
-  "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-[#172b63] outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10";
+  "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-[#2a4570] outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10";
 
 type SourceKind = "all" | "job" | "campaign";
 
@@ -636,7 +636,7 @@ export default function PublisherCommunitiesPage() {
           {isOwner ? (
             <Link
               href="/publisher/communities/new"
-              className="rounded-full bg-gradient-to-r from-blue-600 to-violet-600 px-5 py-2.5 text-sm font-bold text-white"
+              className="rounded-full bg-blue-600 px-5 py-2.5 text-sm font-bold text-white"
             >
               Create community
             </Link>
@@ -719,7 +719,7 @@ export default function PublisherCommunitiesPage() {
                     onClick={() => setCommissionPercent(pct)}
                     className={`rounded-full px-3 py-1.5 text-xs font-bold ${
                       commissionPercent === pct
-                        ? "bg-gradient-to-r from-blue-600 to-violet-600 text-white"
+                        ? "bg-blue-600 text-white"
                         : "border border-slate-200 bg-white text-slate-700"
                     }`}
                   >
@@ -839,7 +839,7 @@ export default function PublisherCommunitiesPage() {
                 </p>
               ) : pickerItems.length === 0 ? (
                 <div className="mt-3 rounded-xl border border-dashed border-violet-200 bg-white px-4 py-5 text-sm text-slate-600">
-                  <p className="font-semibold text-[#172b63]">
+                  <p className="font-semibold text-[#2a4570]">
                     No live{" "}
                     {sourceKind === "job"
                       ? "jobs"
@@ -895,7 +895,7 @@ export default function PublisherCommunitiesPage() {
                               onChange={() => toggleItem(item)}
                             />
                           </span>
-                          <span className="mt-2 line-clamp-2 text-sm font-bold leading-snug text-[#172b63]">
+                          <span className="mt-2 line-clamp-2 text-sm font-bold leading-snug text-[#2a4570]">
                             {item.title}
                           </span>
                           {(item.company || item.location) ? (
@@ -977,7 +977,7 @@ export default function PublisherCommunitiesPage() {
           <button
             type="submit"
             disabled={saving}
-            className="mt-4 rounded-full bg-gradient-to-r from-blue-600 to-violet-600 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+            className="mt-4 rounded-full bg-blue-600 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"
           >
             {saving ? "Creating…" : "Create community"}
           </button>
@@ -1051,7 +1051,7 @@ export default function PublisherCommunitiesPage() {
                       href={publisherCommunityPath(row.id, {
                         from: "communities",
                       })}
-                      className="line-clamp-2 font-bold text-[#172b63] hover:text-violet-700"
+                      className="line-clamp-2 font-bold text-[#2a4570] hover:text-violet-700"
                     >
                       {row.name}
                     </Link>
@@ -1084,7 +1084,7 @@ export default function PublisherCommunitiesPage() {
 
                   <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                     <div className="rounded-xl border border-slate-100 bg-slate-50 px-2 py-2">
-                      <p className="text-sm font-bold text-[#172b63]">
+                      <p className="text-sm font-bold text-[#2a4570]">
                         {row.members_count}
                       </p>
                       <p className="text-[10px] font-semibold uppercase text-slate-400">
@@ -1092,7 +1092,7 @@ export default function PublisherCommunitiesPage() {
                       </p>
                     </div>
                     <div className="rounded-xl border border-slate-100 bg-slate-50 px-2 py-2">
-                      <p className="text-sm font-bold text-[#172b63]">
+                      <p className="text-sm font-bold text-[#2a4570]">
                         {row.clicks_total ?? 0}
                       </p>
                       <p className="text-[10px] font-semibold uppercase text-slate-400">
@@ -1190,7 +1190,7 @@ export default function PublisherCommunitiesPage() {
           <button
             type="submit"
             disabled={saving}
-            className="mt-4 rounded-full bg-[#172b63] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+            className="mt-4 rounded-full bg-[#2a4570] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"
           >
             Add manager
           </button>
@@ -1210,7 +1210,7 @@ export default function PublisherCommunitiesPage() {
                 <p className="text-xs font-bold uppercase tracking-wide text-violet-600">
                   Community members
                 </p>
-                <h3 className="mt-1 text-xl font-bold text-[#172b63]">
+                <h3 className="mt-1 text-xl font-bold text-[#2a4570]">
                   {membersCommunity.name}
                 </h3>
                 <p className="mt-1 text-sm text-slate-500">
@@ -1259,7 +1259,7 @@ export default function PublisherCommunitiesPage() {
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div>
-                                <p className="font-bold text-[#172b63]">
+                                <p className="font-bold text-[#2a4570]">
                                   {m.display_name || "Member"}
                                 </p>
                                 <p className="text-xs text-slate-500">{m.email}</p>
@@ -1304,7 +1304,7 @@ export default function PublisherCommunitiesPage() {
                 ) : (
                   <div className="space-y-4">
                     <div>
-                      <h4 className="text-lg font-bold text-[#172b63]">
+                      <h4 className="text-lg font-bold text-[#2a4570]">
                         {memberDash.member.display_name || "Member"}
                       </h4>
                       <p className="text-sm text-slate-500">
@@ -1349,7 +1349,7 @@ export default function PublisherCommunitiesPage() {
                           <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
                             {label}
                           </p>
-                          <p className="mt-1 text-base font-bold text-[#172b63]">
+                          <p className="mt-1 text-base font-bold text-[#2a4570]">
                             {value}
                           </p>
                         </div>

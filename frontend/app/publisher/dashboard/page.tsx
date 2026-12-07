@@ -175,7 +175,7 @@ export default function PublisherDashboardPage() {
           <div className="flex flex-wrap justify-end gap-2">
             <Link
               href="/publisher/communities/new"
-              className="rounded-full bg-gradient-to-r from-blue-600 to-violet-600 px-4 py-2 text-sm font-bold text-white"
+              className="rounded-full bg-blue-600 px-4 py-2 text-sm font-bold text-white"
             >
               Create community
             </Link>
@@ -205,7 +205,7 @@ export default function PublisherDashboardPage() {
                   setRange(e.target.value as PublisherDashboardRange)
                 }
                 disabled={loading}
-                className="min-h-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-[#172b63] outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-500/15 disabled:opacity-60"
+                className="min-h-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-[#2a4570] outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-500/15 disabled:opacity-60"
               >
                 {RANGE_OPTIONS.map((opt) => (
                   <option key={opt.id} value={opt.id}>
@@ -256,7 +256,7 @@ export default function PublisherDashboardPage() {
             <p className="text-xs font-bold uppercase tracking-wide text-slate-400">
               {card.label}
             </p>
-            <p className="mt-2 text-2xl font-bold text-[#172b63] transition group-hover:text-violet-700">
+            <p className="mt-2 text-2xl font-bold text-[#2a4570] transition group-hover:text-violet-700">
               {card.value}
             </p>
             {card.hint ? (
@@ -299,7 +299,7 @@ export default function PublisherDashboardPage() {
                   <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
                     Payable
                   </p>
-                  <p className="mt-1 text-xl font-bold text-[#172b63]">
+                  <p className="mt-1 text-xl font-bold text-[#2a4570]">
                     {money(network.publisher_payable_usd)}
                   </p>
                 </div>
@@ -307,7 +307,7 @@ export default function PublisherDashboardPage() {
                   <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
                     Member settled
                   </p>
-                  <p className="mt-1 text-xl font-bold text-[#172b63]">
+                  <p className="mt-1 text-xl font-bold text-[#2a4570]">
                     {money(network.member_settled_usd)}
                   </p>
                 </div>
@@ -325,7 +325,7 @@ export default function PublisherDashboardPage() {
               <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
                 Network clicks
               </p>
-              <p className="mt-1 text-xl font-bold text-[#172b63]">
+              <p className="mt-1 text-xl font-bold text-[#2a4570]">
                 {network.clicks ?? 0}
               </p>
             </div>
@@ -333,7 +333,7 @@ export default function PublisherDashboardPage() {
               <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
                 Signups
               </p>
-              <p className="mt-1 text-xl font-bold text-[#172b63]">
+              <p className="mt-1 text-xl font-bold text-[#2a4570]">
                 {network.signups ?? 0}
               </p>
             </div>
@@ -341,7 +341,7 @@ export default function PublisherDashboardPage() {
               <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
                 Applications
               </p>
-              <p className="mt-1 text-xl font-bold text-[#172b63]">
+              <p className="mt-1 text-xl font-bold text-[#2a4570]">
                 {network.applications ?? 0}
               </p>
             </div>
@@ -349,7 +349,7 @@ export default function PublisherDashboardPage() {
               <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
                 Conversions
               </p>
-              <p className="mt-1 text-xl font-bold text-[#172b63]">
+              <p className="mt-1 text-xl font-bold text-[#2a4570]">
                 {network.conversions ?? 0}
               </p>
             </div>
@@ -403,7 +403,7 @@ export default function PublisherDashboardPage() {
                       </span>
                     ) : null}
                   </div>
-                  <p className="mt-1 font-semibold text-[#172b63]">
+                  <p className="mt-1 font-semibold text-[#2a4570]">
                     {ev.member_name
                       ? ev.member_name
                       : ev.title
@@ -481,7 +481,7 @@ export default function PublisherDashboardPage() {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-bold text-[#172b63]">{c.name}</h3>
+                        <h3 className="font-bold text-[#2a4570]">{c.name}</h3>
                         <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold uppercase text-slate-500">
                           {c.status}
                         </span>
@@ -500,7 +500,7 @@ export default function PublisherDashboardPage() {
                         <p className="font-bold uppercase tracking-wide text-slate-400">
                           Clicks
                         </p>
-                        <p className="mt-0.5 text-base font-bold text-[#172b63]">
+                        <p className="mt-0.5 text-base font-bold text-[#2a4570]">
                           {c.clicks ?? 0}
                         </p>
                       </div>
@@ -549,7 +549,7 @@ export default function PublisherDashboardPage() {
                               key={p.assignment_id}
                               className="flex items-center justify-between gap-2 rounded-lg border border-white bg-white px-3 py-2 text-sm"
                             >
-                              <span className="truncate font-semibold text-[#172b63]">
+                              <span className="truncate font-semibold text-[#2a4570]">
                                 {p.title}
                               </span>
                               <span className="shrink-0 text-[10px] font-bold uppercase text-violet-700">

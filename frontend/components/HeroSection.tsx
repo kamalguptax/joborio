@@ -5,21 +5,21 @@ import { ArrowRight } from "lucide-react";
 
 export default function HeroSection() {
   return (
-    <section className="relative overflow-hidden bg-gradient-to-b from-[#F7F5FF] via-[#FAFAFF] to-white pt-[118px] pb-6 sm:pt-[128px] sm:pb-8">
+    <section className="relative overflow-hidden bg-gradient-to-b from-[#f5f9ff] via-[#fafcff] to-white pt-[118px] pb-6 sm:pt-[128px] sm:pb-8">
       <div className="mx-auto max-w-[1460px] px-5 lg:px-8">
         <div className="relative mx-auto grid max-w-[1460px] grid-cols-1 items-center gap-10 lg:grid-cols-[0.95fr_1.05fr] lg:gap-10 xl:gap-12">
           <div className="relative z-10 max-w-xl lg:max-w-none">
-            <div className="mb-4 inline-block rounded-[50px] bg-[#dee2ff] px-5 py-1.5 font-ui text-[13px] font-semibold text-[#5d53f4]">
+            <div className="mb-4 inline-block rounded-[50px] bg-[#dfecfe] px-5 py-1.5 font-ui text-[13px] font-semibold text-[#5399f4]">
               Turn your audience into opportunity
             </div>
             <h1 className="font-heading text-[38px] font-extrabold leading-[1.08] tracking-[-0.035em] text-slate-950 sm:text-[46px] lg:text-[52px]">
               Your Audience
               <br /> Trusts You. <br />
-              <span className="bg-gradient-to-r from-[#1F73E6] via-[#5C55F4] to-[#3478F4] bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-[#2a7de1] via-[#559af4] to-[#0b5fd0] bg-clip-text text-transparent">
                 Now Make Every
               </span>
               <br />
-              <span className="bg-gradient-to-r from-[#1F73E6] to-[#3478F4] bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-[#2a7de1] to-[#0b5fd0] bg-clip-text text-transparent">
                 Recommendation Count.
               </span>
             </h1>
@@ -30,7 +30,7 @@ export default function HeroSection() {
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <Link
                 href="/signup"
-                className="group inline-flex items-center gap-2 rounded-[10px] bg-gradient-to-r from-blue-600 to-purple-600 px-[30px] py-3.5 text-sm font-semibold text-white shadow-lg shadow-purple-500/20 transition hover:from-blue-500 hover:to-purple-500"
+                className="group inline-flex items-center gap-2 rounded-[10px] bg-blue-600 px-[30px] py-3.5 text-sm font-semibold text-white shadow-lg shadow-purple-500/20 transition hover:from-blue-500 hover:to-purple-500"
               >
                 Start Earning
                 <ArrowRight
@@ -40,7 +40,7 @@ export default function HeroSection() {
               </Link>
               <Link
                 href="/brand/setup"
-                className="hidden items-center gap-2 rounded-[10px] border-2 border-[#0A4AA8] bg-white px-6 py-3.5 text-sm font-semibold text-[#0A4AA8] transition hover:bg-[#0A4AA8]/5 sm:inline-flex"
+                className="hidden items-center gap-2 rounded-[10px] border-2 border-[#0849a8] bg-white px-6 py-3.5 text-sm font-semibold text-[#0849a8] transition hover:bg-[#0849a8]/5 sm:inline-flex"
               >
                 I&apos;m Hiring
                 <ArrowRight size={15} />
@@ -52,11 +52,11 @@ export default function HeroSection() {
           <div className="relative z-[9] w-full lg:min-h-[540px]">
             <div className="relative mx-auto h-[min(540px,92vw)] w-full max-w-[620px] lg:mx-0">
               <div
-                className="pointer-events-none absolute -left-[8%] top-[-6%] z-0 h-[min(400px,68vw)] w-[min(400px,68vw)] rounded-full bg-gradient-to-br from-[#8B7CFF] via-[#0f8be3] to-[#dbe9ff]/30 opacity-60 animate-[floatCircle_8s_ease-in-out_infinite] sm:-left-[6%] sm:top-[-4%]"
+                className="pointer-events-none absolute -left-[8%] top-[-6%] z-0 h-[min(400px,68vw)] w-[min(400px,68vw)] rounded-full bg-gradient-to-br from-[#81b5fa] via-[#2a7de1] to-[#d2e5fd]/30 opacity-60 animate-[floatCircle_8s_ease-in-out_infinite] sm:-left-[6%] sm:top-[-4%]"
                 aria-hidden
               />
               <div
-                className="pointer-events-none absolute -left-[4%] top-[6%] z-0 h-[min(440px,72vw)] w-[min(440px,72vw)] rounded-full bg-gradient-to-bl from-[#0f8be3]/80 via-[#C5DCFF] to-transparent opacity-50 animate-[floatCircleReverse_10s_ease-in-out_infinite] sm:-left-[2%] sm:top-[8%]"
+                className="pointer-events-none absolute -left-[4%] top-[6%] z-0 h-[min(440px,72vw)] w-[min(440px,72vw)] rounded-full bg-gradient-to-bl from-[#2a7de1]/80 via-[#c5dcff] to-transparent opacity-50 animate-[floatCircleReverse_10s_ease-in-out_infinite] sm:-left-[2%] sm:top-[8%]"
                 aria-hidden
               />
 
@@ -113,7 +113,7 @@ function SocialIconSlot({
 }) {
   return (
     <div
-      className="absolute z-[4] flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/90 bg-white shadow-[0_10px_24px_rgba(31,115,230,0.2)] sm:h-12 sm:w-12"
+      className="absolute z-[4] flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/90 bg-white shadow-[0_10px_24px_rgba(27,108,200,0.2)] sm:h-12 sm:w-12"
       style={{ left: style.left, top: style.top }}
     >
       {children}
@@ -126,8 +126,8 @@ function SocialIconInstagram({ className }: { className?: string }) {
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
       <defs>
         <linearGradient id="heroIg" x1="2" y1="22" x2="22" y2="2" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#FFDC80" />
-          <stop offset="0.25" stopColor="#F77737" />
+          <stop stopColor="#ffdc80" />
+          <stop offset="0.25" stopColor="#f77737" />
           <stop offset="0.5" stopColor="#E1306C" />
           <stop offset="0.75" stopColor="#C13584" />
           <stop offset="1" stopColor="#833AB4" />
@@ -145,7 +145,7 @@ function SocialIconYouTube({ className }: { className?: string }) {
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
       <path
         d="M21.58 7.19a2.75 2.75 0 0 0-1.94-1.94C17.92 4.75 12 4.75 12 4.75s-5.92 0-7.64.5a2.75 2.75 0 0 0-1.94 1.94C1.92 8.91 1.92 12 1.92 12s0 3.09.5 4.81a2.75 2.75 0 0 0 1.94 1.94c1.72.5 7.64.5 7.64.5s5.92 0 7.64-.5a2.75 2.75 0 0 0 1.94-1.94c.5-1.72.5-4.81.5-4.81s0-3.09-.5-4.81Z"
-        fill="#FF0000"
+        fill="#ff0000"
       />
       <path d="m10 15.5 5-3.5-5-3.5v7Z" fill="white" />
     </svg>
@@ -155,7 +155,7 @@ function SocialIconYouTube({ className }: { className?: string }) {
 function SocialIconTelegram({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
-      <circle cx="12" cy="12" r="10" fill="#229ED9" />
+      <circle cx="12" cy="12" r="10" fill="#229ed9" />
       <path
         d="m17.6 7.35-2.08 9.82c-.16.69-.57.86-1.16.54l-3.18-2.34-1.53 1.47c-.17.17-.31.31-.63.31l.23-3.23 5.88-5.31c.26-.23-.06-.36-.4-.13L7.47 13.1 4.34 12.12c-.68-.21-.7-.68.14-1l12.25-4.72c.57-.21 1.07.14.87.95Z"
         fill="white"
@@ -167,7 +167,7 @@ function SocialIconTelegram({ className }: { className?: string }) {
 function SocialIconFacebook({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
-      <circle cx="12" cy="12" r="10" fill="#1877F2" />
+      <circle cx="12" cy="12" r="10" fill="#1877f2" />
       <path
         d="M13.45 19v-6.25h2.1l.32-2.44h-2.42V8.75c0-.71.2-1.2 1.22-1.2h1.3V5.37c-.22-.03-.98-.1-1.86-.1-1.84 0-3.1 1.12-3.1 3.18v1.86H8.92v2.44h2.09V19h2.44Z"
         fill="white"
@@ -179,7 +179,7 @@ function SocialIconFacebook({ className }: { className?: string }) {
 function SocialIconWhatsApp({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
-      <circle cx="12" cy="12" r="10" fill="#25D366" />
+      <circle cx="12" cy="12" r="10" fill="#25d366" />
       <path
         d="M17.45 6.55A7.68 7.68 0 0 0 12 4.3a7.7 7.7 0 0 0-6.67 11.56L4.25 19.7l3.94-1.03A7.7 7.7 0 0 0 19.7 12a7.68 7.68 0 0 0-2.25-5.45ZM12 18.2a6.2 6.2 0 0 1-3.16-.87l-.23-.14-2.34.61.62-2.28-.15-.24A6.2 6.2 0 1 1 12 18.2Z"
         fill="white"
@@ -201,7 +201,7 @@ function SocialIconTikTok({ className }: { className?: string }) {
       />
       <path
         d="M15.5 4c.25 1.92 1.32 3.05 3.25 3.17v1.1a7.8 7.8 0 0 1-3.25-1.02V13c0 5.04-5.48 6.62-8.5 3.41-.38-.4-.66-.86-.85-1.34.94.72 2.1.98 3.1.64 1.06-.36 2.08-1.27 2.33-2.57v-6.6h3.92V4Z"
-        fill="#25F4EE"
+        fill="#25f4ee"
         opacity=".9"
       />
       <path
@@ -236,15 +236,15 @@ function CreatorStatsCard() {
                   <path d="M17 100 Q17 67 50 67 Q83 67 83 100" fill="#243b70" />
                   <path
                     d="M25 47 Q17 12 50 10 Q83 12 76 47 L80 74 Q66 65 50 65 Q34 65 20 74Z"
-                    fill="#211a20"
+                    fill="#1a1d21"
                   />
                   <ellipse cx="50" cy="43" rx="23" ry="29" fill="#d99a76" />
                   <path
                     d="M27 37 Q26 9 51 11 Q77 10 74 39 Q65 24 51 24 Q38 24 27 37Z"
-                    fill="#211a20"
+                    fill="#1a1d21"
                   />
-                  <path d="M30 37 Q26 56 22 70 L16 77 L18 38Z" fill="#211a20" />
-                  <path d="M70 37 Q74 56 78 70 L84 77 L82 38Z" fill="#211a20" />
+                  <path d="M30 37 Q26 56 22 70 L16 77 L18 38Z" fill="#1a1d21" />
+                  <path d="M70 37 Q74 56 78 70 L84 77 L82 38Z" fill="#1a1d21" />
                   <circle cx="42" cy="43" r="1.8" fill="#30201e" />
                   <circle cx="58" cy="43" r="1.8" fill="#30201e" />
                   <path

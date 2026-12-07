@@ -26,8 +26,8 @@ import { DEFAULT_AVATAR } from "@/lib/defaultAvatar";
 import SocialIcon, { SOCIAL_BG, type SocialKey } from "@/components/creators/SocialIcon";
 
 /* ——— Palette: site theme (navy text, brand blue accent) ——— */
-const NAVY = "text-[#0A2150]";
-const ACCENT = "#0A5FCF";
+const NAVY = "text-[#041b55]";
+const ACCENT = "#0b5fd0";
 
 /* ——— Shared pieces ——— */
 
@@ -35,7 +35,7 @@ function MockCard({ children, className = "" }: { children: ReactNode; className
   return (
     <div
       aria-hidden="true"
-      className={`w-full max-w-[420px] rounded-3xl border border-[#0A5FCF]/10 bg-white p-4 shadow-[0_28px_50px_-34px_rgba(10,33,80,0.35)] sm:p-5 ${className}`}
+      className={`w-full max-w-[420px] rounded-3xl border border-[#0b5fd0]/10 bg-white p-4 shadow-[0_28px_50px_-34px_rgba(4,27,85,0.35)] sm:p-5 ${className}`}
     >
       {children}
     </div>
@@ -66,14 +66,14 @@ function RoleCard() {
   return (
     <MockCard>
       <div className="grid grid-cols-2 gap-3">
-        <div className={`${tile} border-[#0A5FCF] bg-[#EEF5FF] text-[#0A5FCF] shadow-[0_0_0_3px_rgba(10,95,207,0.12)]`}>
-          <span className="absolute right-2.5 top-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#0A5FCF] text-white">
+        <div className={`${tile} border-[#0b5fd0] bg-[#eef5fd] text-[#0b5fd0] shadow-[0_0_0_3px_rgba(11,95,208,0.12)]`}>
+          <span className="absolute right-2.5 top-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#0b5fd0] text-white">
             <Check size={12} strokeWidth={3} />
           </span>
-          <User size={30} className="text-[#3B7BE0]" />
+          <User size={30} className="text-[#3b7be0]" />
           Creator
         </div>
-        <div className={`${tile} border-slate-200 bg-slate-50 text-[#0A2150]/80`}>
+        <div className={`${tile} border-slate-200 bg-slate-50 text-[#041b55]/80`}>
           <Globe size={30} className="text-slate-400" />
           Publisher
         </div>
@@ -87,14 +87,14 @@ function ProfileCard() {
   return (
     <MockCard>
       <div className="flex items-center gap-4">
-        <span className="block h-16 w-16 shrink-0 overflow-hidden rounded-full bg-slate-100 ring-4 ring-[#EEF5FF]">
+        <span className="block h-16 w-16 shrink-0 overflow-hidden rounded-full bg-slate-100 ring-4 ring-[#eef5fd]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={DEFAULT_AVATAR} alt="" className="h-full w-full object-cover" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1.5 text-[15px] font-semibold text-[#0A2150]">
+          <p className="flex items-center gap-1.5 text-[15px] font-semibold text-[#041b55]">
             Your Profile
-            <BadgeCheck size={16} className="text-[#0A5FCF]" />
+            <BadgeCheck size={16} className="text-[#0b5fd0]" />
           </p>
           <div className="mt-2.5 h-2 w-3/4 rounded-full bg-slate-200" />
           <div className="mt-2 h-2 w-1/2 rounded-full bg-slate-100" />
@@ -132,11 +132,11 @@ function AudienceCard() {
             key={label}
             className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-[13px] ${
               selected
-                ? "border-[#0A5FCF]/40 bg-[#EEF5FF] font-semibold text-[#0A5FCF]"
-                : "border-slate-200 bg-white font-medium text-[#0A2150]/80"
+                ? "border-[#0b5fd0]/40 bg-[#eef5fd] font-semibold text-[#0b5fd0]"
+                : "border-slate-200 bg-white font-medium text-[#041b55]/80"
             }`}
           >
-            <Icon size={15} className={selected ? "text-[#0A5FCF]" : "text-[#0A2150]/70"} />
+            <Icon size={15} className={selected ? "text-[#0b5fd0]" : "text-[#041b55]/70"} />
             {label}
           </span>
         ))}
@@ -148,9 +148,9 @@ function AudienceCard() {
 /** 04: the four campaign types. */
 const CAMPAIGN_TYPES: { label: string; icon: LucideIcon; tone: string }[] = [
   { label: "PPC", icon: MousePointerClick, tone: "bg-blue-100 text-blue-600" },
-  { label: "PPR", icon: Megaphone, tone: "bg-rose-100 text-rose-500" },
+  { label: "PPR", icon: Megaphone, tone: "bg-blue-100 text-blue-500" },
   { label: "PPA", icon: Users, tone: "bg-sky-100 text-sky-600" },
-  { label: "PPE", icon: Star, tone: "bg-amber-100 text-amber-500" },
+  { label: "PPE", icon: Star, tone: "bg-blue-100 text-blue-500" },
 ];
 
 function CampaignTypesCard() {
@@ -160,7 +160,7 @@ function CampaignTypesCard() {
         {CAMPAIGN_TYPES.map(({ label, icon, tone }) => (
           <div
             key={label}
-            className="flex flex-col items-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-1 py-3.5 text-[13px] font-semibold text-[#0A2150]"
+            className="flex flex-col items-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-1 py-3.5 text-[13px] font-semibold text-[#041b55]"
           >
             <IconDisc icon={icon} className={tone} />
             {label}
@@ -188,7 +188,7 @@ function PlatformsCard() {
         {PLATFORMS.map(({ label, key }) => (
           <div
             key={label}
-            className="flex flex-col items-center gap-2 rounded-2xl border border-slate-200 bg-white px-1 py-3 text-[12px] font-semibold text-[#0A2150]"
+            className="flex flex-col items-center gap-2 rounded-2xl border border-slate-200 bg-white px-1 py-3 text-[12px] font-semibold text-[#041b55]"
           >
             <span
               className="flex h-10 w-10 items-center justify-center rounded-full text-white"
@@ -227,11 +227,11 @@ function TrackCard() {
               <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />
               {s.label}
             </p>
-            <p className="mt-1 text-[1.05rem] font-bold tabular-nums text-[#0A2150]">{s.value}</p>
+            <p className="mt-1 text-[1.05rem] font-bold tabular-nums text-[#041b55]">{s.value}</p>
           </div>
         ))}
       </div>
-      <div className="relative mt-3 rounded-xl bg-[#F3F8FF] px-2 pb-2 pt-3">
+      <div className="relative mt-3 rounded-xl bg-[#f3f8ff] px-2 pb-2 pt-3">
         <svg viewBox="0 0 280 84" className="h-24 w-full" role="presentation">
           <defs>
             <linearGradient id="trendFill" x1="0" x2="0" y1="0" y2="1">
@@ -267,7 +267,7 @@ function PayoutCard() {
       <div className="flex items-start justify-between">
         {PAYOUT_FLOW.map(({ label, icon, tone }, i) => (
           <div key={label} className="flex flex-1 items-start">
-            <div className="flex flex-1 flex-col items-center gap-2 text-[12px] font-semibold text-[#0A2150]">
+            <div className="flex flex-1 flex-col items-center gap-2 text-[12px] font-semibold text-[#041b55]">
               <IconDisc icon={icon} className={tone} size={19} />
               {label}
             </div>
@@ -278,11 +278,11 @@ function PayoutCard() {
         ))}
       </div>
       <div className="mt-4 grid grid-cols-2 gap-2.5">
-        <span className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#0A5FCF] px-2 text-[12.5px] font-semibold text-white">
+        <span className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#0b5fd0] px-2 text-[12.5px] font-semibold text-white">
           <Zap size={14} />
           Instant Withdrawal
         </span>
-        <span className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-[#0A5FCF] bg-white px-2 text-[12.5px] font-semibold text-[#0A5FCF]">
+        <span className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-[#0b5fd0] bg-white px-2 text-[12.5px] font-semibold text-[#0b5fd0]">
           <CalendarDays size={14} />
           Scheduled Withdrawal
         </span>
@@ -431,7 +431,7 @@ export default function CreatorSolutionTimeline() {
                     aria-hidden="true"
                     className={`absolute left-5 top-12 z-10 flex h-11 w-11 -translate-x-1/2 items-center justify-center rounded-full border text-[12px] font-semibold tabular-nums transition-all duration-300 motion-reduce:transition-none md:left-1/2 md:top-1/2 md:-translate-y-1/2 ${
                       isActive
-                        ? "scale-105 border-[#0A5FCF] bg-[#0A5FCF] text-white shadow-[0_10px_24px_-6px_rgba(10,95,207,0.55)] ring-[10px] ring-[#0A5FCF]/20"
+                        ? "scale-105 border-[#0b5fd0] bg-[#0b5fd0] text-white shadow-[0_10px_24px_-6px_rgba(11,95,208,0.55)] ring-[10px] ring-[#0b5fd0]/20"
                         : "border-slate-300 bg-white text-slate-500"
                     }`}
                   >

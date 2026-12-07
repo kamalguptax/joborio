@@ -23,12 +23,16 @@ class WithdrawalController extends Controller
         PublisherAccess::assertFinancialAccess($request->user());
         $publisher = PublisherAccess::publisher($request->user());
 
+        $page = $this->withdrawals->statementPage('publisher', (int) $publisher->id, $request->query());
+
         return $this->success([
             'role' => 'publisher',
             'available_usd' => $this->withdrawals->availableUsd('publisher', (int) $publisher->id),
             'min_payout_usd' => $this->withdrawals->minPayoutUsd(),
-            'rows' => $this->withdrawals->statement('publisher', (int) $publisher->id),
-        ]);
+            'rows' => $page['rows'],
+            'totals' => $page['totals'],
+            'statuses' => $page['statuses'],
+        ], 200, $page['meta']);
     }
 
     public function index(Request $request): JsonResponse

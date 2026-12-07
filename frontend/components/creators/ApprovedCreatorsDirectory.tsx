@@ -80,7 +80,7 @@ async function loadCreators(): Promise<Loaded> {
 /** Accent colour of the creator, only if it is a plain #hex value. */
 function accentOf(creator: PublicCreator): string {
   const c = creator.accent_color?.trim();
-  return c && /^#[0-9a-fA-F]{6}$/.test(c) ? c : "#0A5FCF";
+  return c && /^#[0-9a-fA-F]{6}$/.test(c) ? c : "#0b5fd0";
 }
 
 function CreatorCard({ creator }: { creator: PublicCreator }) {
@@ -101,7 +101,7 @@ function CreatorCard({ creator }: { creator: PublicCreator }) {
 
   return (
     <li className="w-[260px] shrink-0 snap-start sm:w-[280px]">
-      <div className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(10,33,80,0.04),0_16px_32px_-26px_rgba(10,33,80,0.25)]">
+      <div className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(4,27,85,0.04),0_16px_32px_-26px_rgba(4,27,85,0.25)]">
         <div
           aria-hidden="true"
           className="h-14 w-full"
@@ -114,7 +114,7 @@ function CreatorCard({ creator }: { creator: PublicCreator }) {
           <div className="-mt-7 flex items-end justify-between gap-2">
             <div
               className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl text-base font-bold text-white shadow-md ring-4 ring-white"
-              style={{ background: `linear-gradient(135deg, ${accent}, #2563EB)` }}
+              style={{ background: `linear-gradient(135deg, ${accent}, #0b5fd0)` }}
             >
               {photo ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -131,7 +131,7 @@ function CreatorCard({ creator }: { creator: PublicCreator }) {
 
           <h3
             aria-label="Name hidden"
-            className={`mt-3 truncate text-[15px] font-bold leading-tight text-[#0A2150] ${BLUR}`}
+            className={`mt-3 truncate text-[15px] font-bold leading-tight text-[#041b55] ${BLUR}`}
           >
             {maskText(displayName)}
           </h3>
@@ -212,7 +212,7 @@ function CreatorSlider({ creators }: { creators: PublicCreator[] }) {
   };
 
   const arrow =
-    "absolute top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-[#0A2150] shadow-lg transition hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-0 sm:flex";
+    "absolute top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-[#041b55] shadow-lg transition hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-0 sm:flex";
 
   return (
     <div className="relative mt-10">
@@ -308,7 +308,7 @@ export default function ApprovedCreatorsDirectory() {
     return (
       <section className={SECTION}>
         <div className="rounded-3xl border border-dashed border-slate-200 bg-slate-50/60 p-10 text-center">
-          <h2 className="text-xl font-bold text-[#0A2150]">Real creator profiles</h2>
+          <h2 className="text-xl font-bold text-[#041b55]">Real creator profiles</h2>
           <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-slate-600">
             We could not load the creator profiles right now. Check your connection and try again.
           </p>
@@ -319,7 +319,7 @@ export default function ApprovedCreatorsDirectory() {
               setLoading(true);
               setAttempt((n) => n + 1);
             }}
-            className="btn-tap mt-6 inline-flex h-11 items-center gap-2 rounded-full bg-gradient-to-r from-[#0A5FCF] to-[#2563EB] px-6 text-sm font-semibold text-white transition hover:brightness-110"
+            className="btn-tap mt-6 inline-flex h-11 items-center gap-2 rounded-full bg-[#0b5fd0] px-6 text-sm font-semibold text-white transition hover:brightness-110"
           >
             <RefreshCw size={15} aria-hidden="true" />
             Try again
@@ -333,14 +333,14 @@ export default function ApprovedCreatorsDirectory() {
     return (
       <section className={SECTION}>
         <div className="rounded-3xl border border-dashed border-slate-200 bg-slate-50/60 p-10 text-center">
-          <h2 className="text-xl font-bold text-[#0A2150]">Real creator profiles</h2>
+          <h2 className="text-xl font-bold text-[#041b55]">Real creator profiles</h2>
           <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-slate-600">
             Approved creators appear here with their public profile. Pending accounts stay private
             until Upclift approves them.
           </p>
           <Link
             href="/creator/register"
-            className="btn-tap mt-6 inline-flex h-11 items-center rounded-full bg-gradient-to-r from-[#0A5FCF] to-[#2563EB] px-6 text-sm font-semibold text-white shadow-[0_14px_30px_-14px_rgba(31,115,230,0.8)] transition hover:brightness-110"
+            className="btn-tap mt-6 inline-flex h-11 items-center rounded-full bg-[#0b5fd0] px-6 text-sm font-semibold text-white shadow-[0_14px_30px_-14px_rgba(27,108,200,0.8)] transition hover:brightness-110"
           >
             Become the first creator
           </Link>

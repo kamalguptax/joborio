@@ -10,7 +10,7 @@ export const ADMIN_URL = (
 /** Prefer same-site admin; fall back to external host only when configured. */
 export const ADMIN_LOGIN_URL = ADMIN_URL
   ? `${ADMIN_URL}/login`
-  : "/login";
+  : "/admin/login";
 
 export const ADMIN_HOME_URL = ADMIN_URL
   ? `${ADMIN_URL}/`

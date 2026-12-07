@@ -5,7 +5,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { MessageCircle, Send, Sparkles, X } from "lucide-react";
 import { sendChatMessage, type ChatMessage } from "@/lib/api/public";
 
-const STORAGE_KEY = "joborio-chat-v1";
+const STORAGE_KEY = "upclift-chat-v1";
 const GREETING: ChatMessage = {
   role: "assistant",
   content: "Hi! I'm the Upclift Assistant. Ask me about earnings, Refer & Earn, payouts, jobs or signing up.",
@@ -116,7 +116,7 @@ export default function ChatWidget() {
         <div
           role="dialog"
           aria-label="Upclift Assistant"
-          className="mb-3 flex h-[min(34rem,calc(100dvh-7rem))] w-[calc(100vw-2rem)] max-w-[24rem] flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_30px_70px_-20px_rgba(10,33,80,0.45)]"
+          className="mb-3 flex h-[min(34rem,calc(100dvh-7rem))] w-[calc(100vw-2rem)] max-w-[24rem] flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_30px_70px_-20px_rgba(4,27,85,0.45)]"
         >
           <div className="flex items-center gap-3 bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-3.5 text-white">
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20">
@@ -136,7 +136,7 @@ export default function ChatWidget() {
             </button>
           </div>
 
-          <div ref={listRef} aria-live="polite" className="flex-1 space-y-3 overflow-y-auto bg-[#F7F8FC] px-4 py-4">
+          <div ref={listRef} aria-live="polite" className="flex-1 space-y-3 overflow-y-auto bg-[#f8fafd] px-4 py-4">
             {messages.map((m, i) => (
               <div key={i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}>
                 <p
@@ -187,7 +187,7 @@ export default function ChatWidget() {
               maxLength={1000}
               placeholder="Type your question…"
               aria-label="Your message"
-              className="min-w-0 flex-1 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm text-[#0A2150] placeholder:text-slate-400 focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-100"
+              className="min-w-0 flex-1 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm text-[#041b55] placeholder:text-slate-400 focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-100"
             />
             <button
               type="submit"
@@ -207,7 +207,7 @@ export default function ChatWidget() {
           onClick={() => setOpen((v) => !v)}
           aria-label={open ? "Close chat" : "Open chat assistant"}
           aria-expanded={open}
-          className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-[0_14px_30px_-8px_rgba(10,95,207,0.6)] transition hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
+          className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-[0_14px_30px_-8px_rgba(11,95,208,0.6)] transition hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
         >
           {open ? <X size={24} /> : <MessageCircle size={24} />}
         </button>

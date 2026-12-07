@@ -23,7 +23,7 @@ function Chip({
 }) {
   return (
     <div
-      className={`brand-float absolute z-20 hidden items-center gap-2.5 rounded-2xl bg-white px-4 py-2.5 text-sm font-bold text-[#0A2150] shadow-[0_18px_40px_-18px_rgba(5,10,40,0.7)] ring-1 ring-white/60 sm:flex ${className}`}
+      className={`brand-float absolute z-20 hidden items-center gap-2.5 rounded-2xl bg-white px-4 py-2.5 text-sm font-bold text-[#041b55] shadow-[0_18px_40px_-18px_rgba(2,15,51,0.7)] ring-1 ring-white/60 sm:flex ${className}`}
       style={{ animationDelay: delay }}
     >
       {children}
@@ -45,11 +45,11 @@ function HeroVisual() {
           className="absolute bottom-0 z-10 w-[100%]"
         />
       ) : (
-        <div className="absolute inset-x-[4%] bottom-[8%] top-[10%] z-10 flex flex-col rounded-[2rem] bg-white p-4 shadow-[0_40px_80px_-35px_rgba(5,10,40,0.85)] ring-1 ring-white/60 sm:inset-x-[9%] sm:bottom-[10%] sm:top-[19%] sm:p-6">
+        <div className="absolute inset-x-[4%] bottom-[8%] top-[10%] z-10 flex flex-col rounded-[2rem] bg-white p-4 shadow-[0_40px_80px_-35px_rgba(2,15,51,0.85)] ring-1 ring-white/60 sm:inset-x-[9%] sm:bottom-[10%] sm:top-[19%] sm:p-6">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 sm:text-xs">Campaign performance</p>
-              <p className="mt-0.5 truncate text-sm font-bold text-[#0A2150] sm:text-base">All creators &amp; publishers</p>
+              <p className="mt-0.5 truncate text-sm font-bold text-[#041b55] sm:text-base">All creators &amp; publishers</p>
             </div>
             <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500 motion-reduce:animate-none" />
@@ -61,7 +61,7 @@ function HeroVisual() {
             {bars.map((h, i) => (
               <div
                 key={i}
-                className="flex-1 rounded-t-xl bg-gradient-to-t from-[#0A4AA8] to-[#1F73E6]"
+                className="flex-1 rounded-t-xl bg-gradient-to-t from-[#0849a8] to-[#2a7de1]"
                 style={{ height: `${h}%`, opacity: 0.55 + i * 0.07 }}
               />
             ))}
@@ -86,7 +86,7 @@ function HeroVisual() {
 /** Same dark navy hero as the home page and every other inner page. */
 export default function BrandsHero() {
   return (
-    <section className="relative isolate overflow-hidden pb-16 pt-32 text-white sm:pb-24 sm:pt-36 lg:pt-40 bg-[radial-gradient(60%_90%_at_88%_0%,rgba(139,92,246,0.5),transparent_62%),radial-gradient(45%_70%_at_0%_100%,rgba(56,189,248,0.2),transparent_60%),linear-gradient(135deg,#0B1D4F_0%,#14296B_48%,#2E2297_100%)]">
+    <section className="relative isolate overflow-hidden pb-16 pt-32 text-white sm:pb-24 sm:pt-36 lg:pt-40 bg-[radial-gradient(60%_90%_at_88%_0%,rgba(11,95,208,0.5),transparent_62%),radial-gradient(45%_70%_at_0%_100%,rgba(79,143,220,0.2),transparent_60%),linear-gradient(135deg,#0B1D4F_0%,#14296B_48%,#2E2297_100%)]">
       <style>{`
         @keyframes brand-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
         .brand-float { animation: brand-float 5s ease-in-out infinite; }
@@ -114,7 +114,7 @@ export default function BrandsHero() {
             title={
               <>
                 Acquire customers, applicants and
-                <span className="mt-1 block bg-gradient-to-r from-[#DBE9FF] via-[#8DBBFF] to-[#93C5FD] bg-clip-text pb-1 text-transparent">
+                <span className="mt-1 block bg-gradient-to-r from-[#d2e5fd] via-[#8bb7ec] to-[#b9d4f4] bg-clip-text pb-1 text-transparent">
                   learners.
                 </span>
               </>

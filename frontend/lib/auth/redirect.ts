@@ -2,8 +2,11 @@ import type { User } from "@/lib/api/types";
 import { postLoginRedirect } from "@/lib/auth/session";
 import { ONBOARDING_PATHS, isOnboardingPending } from "@/lib/auth/onboardingFlag";
 
-/** Admin console on this site (not a separate admin.joborio.com host). */
+/** Admin console on this site (not a separate admin.upclift.com host). */
 export const ADMIN_HOME_PATH = "/admin/dashboard";
+
+/** The only way into the master dashboard. */
+export const ADMIN_LOGIN_PATH = "/admin/login";
 
 /** Which account types this user has. One user can have more than one. */
 export function roleFlags(me: User) {
@@ -41,7 +44,11 @@ export function homePathForUser(
   opts?: { prefer?: "employer" },
 ): string {
   const f = roleFlags(me);
-  if (f.isAdmin) return ADMIN_HOME_PATH;
+  // The master dashboard is opened only from /admin/login, never from a public
+  // login. An admin-only account that lands here is sent to its own login.
+  if (f.isAdmin && !(f.isPublisher || f.isNetworkMember || f.isEmployer || f.isCreator)) {
+    return ADMIN_LOGIN_PATH;
+  }
   // A freshly registered brand / publisher / network member finishes their own
   // onboarding first (the flag is set by their register form).
   if (f.isPublisher) {
@@ -171,7 +178,9 @@ export function accountTypeNames(me: User): string[] {
 /** Login page the user should have used (shown in the "wrong login page" message). */
 export function actualLoginPath(me: User): { label: string; href: string } {
   const f = roleFlags(me);
-  if (f.isAdmin) return { label: "the main login", href: "/login" };
+  if (f.isAdmin && !(f.isPublisher || f.isNetworkMember || f.isEmployer || f.isCreator)) {
+    return { label: "Admin login", href: ADMIN_LOGIN_PATH };
+  }
   if (f.isPublisher) return { label: "Publisher login", href: "/publisher/login" };
   if (f.isNetworkMember) return { label: "Network Member login", href: "/login" };
   if (f.isEmployer && !f.isCreator) return { label: "Brand login", href: "/brand/login" };

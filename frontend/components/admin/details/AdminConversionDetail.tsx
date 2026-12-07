@@ -151,7 +151,7 @@ export default function AdminConversionDetail({
             value: camp ? (
               <button
                 type="button"
-                className="text-left text-[#ffb27a] hover:underline"
+                className="text-left text-[#8bb7ec] hover:underline"
                 onClick={() => onOpenCampaign?.(camp.id)}
               >
                 {camp.title}
@@ -169,7 +169,7 @@ export default function AdminConversionDetail({
               uid && onOpenPartner ? (
                 <button
                   type="button"
-                  className="text-left text-[#ffb27a] hover:underline"
+                  className="text-left text-[#8bb7ec] hover:underline"
                   onClick={() => onOpenPartner(uid)}
                 >
                   {name}
@@ -240,14 +240,14 @@ export default function AdminConversionDetail({
         {uid ? (
           <Link
             href={adminUserPath(uid)}
-            className="inline-flex items-center rounded-lg border border-[#2b2f38] bg-[#181b21] px-3.5 py-2 text-sm font-semibold text-[#ffb27a] hover:border-[#5a3217]"
+            className="inline-flex items-center rounded-lg border border-[#24303f] bg-[#101925] px-3.5 py-2 text-sm font-semibold text-[#8bb7ec] hover:border-[#5a3217]"
           >
             Partner detail →
           </Link>
         ) : null}
         <Link
           href={adminPath("/admin/fraud")}
-          className="inline-flex items-center rounded-lg border border-[#2b2f38] bg-[#181b21] px-3.5 py-2 text-sm font-semibold text-[#9096a1] hover:text-[#ecedef]"
+          className="inline-flex items-center rounded-lg border border-[#24303f] bg-[#101925] px-3.5 py-2 text-sm font-semibold text-[#98a6b8] hover:text-[#ecf0f5]"
         >
           Fraud queue
         </Link>

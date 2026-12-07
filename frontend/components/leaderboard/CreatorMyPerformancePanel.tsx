@@ -71,13 +71,13 @@ export default function CreatorMyPerformancePanel({
     periodDays && periodDays > 0 ? `Last ${periodDays} days` : "All time";
 
   return (
-    <aside className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(10,33,80,0.04),0_18px_40px_-30px_rgba(10,33,80,0.25)] lg:sticky lg:top-24">
+    <aside className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(4,27,85,0.04),0_18px_40px_-30px_rgba(4,27,85,0.25)] lg:sticky lg:top-24">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-violet-600">
             Your performance
           </p>
-          <h2 className="mt-1 text-lg font-bold text-[#0A2150]">
+          <h2 className="mt-1 text-lg font-bold text-[#041b55]">
             @{displayHandle}
           </h2>
           <p className="mt-0.5 text-xs font-semibold uppercase tracking-wide text-slate-400">
@@ -104,7 +104,7 @@ export default function CreatorMyPerformancePanel({
               <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
                 Rank
               </p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-[#0A2150]">
+              <p className="mt-1 text-2xl font-bold tabular-nums text-[#041b55]">
                 {rank != null ? `#${rank}` : "—"}
               </p>
               <p className="mt-0.5 text-[11px] text-slate-500">
@@ -115,7 +115,7 @@ export default function CreatorMyPerformancePanel({
               <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
                 Verified clicks
               </p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-[#0A2150]">
+              <p className="mt-1 text-2xl font-bold tabular-nums text-[#041b55]">
                 {clicks30.toLocaleString()}
               </p>
               <p className="mt-0.5 text-[11px] text-slate-500">{periodLabel}</p>
@@ -136,7 +136,7 @@ export default function CreatorMyPerformancePanel({
 
           <Link
             href="/creator/performance"
-            className="mt-5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#0A2150] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#14306e]"
+            className="mt-5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#041b55] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#2a4570]"
           >
             Open full performance
             <ArrowUpRight size={16} />

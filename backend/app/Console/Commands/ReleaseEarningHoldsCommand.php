@@ -7,7 +7,7 @@ use Illuminate\Console\Command;
 
 class ReleaseEarningHoldsCommand extends Command
 {
-    protected $signature = 'joborio:release-earning-holds';
+    protected $signature = 'upclift:release-earning-holds';
 
     protected $description = 'Move pending earnings past hold_until to approved (same as hourly job)';
 

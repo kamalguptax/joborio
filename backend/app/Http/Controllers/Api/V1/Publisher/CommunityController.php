@@ -654,7 +654,7 @@ class CommunityController extends Controller
 
     private function joinUrl(PublisherInvitation $invite): string
     {
-        $frontend = rtrim((string) config('joborio.frontend_url', 'https://joborio.com'), '/');
+        $frontend = rtrim((string) config('upclift.frontend_url', 'https://upclift.com'), '/');
 
         return $frontend.$invite->invitePath();
     }

@@ -324,7 +324,7 @@ export default function AdminUsersPage() {
               return (
                 <tr
                   key={u.id}
-                  className="cursor-pointer border-t border-zinc-800 hover:bg-[#111317]"
+                  className="cursor-pointer border-t border-zinc-800 hover:bg-[#0b131d]"
                   onClick={() => setDetail({ kind: "partner", id: u.id })}
                 >
                   <td
@@ -345,7 +345,7 @@ export default function AdminUsersPage() {
                   <td className="px-4 py-3">
                     <button
                       type="button"
-                      className="text-left font-semibold text-[#ffb27a] hover:underline"
+                      className="text-left font-semibold text-[#8bb7ec] hover:underline"
                       onClick={(e) => {
                         e.stopPropagation();
                         setDetail({ kind: "partner", id: u.id });
@@ -441,7 +441,7 @@ export default function AdminUsersPage() {
                       )}
                       <button
                         type="button"
-                        className="self-center text-[#ffb27a] hover:underline"
+                        className="self-center text-[#8bb7ec] hover:underline"
                         onClick={() => setDetail({ kind: "partner", id: u.id })}
                       >
                         Detail

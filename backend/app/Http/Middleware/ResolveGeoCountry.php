@@ -14,7 +14,7 @@ class ResolveGeoCountry
             ?? $request->header('X-Geo-Country');
 
         if (! $country && app()->environment('local', 'testing')) {
-            $fallback = config('joborio.dev_geo_country');
+            $fallback = config('upclift.dev_geo_country');
             if ($fallback) {
                 $request->headers->set('X-Geo-Country', strtoupper(substr((string) $fallback, 0, 2)));
             }

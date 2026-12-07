@@ -88,12 +88,12 @@ export default function JobDetailClient() {
   if (!signedIn || !listing) {
     const returnTo = idParam ? listingJobPath(idParam) : "/jobs";
     return (
-      <main className="flex min-h-svh items-center justify-center bg-[#f6faff] px-5 text-[#172b63]">
+      <main className="flex min-h-svh items-center justify-center bg-[#f7fbff] px-5 text-[#2a4570]">
         <div className="max-w-md text-center">
           <h1 className="text-2xl font-bold">Sign in to view this job</h1>
           <Link
             href={loginUrlWithNext(returnTo)}
-            className="mt-6 inline-block rounded-full bg-[#172b63] px-5 py-2.5 text-sm font-bold text-white"
+            className="mt-6 inline-block rounded-full bg-[#2a4570] px-5 py-2.5 text-sm font-bold text-white"
           >
             {signedIn ? "Loading…" : "Sign in"}
           </Link>
@@ -103,7 +103,7 @@ export default function JobDetailClient() {
   }
 
   return (
-    <main className="min-h-svh bg-[#f6faff] pb-20 pt-32 text-[#172b63]">
+    <main className="min-h-svh bg-[#f7fbff] pb-20 pt-32 text-[#2a4570]">
       <div className="mx-auto max-w-2xl px-5 sm:px-8">
         <Link href="/jobs" className="text-sm font-semibold text-purple-600">
           ← All opportunities
@@ -145,7 +145,7 @@ export default function JobDetailClient() {
           href={listing.destination_url}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-8 inline-block rounded-full bg-gradient-to-r from-blue-600 to-purple-600 px-6 py-3 text-sm font-bold text-white"
+          className="mt-8 inline-block rounded-full bg-blue-600 px-6 py-3 text-sm font-bold text-white"
         >
           Open listing
         </a>

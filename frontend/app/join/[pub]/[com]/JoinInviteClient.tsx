@@ -26,7 +26,7 @@ import {
 import { toast } from "@/components/ui/Toast";
 
 const field =
-  "mt-2 h-12 w-full rounded-xl border border-indigo-100 bg-white px-4 text-base text-[#0A2150] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none focus:ring-4 focus:ring-violet-500/15";
+  "mt-2 h-12 w-full rounded-xl border border-indigo-100 bg-white px-4 text-base text-[#041b55] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none focus:ring-4 focus:ring-violet-500/15";
 
 export default function JoinInviteClient() {
   const search = useSearchParams();
@@ -198,7 +198,7 @@ export default function JoinInviteClient() {
           ) : invite ? (
             <form className="space-y-4" onSubmit={onSubmit}>
               <div className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 text-sm">
-                <p className="font-semibold text-[#172b63]">
+                <p className="font-semibold text-[#2a4570]">
                   {invite.publisher.name ?? invite.publisher.code}
                 </p>
                 <p className="mt-1 text-slate-500">
@@ -272,7 +272,7 @@ export default function JoinInviteClient() {
               <button
                 type="submit"
                 disabled={saving}
-                className="h-12 w-full rounded-full bg-gradient-to-r from-blue-600 to-violet-600 text-sm font-bold text-white disabled:opacity-60"
+                className="h-12 w-full rounded-full bg-blue-600 text-sm font-bold text-white disabled:opacity-60"
               >
                 {saving
                   ? "Joining…"

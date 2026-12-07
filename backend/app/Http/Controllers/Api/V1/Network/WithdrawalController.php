@@ -32,12 +32,16 @@ class WithdrawalController extends Controller
             return $this->error('NOT_A_MEMBER', 'Network member profile not found.', 404);
         }
 
+        $page = $this->withdrawals->statementPage('network_member', (int) $member->id, $request->query());
+
         return $this->success([
             'role' => 'network_member',
             'available_usd' => $this->withdrawals->availableUsd('network_member', (int) $member->id),
             'min_payout_usd' => $this->withdrawals->minPayoutUsd(),
-            'rows' => $this->withdrawals->statement('network_member', (int) $member->id),
-        ]);
+            'rows' => $page['rows'],
+            'totals' => $page['totals'],
+            'statuses' => $page['statuses'],
+        ], 200, $page['meta']);
     }
 
     public function index(Request $request): JsonResponse

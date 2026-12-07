@@ -4,12 +4,12 @@ namespace App\Support;
 
 /**
  * Append Upclift PPR attribution params to the employer destination URL.
- * Employer reads `joborio_token` (or legacy `token`) after registration and
+ * Employer reads `upclift_token` (or legacy `token`) after registration and
  * posts it to POST /api/v1/webhooks/ppr.
  */
 final class PprTrackingUrl
 {
-    public const QUERY_TOKEN = 'joborio_token';
+    public const QUERY_TOKEN = 'upclift_token';
 
     public static function append(string $url, string $token, ?string $subid = null): string
     {

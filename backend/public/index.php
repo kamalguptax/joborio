@@ -21,14 +21,14 @@ $app = require_once __DIR__.'/../bootstrap/app.php';
 $request = Request::capture();
 $kernel = $app->make(Kernel::class);
 $response = $kernel->handle($request);
-joborio_apply_cors($request, $response);
+upclift_apply_cors($request, $response);
 $response->send();
 $kernel->terminate($request, $response);
 
-function joborio_apply_cors(Request $request, Symfony\Component\HttpFoundation\Response $response): void
+function upclift_apply_cors(Request $request, Symfony\Component\HttpFoundation\Response $response): void
 {
     $origin = $request->headers->get('Origin');
-    if (! is_string($origin) || ! joborio_origin_allowed($origin)) {
+    if (! is_string($origin) || ! upclift_origin_allowed($origin)) {
         return;
     }
 
@@ -42,7 +42,7 @@ function joborio_apply_cors(Request $request, Symfony\Component\HttpFoundation\R
     $response->headers->set('Access-Control-Max-Age', '86400');
 }
 
-function joborio_origin_allowed(string $origin): bool
+function upclift_origin_allowed(string $origin): bool
 {
     $host = parse_url($origin, PHP_URL_HOST);
     if (! is_string($host) || $host === '') {
@@ -52,8 +52,8 @@ function joborio_origin_allowed(string $origin): bool
     if (in_array($host, [
         'upclift.com',
         'www.upclift.com',
-        'joborio.com',
-        'www.joborio.com',
+        'upclift.com',
+        'www.upclift.com',
         'localhost',
         '127.0.0.1',
     ], true)) {
@@ -61,7 +61,7 @@ function joborio_origin_allowed(string $origin): bool
     }
 
     return str_ends_with($host, '.upclift.com')
-        || str_ends_with($host, '.joborio.com')
-        || $host === 'joborio.sevenapps.in'
-        || str_ends_with($host, '.joborio.sevenapps.in');
+        || str_ends_with($host, '.upclift.com')
+        || $host === 'upclift.sevenapps.in'
+        || str_ends_with($host, '.upclift.sevenapps.in');
 }

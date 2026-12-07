@@ -111,7 +111,7 @@ export default function EmployerSettingsPage() {
               ))}
             </div>
 
-            <h3 className="mt-6 text-sm font-bold text-[#0A2150]">
+            <h3 className="mt-6 text-sm font-bold text-[#041b55]">
               Recent logins
             </h3>
             <ul className="mt-2 space-y-2 text-sm text-slate-700">

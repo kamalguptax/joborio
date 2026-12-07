@@ -17,7 +17,7 @@ const PAGE_SIZE = 6;
 
 function FeaturedPost({ post }: { post: BlogPost }) {
   return (
-    <article className="group relative grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-[28px] border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(10,33,80,0.04),0_30px_60px_-36px_rgba(10,33,80,0.35)] transition duration-300 hover:border-violet-200 hover:shadow-[0_34px_64px_-34px_rgba(10,95,207,0.5)] motion-reduce:transition-none lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] sm:rounded-[36px]">
+    <article className="group relative grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-[28px] border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(4,27,85,0.04),0_30px_60px_-36px_rgba(4,27,85,0.35)] transition duration-300 hover:border-violet-200 hover:shadow-[0_34px_64px_-34px_rgba(11,95,208,0.5)] motion-reduce:transition-none lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] sm:rounded-[36px]">
       <div className="aspect-[16/10] overflow-hidden lg:aspect-auto lg:min-h-[380px]">
         <PostCover
           category={post.category}
@@ -28,13 +28,13 @@ function FeaturedPost({ post }: { post: BlogPost }) {
 
       <div className="flex min-w-0 flex-col justify-center p-6 sm:p-10 lg:p-12">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span className="inline-flex items-center rounded-full bg-[#0A2150] px-3 py-1 text-xs font-semibold text-white">
+          <span className="inline-flex items-center rounded-full bg-[#041b55] px-3 py-1 text-xs font-semibold text-white">
             Featured
           </span>
           <CategoryPill category={post.category} />
         </div>
 
-        <h2 className="mt-5 text-balance text-2xl font-bold leading-[1.15] tracking-tight text-[#0A2150] sm:text-3xl lg:text-[2.125rem]">
+        <h2 className="mt-5 text-balance text-2xl font-bold leading-[1.15] tracking-tight text-[#041b55] sm:text-3xl lg:text-[2.125rem]">
           <Link
             href={postHref(post)}
             className="after:absolute after:inset-0 after:content-[''] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-500"
@@ -132,7 +132,7 @@ export default function BlogIndex({
                 }}
                 className={`inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 motion-reduce:transition-none ${
                   active
-                    ? "bg-[#0A2150] text-white shadow-[0_10px_22px_-12px_rgba(10,33,80,0.7)]"
+                    ? "bg-[#041b55] text-white shadow-[0_10px_22px_-12px_rgba(4,27,85,0.7)]"
                     : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-violet-50 hover:text-violet-700 hover:ring-violet-200"
                 }`}
               >
@@ -201,14 +201,14 @@ export default function BlogIndex({
         </ul>
       ) : (
         <div className="mt-10 rounded-3xl border border-dashed border-slate-300 bg-slate-50/60 px-6 py-14 text-center">
-          <p className="text-lg font-semibold text-[#0A2150]">No articles match that search</p>
+          <p className="text-lg font-semibold text-[#041b55]">No articles match that search</p>
           <p className="mx-auto mt-2 max-w-md text-slate-500">
             Try a different word, or clear the filters to see everything we have published.
           </p>
           <button
             type="button"
             onClick={reset}
-            className="mt-6 inline-flex h-11 items-center rounded-full bg-[#0A2150] px-6 text-sm font-semibold text-white transition hover:bg-[#0B3D91]"
+            className="mt-6 inline-flex h-11 items-center rounded-full bg-[#041b55] px-6 text-sm font-semibold text-white transition hover:bg-[#01306f]"
           >
             Show all articles
           </button>
@@ -220,7 +220,7 @@ export default function BlogIndex({
           <button
             type="button"
             onClick={() => setVisible((v) => v + PAGE_SIZE)}
-            className="inline-flex h-12 items-center gap-2 rounded-full border border-slate-200 bg-white px-8 text-[15px] font-semibold text-[#0A2150] transition hover:border-violet-300 hover:bg-violet-50"
+            className="inline-flex h-12 items-center gap-2 rounded-full border border-slate-200 bg-white px-8 text-[15px] font-semibold text-[#041b55] transition hover:border-violet-300 hover:bg-violet-50"
           >
             Load more articles
           </button>

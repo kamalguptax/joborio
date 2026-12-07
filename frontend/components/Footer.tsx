@@ -18,7 +18,7 @@ export default function Footer() {
                 </span>
 
                 <span className="font-logo text-2xl">
-                  <span className="bg-gradient-to-r from-blue-300 to-pink-300 bg-clip-text text-transparent">
+                  <span className="bg-blue-300 bg-clip-text text-transparent">
                   Upclift
                   </span>
                 </span>
@@ -31,7 +31,7 @@ export default function Footer() {
 
               <Link
                 href="/creator/register"
-                className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-bold text-[#172b63] transition hover:bg-blue-50"
+                className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-bold text-[#2a4570] transition hover:bg-blue-50"
               >
                 Get Started
                 <ArrowRight size={15} />

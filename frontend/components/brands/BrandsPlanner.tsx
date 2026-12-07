@@ -73,19 +73,19 @@ export default function BrandsPlanner() {
                   onClick={() => setGoalId(g.id)}
                   className={`flex items-center gap-4 rounded-2xl border px-4 py-4 text-left transition duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 ${
                     active
-                      ? "border-violet-300 bg-gradient-to-r from-violet-50 to-indigo-50 shadow-[0_16px_34px_-24px_rgba(10,95,207,0.6)]"
+                      ? "border-violet-300 bg-gradient-to-r from-violet-50 to-indigo-50 shadow-[0_16px_34px_-24px_rgba(11,95,208,0.6)]"
                       : "border-slate-200 bg-white hover:border-violet-200 hover:bg-violet-50/40"
                   }`}
                 >
                   <span
                     className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition ${
-                      active ? "bg-gradient-to-br from-[#0A5FCF] to-[#2563EB] text-white" : "bg-slate-100 text-slate-500"
+                      active ? "bg-[#0b5fd0] text-white" : "bg-slate-100 text-slate-500"
                     }`}
                   >
                     <Icon size={20} aria-hidden="true" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-base font-semibold text-[#0A2150]">{g.label}</span>
+                    <span className="block text-base font-semibold text-[#041b55]">{g.label}</span>
                     <span className="block text-sm text-slate-500">{g.hint}</span>
                   </span>
                   <span
@@ -109,7 +109,7 @@ export default function BrandsPlanner() {
                 </span>
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Recommended model</p>
-                  <h3 className="text-xl font-bold text-[#0A2150]">
+                  <h3 className="text-xl font-bold text-[#041b55]">
                     {model.code} <span className="font-semibold text-slate-500">· {model.label}</span>
                   </h3>
                 </div>
@@ -123,8 +123,8 @@ export default function BrandsPlanner() {
               </dl>
             </div>
 
-            <div className="rounded-3xl border border-slate-200/80 bg-gradient-to-br from-violet-50 to-white p-6 shadow-[0_1px_2px_rgba(10,33,80,0.04),0_18px_40px_-28px_rgba(10,33,80,0.25)] sm:p-8">
-              <h3 className="text-lg font-bold text-[#0A2150]">What could your budget deliver?</h3>
+            <div className="rounded-3xl border border-slate-200/80 bg-gradient-to-br from-violet-50 to-white p-6 shadow-[0_1px_2px_rgba(4,27,85,0.04),0_18px_40px_-28px_rgba(4,27,85,0.25)] sm:p-8">
+              <h3 className="text-lg font-bold text-[#041b55]">What could your budget deliver?</h3>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor={`${baseId}-budget`} className="text-sm font-semibold text-slate-700">
@@ -136,7 +136,7 @@ export default function BrandsPlanner() {
                     value={budget}
                     onChange={(e) => setBudget(e.target.value.replace(/[^0-9.]/g, ""))}
                     aria-invalid={budgetInvalid}
-                    className={`mt-1.5 w-full rounded-xl border bg-white px-4 py-3 text-base text-[#0A2150] outline-none transition focus:ring-2 ${
+                    className={`mt-1.5 w-full rounded-xl border bg-white px-4 py-3 text-base text-[#041b55] outline-none transition focus:ring-2 ${
                       budgetInvalid
                         ? "border-red-400 focus:ring-red-200"
                         : "border-slate-200 focus:border-violet-400 focus:ring-violet-200"
@@ -153,7 +153,7 @@ export default function BrandsPlanner() {
                     value={rate}
                     onChange={(e) => setRate(e.target.value.replace(/[^0-9.]/g, ""))}
                     aria-invalid={rateInvalid}
-                    className={`mt-1.5 w-full rounded-xl border bg-white px-4 py-3 text-base text-[#0A2150] outline-none transition focus:ring-2 ${
+                    className={`mt-1.5 w-full rounded-xl border bg-white px-4 py-3 text-base text-[#041b55] outline-none transition focus:ring-2 ${
                       rateInvalid
                         ? "border-red-400 focus:ring-red-200"
                         : "border-slate-200 focus:border-violet-400 focus:ring-violet-200"
@@ -165,7 +165,7 @@ export default function BrandsPlanner() {
               <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-white px-5 py-4 ring-1 ring-violet-100">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Estimated results</p>
-                  <p className="text-2xl font-bold tracking-tight text-[#0A2150] sm:text-3xl">
+                  <p className="text-2xl font-bold tracking-tight text-[#041b55] sm:text-3xl">
                     {estimate === null ? "—" : `≈ ${whole.format(estimate)}`}
                     <span className="ml-2 text-base font-semibold text-slate-500">
                       {model.short.toLowerCase()}

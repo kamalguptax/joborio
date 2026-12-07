@@ -7,6 +7,7 @@ import {
   fetchCreatorDashboard,
   fetchCreatorRegistrations,
   type CreatorCampaignRow,
+  type CreatorDashboardRange,
   type CreatorRegistrationRow,
 } from "@/lib/api/creator";
 import { formatMoney } from "@/lib/money";
@@ -37,6 +38,25 @@ const PROMOTE_TYPES = [
     desc: "Approved like / comment / repost on post-promote campaigns.",
   },
 ];
+
+const RANGE_OPTIONS: Array<{ id: CreatorDashboardRange; label: string }> = [
+  { id: "1d", label: "Today" },
+  { id: "yesterday", label: "Yesterday" },
+  { id: "3d", label: "Last 3 days" },
+  { id: "7d", label: "Last 7 days" },
+  { id: "30d", label: "Last 30 days" },
+  { id: "all", label: "All time" },
+];
+
+// Maps the selected range to the matching metric keys returned by the API.
+const RANGE_METRIC_SUFFIX: Record<CreatorDashboardRange, string> = {
+  "1d": "_1d",
+  yesterday: "_yesterday",
+  "3d": "_3d",
+  "7d": "_7d",
+  "30d": "_30d",
+  all: "",
+};
 
 const REG_STATUS_FILTERS = [
   { value: "", label: "All" },
@@ -81,6 +101,8 @@ export default function CreatorPerformancePage() {
   const [joinedCampaigns, setJoinedCampaigns] = useState<CreatorCampaignRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [promoteFilter, setPromoteFilter] = useState<PromoteId>("all");
+  const [range, setRange] = useState<CreatorDashboardRange>("all");
+  const [rangeLoading, setRangeLoading] = useState(false);
   const [selectedProgramId, setSelectedProgramId] = useState<number | null>(null);
   const [regStatus, setRegStatus] = useState("");
   const [registrations, setRegistrations] = useState<CreatorRegistrationRow[]>([]);
@@ -99,9 +121,27 @@ export default function CreatorPerformancePage() {
   }, []);
 
   useEffect(() => {
-    fetchCreatorDashboard()
-      .then(setData)
-      .catch(() => setError("Could not load performance. Sign in as a creator."));
+    let cancelled = false;
+    setRangeLoading(true);
+    fetchCreatorDashboard(range)
+      .then((res) => {
+        if (cancelled) return;
+        setError(null);
+        setData(res);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setError("Could not load performance. Sign in as a creator.");
+      })
+      .finally(() => {
+        if (!cancelled) setRangeLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [range]);
+
+  useEffect(() => {
     fetchCreatorCampaigns()
       .then((rows) => setJoinedCampaigns(rows.filter((r) => r.joined)))
       .catch(() => setJoinedCampaigns([]));
@@ -111,7 +151,14 @@ export default function CreatorPerformancePage() {
     string,
     Record<string, number>
   >;
-  const metrics = (data?.metrics ?? {}) as Record<string, number>;
+  // Clicks / registrations follow the selected PPC / PPR / PPA / PPE tab (not just "all").
+  const metricsByCampaign = (data?.metrics_by_campaign ?? {}) as Record<
+    string,
+    { metrics?: Record<string, number> }
+  >;
+  const metrics = (metricsByCampaign[promoteFilter]?.metrics ??
+    data?.metrics ??
+    {}) as Record<string, number>;
   const earningsCampaigns = useMemo(
     () =>
       (data?.earnings_by_campaign ?? []) as Array<Record<string, unknown>>,
@@ -134,6 +181,25 @@ export default function CreatorPerformancePage() {
     [data],
   );
   const currency = String(data?.currency ?? "USD");
+  const rangeLabel =
+    RANGE_OPTIONS.find((opt) => opt.id === range)?.label ?? "All time";
+  const rangeSuffix = RANGE_METRIC_SUFFIX[range];
+  const rangeClicks = metrics[`clicks${rangeSuffix}`] ?? 0;
+  const rangeRegistrations = metrics[`registrations${rangeSuffix}`] ?? 0;
+  // Earnings for the selected tab + date range (the API already filters earnings by range).
+  const rangeEarnings = (
+    promoteFilter === "all" ? PROMOTE_TYPES.map((t) => t.id) : [promoteFilter]
+  ).reduce((sum, id) => {
+    const b = earningsByType[id] ?? {};
+    return (
+      sum +
+      Number(b.pending_usd ?? 0) +
+      Number(b.approved_usd ?? 0) +
+      Number(b.payable_usd ?? 0) +
+      Number(b.paid_usd ?? 0)
+    );
+  }, 0);
+  const filterLabel = promoteFilter === "all" ? "" : ` · ${promoteFilter.toUpperCase()}`;
 
   const topJobs = useMemo(() => {
     const filtered =
@@ -247,26 +313,41 @@ export default function CreatorPerformancePage() {
 
       {data ? (
         <>
-          <div className="mb-4 flex flex-wrap gap-2">
-            {(
-              [
-                { id: "all", label: "All" },
-                ...PROMOTE_TYPES.map((t) => ({ id: t.id, label: t.id.toUpperCase() })),
-              ] as Array<{ id: PromoteId; label: string }>
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setPromoteFilter(tab.id)}
-                className={`rounded-full px-4 py-2 text-sm font-semibold ${
-                  promoteFilter === tab.id
-                    ? "bg-purple-600 text-white"
-                    : "border border-slate-200 bg-white text-slate-600"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { id: "all", label: "All" },
+                  ...PROMOTE_TYPES.map((t) => ({ id: t.id, label: t.id.toUpperCase() })),
+                ] as Array<{ id: PromoteId; label: string }>
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setPromoteFilter(tab.id)}
+                  className={`rounded-full px-4 py-2 text-sm font-semibold ${
+                    promoteFilter === tab.id
+                      ? "bg-purple-600 text-white"
+                      : "border border-slate-200 bg-white text-slate-600"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <select
+              aria-label="Date range"
+              value={range}
+              onChange={(e) => setRange(e.target.value as CreatorDashboardRange)}
+              disabled={rangeLoading}
+              className="min-h-0 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-[#2a4570] outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-500/10 disabled:opacity-60"
+            >
+              {RANGE_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -291,7 +372,7 @@ export default function CreatorPerformancePage() {
                   <p className="text-[10px] font-bold uppercase tracking-wider text-purple-600">
                     {type.id}
                   </p>
-                  <h2 className="mt-1 font-bold text-[#172b63]">{type.label}</h2>
+                  <h2 className="mt-1 font-bold text-[#2a4570]">{type.label}</h2>
                   <p className="mt-1 text-xs text-slate-500">{type.desc}</p>
                   <p className="mt-4 text-2xl font-bold">
                     {formatMoney(total, currency)}
@@ -316,16 +397,27 @@ export default function CreatorPerformancePage() {
 
           <div className="mt-8 grid gap-4 sm:grid-cols-3">
             <div className="rounded-2xl border border-slate-200 bg-white p-5">
-              <p className="text-xs font-bold uppercase text-slate-400">Verified clicks</p>
-              <p className="mt-2 text-3xl font-bold">{metrics.clicks ?? 0}</p>
+              <p className="text-xs font-bold uppercase text-slate-400">
+                Verified clicks · {rangeLabel}
+                {filterLabel}
+              </p>
+              <p className="mt-2 text-3xl font-bold">{rangeClicks}</p>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-5">
-              <p className="text-xs font-bold uppercase text-slate-400">Last 7 days</p>
-              <p className="mt-2 text-3xl font-bold">{metrics.clicks_7d ?? 0}</p>
+              <p className="text-xs font-bold uppercase text-slate-400">
+                Registrations · {rangeLabel}
+                {filterLabel}
+              </p>
+              <p className="mt-2 text-3xl font-bold">{rangeRegistrations}</p>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-5">
-              <p className="text-xs font-bold uppercase text-slate-400">Registrations</p>
-              <p className="mt-2 text-3xl font-bold">{metrics.registrations ?? 0}</p>
+              <p className="text-xs font-bold uppercase text-slate-400">
+                Earnings · {rangeLabel}
+                {filterLabel}
+              </p>
+              <p className="mt-2 text-3xl font-bold">
+                {formatMoney(rangeEarnings, currency)}
+              </p>
             </div>
           </div>
 
@@ -357,35 +449,56 @@ export default function CreatorPerformancePage() {
                 . Share tracked job links to start earning.
               </p>
             ) : (
-              <ol className="mt-4 space-y-2">
-                {topJobs.map((row, idx) => (
-                  <li
-                    key={`${row.listing_id ?? row.title ?? "job"}-${idx}`}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 px-4 py-3"
-                  >
-                    <div className="min-w-0 flex items-start gap-3">
-                      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-violet-100 text-xs font-bold text-violet-700">
-                        {idx + 1}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="line-clamp-2 font-semibold text-[#172b63]">
-                          {row.title || "Job"}
-                        </p>
-                        <p className="mt-0.5 text-xs uppercase text-slate-500">
+              <ol className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {topJobs.map((row, idx) => {
+                  const detail =
+                    row.counted_count != null
+                      ? `${row.counted_count} payable`
+                      : row.click_count != null
+                        ? `${row.click_count} clicks`
+                        : null;
+                  return (
+                    <li
+                      key={`${row.listing_id ?? row.title ?? "job"}-${idx}`}
+                      className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-slate-50 p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-md"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                            idx === 0
+                              ? "bg-amber-100 text-amber-700"
+                              : idx === 1
+                                ? "bg-slate-200 text-slate-700"
+                                : idx === 2
+                                  ? "bg-orange-100 text-orange-700"
+                                  : "bg-violet-100 text-violet-700"
+                          }`}
+                        >
+                          {idx + 1}
+                        </span>
+                        <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-violet-700">
                           {String(row.earning_type || "ppc").toUpperCase()}
-                          {row.counted_count != null
-                            ? ` · ${row.counted_count} payable`
-                            : row.click_count != null
-                              ? ` · ${row.click_count} clicks`
-                              : ""}
+                        </span>
+                      </div>
+
+                      <p
+                        className="mt-3 line-clamp-2 min-h-[2.75rem] text-sm font-semibold leading-snug text-[#2a4570]"
+                        title={row.title || "Job"}
+                      >
+                        {row.title || "Job"}
+                      </p>
+
+                      <div className="mt-4 flex items-end justify-between border-t border-slate-100 pt-3">
+                        <p className="text-xs uppercase text-slate-500">
+                          {detail ?? ""}
+                        </p>
+                        <p className="text-lg font-bold tabular-nums text-purple-700">
+                          {formatMoney(row.total_usd, currency)}
                         </p>
                       </div>
-                    </div>
-                    <p className="shrink-0 text-base font-bold tabular-nums text-purple-700">
-                      {formatMoney(row.total_usd, currency)}
-                    </p>
-                  </li>
-                ))}
+                    </li>
+                  );
+                })}
               </ol>
             )}
           </section>

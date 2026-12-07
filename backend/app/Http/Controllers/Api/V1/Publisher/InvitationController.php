@@ -69,7 +69,7 @@ class InvitationController extends Controller
 
         $invite->load('community:id,code,name', 'publisher:id,code');
 
-        $frontend = rtrim((string) config('joborio.frontend_url', 'https://joborio.com'), '/');
+        $frontend = rtrim((string) config('upclift.frontend_url', 'https://upclift.com'), '/');
 
         return $this->success([
             'invitation' => $this->serialize($invite),
@@ -327,7 +327,7 @@ class InvitationController extends Controller
         $skipped = 0;
         $errors = [];
         $days = (int) ($data['expires_in_days'] ?? 14);
-        $frontend = rtrim((string) config('joborio.frontend_url', 'https://joborio.com'), '/');
+        $frontend = rtrim((string) config('upclift.frontend_url', 'https://upclift.com'), '/');
         $createdUrls = [];
 
         while (($cols = fgetcsv($handle)) !== false) {

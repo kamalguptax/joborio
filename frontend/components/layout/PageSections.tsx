@@ -28,8 +28,8 @@ const BENEFIT_TONES = [
   { chip: "bg-violet-100 text-violet-600", glow: "from-violet-100/70", hover: "hover:border-violet-200" },
   { chip: "bg-emerald-100 text-emerald-600", glow: "from-emerald-100/70", hover: "hover:border-emerald-200" },
   { chip: "bg-sky-100 text-sky-600", glow: "from-sky-100/70", hover: "hover:border-sky-200" },
-  { chip: "bg-amber-100 text-amber-600", glow: "from-amber-100/70", hover: "hover:border-amber-200" },
-  { chip: "bg-rose-100 text-rose-600", glow: "from-rose-100/70", hover: "hover:border-rose-200" },
+  { chip: "bg-blue-100 text-blue-600", glow: "from-blue-100/70", hover: "hover:border-blue-200" },
+  { chip: "bg-blue-100 text-blue-600", glow: "from-blue-100/70", hover: "hover:border-blue-200" },
   { chip: "bg-fuchsia-100 text-fuchsia-600", glow: "from-fuchsia-100/70", hover: "hover:border-fuchsia-200" },
 ] as const;
 
@@ -54,7 +54,7 @@ export function StatsStrip({
           return (
             <div
               key={s.label}
-              className={`group relative flex min-w-0 flex-col items-center overflow-hidden rounded-3xl border border-slate-200/80 bg-white px-4 py-6 text-center shadow-[0_1px_2px_rgba(10,33,80,0.04),0_18px_40px_-28px_rgba(10,33,80,0.25)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_28px_50px_-30px_rgba(10,95,207,0.4)] sm:px-6 sm:py-8 ${tone.hover}`}
+              className={`group relative flex min-w-0 flex-col items-center overflow-hidden rounded-3xl border border-slate-200/80 bg-white px-4 py-6 text-center shadow-[0_1px_2px_rgba(4,27,85,0.04),0_18px_40px_-28px_rgba(4,27,85,0.25)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_28px_50px_-30px_rgba(11,95,208,0.4)] sm:px-6 sm:py-8 ${tone.hover}`}
             >
               {/* soft glow in the corner */}
               <span
@@ -71,7 +71,7 @@ export function StatsStrip({
               </span>
 
               {/* value */}
-              <dd className="relative order-2 mt-4 bg-gradient-to-r from-[#0A5FCF] to-[#2563EB] bg-clip-text text-2xl font-bold tracking-tight text-transparent sm:text-4xl">
+              <dd className="relative order-2 mt-4 bg-[#0b5fd0] bg-clip-text text-2xl font-bold tracking-tight text-transparent sm:text-4xl">
                 {s.value}
               </dd>
 
@@ -116,7 +116,7 @@ export function StepsSection({
           />
           {steps.map((s, i) => (
             <li key={s.title} className="relative flex gap-4 sm:gap-5">
-              <span className="relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#0A5FCF] to-[#2563EB] text-sm font-bold text-white shadow-[0_10px_24px_-10px_rgba(10,95,207,0.8)] ring-4 ring-slate-50">
+              <span className="relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#0b5fd0] text-sm font-bold text-white shadow-[0_10px_24px_-10px_rgba(11,95,208,0.8)] ring-4 ring-slate-50">
                 {i + 1}
               </span>
               <div className="min-w-0 flex-1 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
@@ -162,7 +162,7 @@ export function BenefitsSection({
             return (
               <li
                 key={b.title}
-                className={`group relative min-w-0 overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(10,33,80,0.04),0_18px_40px_-28px_rgba(10,33,80,0.25)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_28px_50px_-30px_rgba(10,95,207,0.4)] sm:p-7 ${tone.hover}`}
+                className={`group relative min-w-0 overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(4,27,85,0.04),0_18px_40px_-28px_rgba(4,27,85,0.25)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_28px_50px_-30px_rgba(11,95,208,0.4)] sm:p-7 ${tone.hover}`}
               >
                 <span
                   aria-hidden="true"
@@ -173,7 +173,7 @@ export function BenefitsSection({
                 >
                   <Icon size={22} strokeWidth={2} aria-hidden="true" />
                 </span>
-                <h3 className="relative mt-5 text-lg font-bold text-[#0A2150]">{b.title}</h3>
+                <h3 className="relative mt-5 text-lg font-bold text-[#041b55]">{b.title}</h3>
                 <p className="text-body relative mt-2 leading-7 text-slate-500">{b.text}</p>
               </li>
             );
@@ -194,7 +194,7 @@ export function BenefitsSection({
           >
             <CheckIcon />
             <div className="min-w-0">
-              <h3 className="text-base font-semibold text-[#0A2150]">{b.title}</h3>
+              <h3 className="text-base font-semibold text-[#041b55]">{b.title}</h3>
               <p className="text-body mt-1.5 text-slate-500">{b.text}</p>
             </div>
           </li>

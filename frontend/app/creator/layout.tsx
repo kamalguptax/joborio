@@ -8,7 +8,7 @@ import CreatorShell from "@/components/creator/CreatorShell";
 import { clearReferralCode, getReferralCode } from "@/lib/auth/referralStorage";
 import { getAuthToken } from "@/lib/auth/session";
 import { isOnboardingPending } from "@/lib/auth/onboardingFlag";
-import { homePathForUser, navigateTo, roleFlags } from "@/lib/auth/redirect";
+import { homePathForUser, navigateTo } from "@/lib/auth/redirect";
 
 export default function CreatorLayout({
   children,
@@ -36,7 +36,7 @@ export default function CreatorLayout({
         // Not a creator: every account type goes to its own place
         // (publisher -> publisher dashboard, brand -> employer dashboard,
         //  brand-new account -> creator onboarding).
-        if (roleFlags(u).isAdmin || !u.creator) {
+        if (!u.creator) {
           navigateTo(router, homePathForUser(u));
           return;
         }

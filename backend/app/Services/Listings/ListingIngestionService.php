@@ -97,16 +97,16 @@ class ListingIngestionService
      */
     private function loadFeedItems(): array
     {
-        if (! config('joborio.listings_ingest_enabled', true)) {
-            throw new InvalidArgumentException('Listing ingest is disabled (JOBORIO_LISTINGS_INGEST_ENABLED).');
+        if (! config('upclift.listings_ingest_enabled', true)) {
+            throw new InvalidArgumentException('Listing ingest is disabled (UPCLIFT_LISTINGS_INGEST_ENABLED).');
         }
 
-        $source = config('joborio.listings_ingest_source', 'file');
+        $source = config('upclift.listings_ingest_source', 'file');
 
         if ($source === 'url') {
-            $url = config('joborio.listings_ingest_url');
+            $url = config('upclift.listings_ingest_url');
             if (! $url) {
-                throw new InvalidArgumentException('JOBORIO_LISTINGS_INGEST_URL is not set.');
+                throw new InvalidArgumentException('UPCLIFT_LISTINGS_INGEST_URL is not set.');
             }
 
             $response = Http::timeout(30)->get($url);
@@ -116,7 +116,7 @@ class ListingIngestionService
 
             $items = $response->json();
         } else {
-            $path = config('joborio.listings_ingest_file');
+            $path = config('upclift.listings_ingest_file');
             if (! is_readable($path)) {
                 throw new InvalidArgumentException("Listings feed file not readable: {$path}");
             }

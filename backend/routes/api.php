@@ -91,6 +91,7 @@ use App\Http\Controllers\Api\V1\Public\FeedbackController;
 use App\Http\Controllers\Api\V1\Public\NewsletterController;
 use App\Http\Controllers\Api\V1\Public\ChatbotController;
 use App\Http\Controllers\Api\V1\Public\LeaderboardController;
+use App\Http\Controllers\Api\V1\Public\HomeHighlightsController;
 use App\Http\Controllers\Api\V1\Public\WebsiteTrackingController;
 use App\Http\Controllers\Api\V1\Public\XmlClickController;
 use App\Http\Controllers\Api\V1\Public\PprVerificationController;
@@ -99,11 +100,16 @@ use App\Http\Controllers\Api\V1\Webhooks\PprWebhookController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
-    Route::get('/health', fn () => response()->json(['ok' => true, 'service' => 'joborio-api']));
+    Route::get('/health', fn () => response()->json(['ok' => true, 'service' => 'upclift-api']));
     Route::get('/go/{code}', [XmlClickController::class, 'show'])
         ->where('code', '[A-Za-z0-9]+');
 
     Route::get('/niches', [NicheController::class, 'index']);
+    Route::get('/media/cover-presets', [\App\Http\Controllers\Api\V1\Public\MediaController::class, 'coverPresets']);
+    Route::get('/media/covers/{id}/{user?}', [\App\Http\Controllers\Api\V1\Public\MediaController::class, 'cover'])
+        ->where(['id' => '[a-z0-9_-]+', 'user' => '[0-9]+']);
+    Route::get('/media/{path}', [\App\Http\Controllers\Api\V1\Public\MediaController::class, 'file'])
+        ->where('path', '(avatars|covers)/.+');
     Route::get('/job-masters/filters', [JobMasterController::class, 'filters']);
     Route::get('/listings', [ListingController::class, 'index']);
     Route::get('/listings/map-points', [MapsController::class, 'listingPoints']);
@@ -120,6 +126,7 @@ Route::prefix('v1')->group(function () {
     Route::get('/public/creators/{handle}', [CreatorPageController::class, 'show'])
         ->where('handle', '[A-Za-z0-9_\\-]+');
     Route::get('/public/leaderboard', [LeaderboardController::class, 'index']);
+    Route::get('/public/home-highlights', [HomeHighlightsController::class, 'index']);
 
     Route::post('/feedback', [FeedbackController::class, 'store'])
         ->middleware('throttle:5,1');
@@ -147,6 +154,8 @@ Route::prefix('v1')->group(function () {
 
     Route::post('/auth/register', [AuthController::class, 'register']);
     Route::post('/auth/login', [AuthController::class, 'login']);
+    Route::post('/auth/admin/login', [AuthController::class, 'adminLogin'])
+        ->middleware('throttle:10,1');
 
     Route::get('/auth/captcha', [BrandAuthController::class, 'captcha']);
     Route::post('/auth/brand/register', [BrandAuthController::class, 'register']);
@@ -331,11 +340,14 @@ Route::prefix('v1')->group(function () {
             Route::put('/settings/password', [PublisherSettingsController::class, 'updatePassword'])
                 ->middleware('throttle:10,1');
             Route::post('/settings/sessions/revoke-others', [PublisherSettingsController::class, 'revokeOtherSessions']);
+            Route::get('/notifications', [NotificationController::class, 'index']);
+            Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead']);
+            Route::post('/notifications/{userNotification}/read', [NotificationController::class, 'markRead']);
             Route::get('/team', [PublisherTeamController::class, 'index']);
             Route::post('/team/managers', [PublisherTeamController::class, 'inviteManager']);
         });
 
-        Route::middleware('role:admin')->prefix('admin')->group(function () {
+        Route::middleware(['role:admin', 'admin.session'])->prefix('admin')->group(function () {
             Route::get('/overview', [AdminDashboardController::class, 'overview']);
             Route::get('/users', [AdminUserController::class, 'index']);
             Route::post('/users/bulk-approve', [AdminUserController::class, 'bulkApprove']);

@@ -18,6 +18,11 @@ import {
 import { fetchMe } from "@/lib/api/auth";
 import type { SyndicatedJob } from "@/lib/api/syndication";
 import { fetchPublicXmlJobs } from "@/lib/syndication/publicXmlFeed";
+import {
+  jobMatchesPrefTerm,
+  jobPrefHaystack,
+  prefSearchQuery,
+} from "@/lib/jobs/prefMatch";
 import { shareJobUrl } from "@/lib/tracking/subid";
 import { rememberPublicCode } from "@/lib/auth/session";
 import {
@@ -27,7 +32,10 @@ import {
 import { companyName } from "@/lib/jobs/companyName";
 import { formatMoney } from "@/lib/money";
 import ShareLinkButton from "@/components/share/ShareLinkButton";
-import { syndicatedJobPath } from "@/lib/staticExport";
+import JobDetailModal, {
+  type DetailSection,
+  type JobDetail,
+} from "@/components/campaigns/JobDetailModal";
 import PageHeader from "@/components/layout/PageHeader";
 import {
   emptyFilterState,
@@ -133,6 +141,238 @@ function rateLabel(model: string) {
   return "application";
 }
 
+/** "2026-12-31 00:00:00" → "31 Dec 2026"; anything unparseable is shown as written. */
+function formatFeedDate(value?: string | null): string {
+  const raw = (value ?? "").trim();
+  if (!raw) return "";
+  const parsed = Date.parse(raw.includes("T") ? raw : raw.replace(" ", "T"));
+  if (Number.isNaN(parsed)) return raw;
+  return new Date(parsed).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function campaignRateUsd(program: CreatorCampaignRow["program"], model: string): number {
+  const fromProgram = Number(program.rate_usd ?? 0);
+  if (fromProgram > 0) return fromProgram;
+  const listing = program.listing as
+    | {
+        ppc_rate_usd?: string | number | null;
+        ppr_rate_usd?: string | number | null;
+        ppa_rate_usd?: string | number | null;
+      }
+    | undefined;
+  if (!listing) return fromProgram;
+  if (model === "ppr") return Number(listing.ppr_rate_usd ?? 0);
+  if (model === "ppa") return Number(listing.ppa_rate_usd ?? 0);
+  return Number(listing.ppc_rate_usd ?? listing.ppr_rate_usd ?? listing.ppa_rate_usd ?? 0);
+}
+
+type LooseRecord = Record<string, unknown>;
+
+function asRecord(value: unknown): LooseRecord {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as LooseRecord)
+    : {};
+}
+
+function str(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (Array.isArray(value)) return value.map(str).filter(Boolean).join(", ");
+  if (typeof value === "object") return "";
+  return String(value).trim();
+}
+
+/** "a\nb; c" → ["a", "b", "c"] — for bullet lists typed into a textarea. */
+function toLines(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map(str).filter(Boolean);
+  return str(value)
+    .split(/\r?\n|;/)
+    .map((v) => v.replace(/^[\s•\-–*]+/, "").trim())
+    .filter(Boolean);
+}
+
+function prettyLabel(key: string): string {
+  const spaced = key.replace(/[_-]+/g, " ").trim();
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+function pairsFrom(obj: LooseRecord, skip: string[] = []): Array<{ label: string; value: string }> {
+  return Object.entries(obj)
+    .filter(([k]) => !skip.includes(k))
+    .map(([k, v]) => ({ label: prettyLabel(k), value: str(v) }))
+    .filter((p) => p.value);
+}
+
+function formatSalaryRange(min: unknown, max: unknown): string {
+  const lo = Number(min ?? 0);
+  const hi = Number(max ?? 0);
+  if (lo > 0 && hi > 0) return `${lo.toLocaleString()} – ${hi.toLocaleString()}`;
+  if (hi > 0) return `Up to ${hi.toLocaleString()}`;
+  if (lo > 0) return `From ${lo.toLocaleString()}`;
+  return "";
+}
+
+/** Everything a creator should see about a campaign, built from what the API already sends. */
+function buildCampaignDetail(
+  p: CreatorCampaignRow["program"],
+  model: string,
+): Pick<JobDetail, "company" | "location" | "facts" | "description" | "sections"> {
+  const listing = asRecord(p.listing);
+  const employer = asRecord(p.employer);
+  const wizard = asRecord(p.wizard_payload);
+  const guide = asRecord(wizard.guidelines);
+  const audience = asRecord(wizard.audience_filters);
+  const quality = asRecord(wizard.quality);
+  const tracking = asRecord(wizard.tracking);
+  const categoryFields = asRecord(wizard.category_fields);
+
+  const company =
+    str(employer.trading_name) || str(employer.company_name) || str(listing.company_name);
+  const location =
+    str(listing.location_label) ||
+    (listing.is_remote ? "Remote" : "") ||
+    str(p.target_countries);
+
+  // Description: program text first, then anything extra — without repeating itself.
+  const parts: string[] = [];
+  const addPart = (v: unknown) => {
+    const t = str(v);
+    if (!t) return;
+    if (parts.some((x) => x.includes(t) || t.includes(x))) {
+      // keep the longer one
+      const i = parts.findIndex((x) => x.includes(t) || t.includes(x));
+      if (t.length > parts[i].length) parts[i] = t;
+      return;
+    }
+    parts.push(t);
+  };
+  // The saved `description` can be cut short, so prefer the untouched wizard answers.
+  const wizardForm = asRecord(wizard.form);
+  const fromForm = [
+    "Approved campaign description",
+    "Job description",
+    "Course description",
+    "Description",
+  ].map((k) => str(wizardForm[k]));
+  if (fromForm.some(Boolean)) {
+    fromForm.forEach(addPart);
+  } else {
+    addPart(p.description);
+  }
+  addPart(guide.description);
+  addPart(listing.description);
+  const brief = str(p.engage_brief);
+
+  const startsAt = formatFeedDate(str(p.starts_at));
+  const endsAt = formatFeedDate(str(p.ends_at) || str(guide.expiry) || str(listing.expires_at));
+
+  const facts: JobDetail["facts"] = [
+    { label: "Starts", value: startsAt },
+    { label: "Category", value: str(p.brand_category) || str(listing.category) },
+    { label: "Experience", value: str(listing.experience_level) },
+    { label: "Salary", value: formatSalaryRange(listing.salary_min, listing.salary_max) },
+    { label: "Ends", value: endsAt },
+    { label: "Creator tier", value: str(p.min_trust_tier) },
+  ];
+
+  const sections: DetailSection[] = [];
+
+  const selling = toLines(guide.selling_points);
+  if (selling.length) {
+    sections.push({ title: "Key selling points", kind: "highlights", items: selling });
+  }
+
+  const actions = toLines(p.engagement_actions).map(prettyLabel);
+  const promoteItems = [
+    ...toLines(guide.promotional_language).map((t) => `Use this wording: ${t}`),
+    ...actions.map((a) => `${a} the post`),
+  ];
+  const postUrl = str(p.post_url);
+  const landing = str(guide.landing_page_url);
+  if (brief || promoteItems.length || postUrl || landing) {
+    sections.push({
+      title: "How to promote",
+      kind: "promote",
+      text: brief,
+      items: promoteItems,
+      link: postUrl
+        ? { label: "Open the post", url: postUrl }
+        : landing
+          ? { label: "View landing page", url: landing }
+          : undefined,
+    });
+  }
+
+  const audienceTypes = toLines(wizard.audience_types);
+  const audiencePairs = pairsFrom(audience, [
+    "excluded_locations",
+    "excluded_audience",
+    "mandatory_eligibility",
+  ]);
+  if (audienceTypes.length || audiencePairs.length) {
+    sections.push({
+      title: "Who this is for",
+      kind: "audience",
+      items: audienceTypes,
+      pairs: audiencePairs,
+    });
+  }
+
+  const mustHave = [
+    ...toLines(audience.mandatory_eligibility),
+    ...toLines(p.qualification_rules),
+  ];
+  const leadFields = toLines(p.required_fields ?? quality.mandatory_lead_fields);
+  const rulePairs = [
+    { label: "Conversion window", value: str(quality.conversion_window) },
+    { label: "Attribution window", value: str(tracking.attribution_window) },
+    { label: "Duplicates", value: str(quality.duplicate_policy) },
+    { label: "Existing applicants", value: str(quality.existing_applicant_policy) },
+    { label: "Lead details needed", value: leadFields.join(", ") },
+  ].filter((x) => x.value);
+  if (mustHave.length || rulePairs.length) {
+    sections.push({
+      title: model === "ppc" ? "Click rules" : "What counts as a valid result",
+      kind: "rules",
+      items: mustHave,
+      pairs: rulePairs,
+    });
+  }
+
+  const avoid = [
+    ...toLines(guide.prohibited_claims).map((t) => `Don't claim: ${t}`),
+    ...toLines(audience.excluded_audience).map((t) => `Don't target: ${t}`),
+    ...toLines(audience.excluded_locations).map((t) => `Not for: ${t}`),
+  ];
+  if (avoid.length) {
+    sections.push({ title: "Please avoid", kind: "avoid", tone: "warn", items: avoid });
+  }
+
+  // Skip fields whose text is already shown in the description above.
+  const categoryPairs = pairsFrom(categoryFields).filter(
+    (pair) => !parts.some((x) => x.includes(pair.value)),
+  );
+  if (categoryPairs.length) {
+    sections.push({ title: "More details", kind: "notes", pairs: categoryPairs });
+  }
+
+  const notes = [...toLines(guide.disclaimers), ...toLines(guide.legal_notes)];
+  if (notes.length) {
+    sections.push({ title: "Disclaimers", kind: "notes", tone: "info", items: notes });
+  }
+
+  return {
+    company,
+    location,
+    facts,
+    description: parts.join("\n\n"),
+    sections,
+  };
+}
+
 function campaignListingId(program: CreatorCampaignRow["program"]): number {
   const nested = Number(program.listing?.id ?? 0);
   if (nested > 0) return nested;
@@ -151,102 +391,6 @@ function cleanPrefList(values: string[] | undefined): string[] {
     out.push(t);
   }
   return out;
-}
-
-/**
- * Words that mean a preference term. Must stay aligned with API search +
- * client filter so chip counts and the job list never disagree.
- */
-function prefNeedles(term: string): string[] {
-  const key = term.trim().toLowerCase().replace(/[_/]+/g, " ");
-  const map: Record<string, string[]> = {
-    engineering: ["engineer", "engineering"],
-    marketing: ["marketing", "marketer"],
-    sales: ["sales", "seller", "business development"],
-    technology: ["technology", "software", "developer", "engineer", "tech", "it "],
-    finance: ["finance", "financial", "accountant", "accounting"],
-    accounting: ["account", "accounting", "accountant"],
-    healthcare: ["health", "nurse", "medical", "clinical", "healthcare"],
-    education: ["education", "teacher", "tutor", "academic", "school", "college"],
-    "e-commerce": [
-      "e-commerce",
-      "ecommerce",
-      "e commerce",
-      "retail",
-      "marketplace",
-      "shopify",
-      "amazon",
-    ],
-    ecommerce: [
-      "e-commerce",
-      "ecommerce",
-      "e commerce",
-      "retail",
-      "marketplace",
-    ],
-    "content writing": ["content", "copywrit", "writer", "writing", "blog"],
-    "data & analytics": ["data", "analytics", "analyst", "bi ", "sql"],
-    "data analyst": ["data analyst", "analytics", "analyst"],
-    devops: ["devops", "sre", "kubernetes", "docker", "ci/cd"],
-    "customer support": ["support", "customer success", "helpdesk", "bpo"],
-    "business development": ["business development", "bdm", "bde", "sales"],
-    design: ["design", "designer", "ui", "ux"],
-    hr: ["hr", "recruiter", "talent", "human resources"],
-    qa: ["qa", "quality", "tester", "test engineer", "assurance"],
-    quality: ["qa", "quality", "tester", "test engineer", "assurance"],
-  };
-  if (map[key]) return map[key];
-  // Also try without spaces/hyphens (E-commerce → ecommerce).
-  const compact = key.replace(/[\s-]+/g, "");
-  if (map[compact]) return map[compact];
-  const parts = key.split(/\s+/).filter((p) => p.length >= 3);
-  return parts.length > 0 ? [key, ...parts] : [key];
-}
-
-/** API search string biased toward preference needles. */
-function prefSearchQuery(term: string): string {
-  const needles = prefNeedles(term);
-  return needles[0] || term.trim();
-}
-
-/** Same fields the syndication API uses for `search`. */
-function jobPrefHaystack(job: {
-  title?: string | null;
-  company?: string | null;
-  category?: string | null;
-  jobtype?: string | null;
-  location?: string | null;
-  location_label?: string | null;
-  description_text?: string | null;
-}): string {
-  return [
-    job.title,
-    job.company,
-    job.category,
-    job.jobtype,
-    job.location,
-    job.location_label,
-    job.description_text,
-  ]
-    .filter(Boolean)
-    .join(" ")
-    .toLowerCase();
-}
-
-function jobMatchesPrefTerm(
-  job: {
-    title?: string | null;
-    company?: string | null;
-    category?: string | null;
-    jobtype?: string | null;
-    location?: string | null;
-    location_label?: string | null;
-    description_text?: string | null;
-  },
-  term: string,
-): boolean {
-  const hay = jobPrefHaystack(job);
-  return prefNeedles(term).some((n) => hay.includes(n.toLowerCase()));
 }
 
 function jobMatchesAnyPref(
@@ -272,6 +416,10 @@ export default function CreatorCampaignsPage() {
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [copiedXml, setCopiedXml] = useState<string | null>(null);
   const [copiedCampaign, setCopiedCampaign] = useState<number | null>(null);
+  const [detail, setDetail] = useState<
+    { kind: "xml"; job: SyndicatedJob } | { kind: "campaign"; row: CreatorCampaignRow } | null
+  >(null);
+  const closeDetail = useCallback(() => setDetail(null), []);
   const [trackUrls, setTrackUrls] = useState<Record<number, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [xmlError, setXmlError] = useState<string | null>(null);
@@ -773,8 +921,59 @@ export default function CreatorCampaignsPage() {
     }
   };
 
+  const detailView: JobDetail | null = (() => {
+    if (!detail) return null;
+    if (detail.kind === "xml") {
+      const job = detail.job;
+      const cat = mapOpportunityCategory(
+        job.category,
+        job.jobtype,
+        job.title,
+        job.description_text,
+      );
+      return {
+        title: job.title,
+        badges: [
+          cat === "course" ? "Course" : cat === "tools" ? "Tools" : "Job",
+          job.jobtype,
+        ].filter(Boolean),
+        company: companyName(job.company, "Company"),
+        location: job.location_label || job.location || "Remote",
+        posted: postedAgo(job.publishdate).replace(/^Posted\s+/i, ""),
+        rate: formatMoney(Number(job.ppc_rate_usd ?? DEFAULT_PPC_RATE)),
+        rateUnit: "per click",
+        facts: [
+          { label: "Job type", value: job.jobtype },
+          { label: "Category", value: job.category },
+          { label: "Salary", value: job.salary },
+          { label: "Experience", value: job.experience },
+          { label: "Education", value: job.education },
+          { label: "Expires", value: formatFeedDate(job.expirydate) },
+        ],
+        description: job.description_text,
+        descriptionHtml: job.description_html,
+        shareUrl: publicCode ? shareJobUrl(publicCode, job.reference_id) : "",
+        onShare: () => trackXml(job),
+      };
+    }
+    const { row } = detail;
+    const p = row.program;
+    const model = String(p.pricing_model ?? "ppc").toLowerCase();
+    const extra = buildCampaignDetail(p, model);
+    return {
+      title: p.title,
+      badges: [model.toUpperCase(), String(p.promotion_type ?? "job").replace(/_/g, " ")],
+      rate: formatMoney(campaignRateUsd(p, model)),
+      rateUnit: `per ${rateLabel(model)}`,
+      ...extra,
+      shareUrl: trackUrls[p.id] ?? "",
+      onShare: () => ensureJoined(p.id, row.joined),
+    };
+  })();
+
   return (
     <>
+      {detailView ? <JobDetailModal detail={detailView} onClose={closeDetail} /> : null}
       <PageHeader title="Campaigns" />
       <div className="mb-8">
         <p className="mt-2 max-w-2xl text-slate-500">
@@ -819,7 +1018,7 @@ export default function CreatorCampaignsPage() {
                 onClick={() => setTab(item.id)}
                 className={`rounded-full px-4 py-2 text-xs font-bold transition ${
                   active
-                    ? "bg-gradient-to-r from-blue-600 to-purple-600 text-white"
+                    ? "bg-blue-600 text-white"
                     : "border border-slate-200 bg-slate-50 text-slate-600 hover:border-purple-200"
                 }`}
               >
@@ -839,7 +1038,7 @@ export default function CreatorCampaignsPage() {
                 Filter by Preferences
               </p>
               <Link
-                href="/creator/job-preferences"
+                href="/creator/profile?tab=preferences"
                 className="text-xs font-semibold text-purple-600 hover:underline"
               >
                 Edit preferences →
@@ -852,7 +1051,7 @@ export default function CreatorCampaignsPage() {
                 disabled={xmlLoading}
                 className={`rounded-full px-3 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
                   prefFilter === ""
-                    ? "bg-[#172b63] text-white"
+                    ? "bg-[#2a4570] text-white"
                     : "border border-slate-200 bg-slate-50 text-slate-600 hover:border-purple-200"
                 }`}
               >
@@ -910,7 +1109,7 @@ export default function CreatorCampaignsPage() {
           <p className="mt-3 rounded-xl border border-dashed border-slate-200 px-3 py-2 text-sm text-slate-500">
             No industry/keywords saved yet.{" "}
             <Link
-              href="/creator/job-preferences"
+              href="/creator/profile?tab=preferences"
               className="font-semibold text-purple-600 underline"
             >
               Set them in Preferences
@@ -922,7 +1121,7 @@ export default function CreatorCampaignsPage() {
           {activeFilterFields.map((field) => (
             <label
               key={field.key}
-              className="block text-xs font-semibold text-[#172b63]"
+              className="block text-xs font-semibold text-[#2a4570]"
             >
               {field.label}
               <select
@@ -933,7 +1132,7 @@ export default function CreatorCampaignsPage() {
                     [field.key]: e.target.value,
                   }))
                 }
-                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-[#172b63] outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10"
+                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-[#2a4570] outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10"
               >
                 {field.options.map((opt) => (
                   <option key={opt.id} value={opt.id}>
@@ -943,13 +1142,13 @@ export default function CreatorCampaignsPage() {
               </select>
             </label>
           ))}
-          <label className="block text-xs font-semibold text-[#172b63] sm:col-span-2 lg:col-span-1 xl:col-span-2">
+          <label className="block text-xs font-semibold text-[#2a4570] sm:col-span-2 lg:col-span-1 xl:col-span-2">
             Search
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Title, company, campaign…"
-              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-[#172b63] outline-none placeholder:text-slate-400 focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10"
+              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-[#2a4570] outline-none placeholder:text-slate-400 focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10"
             />
           </label>
         </div>
@@ -982,7 +1181,7 @@ export default function CreatorCampaignsPage() {
                             {promo}
                           </span>
                         </div>
-                        <h3 className="mt-3 line-clamp-2 font-bold text-[#172b63]">
+                        <h3 className="mt-3 line-clamp-2 font-bold text-[#2a4570]">
                           {p.title}
                         </h3>
                         <p className="mt-2 text-sm font-semibold text-purple-600">
@@ -1016,18 +1215,20 @@ export default function CreatorCampaignsPage() {
                           </span>
                         </p>
                         <div className="mt-auto flex flex-wrap gap-2 pt-4">
-                          <Link
-                            href="/creator/campaigns"
-                            className="inline-flex h-8 items-center justify-center rounded-full border border-slate-200 bg-white px-3 text-xs font-bold leading-none text-[#172b63]"
+                          <button
+                            type="button"
+                            onClick={() => setDetail({ kind: "campaign", row })}
+                            className="inline-flex h-8 items-center justify-center rounded-full border border-slate-200 bg-white px-3 text-xs font-bold leading-none text-[#2a4570] transition hover:border-violet-200 hover:text-violet-700"
                           >
                             View more
-                          </Link>
+                          </button>
                           {url ? (
                             <ShareLinkButton
                               url={url}
                               title={p.title}
+                              urlOnly
                               onShare={() => ensureJoined(p.id, row.joined)}
-                              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-bold leading-none text-[#172b63]"
+                              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-bold leading-none text-[#2a4570]"
                             />
                           ) : null}
                           <button
@@ -1039,7 +1240,7 @@ export default function CreatorCampaignsPage() {
                               setCopiedCampaign(p.id);
                               setTimeout(() => setCopiedCampaign(null), 2000);
                             }}
-                            className="inline-flex items-center gap-1 rounded-full bg-[#172b63] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+                            className="inline-flex items-center gap-1 rounded-full bg-[#2a4570] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
                           >
                             {copiedCampaign === p.id ? (
                               <>
@@ -1085,7 +1286,7 @@ export default function CreatorCampaignsPage() {
                           </span>
                         ) : null}
                       </div>
-                      <h3 className="mt-3 line-clamp-2 font-bold text-[#172b63]">
+                      <h3 className="mt-3 line-clamp-2 font-bold text-[#2a4570]">
                         {job.title}
                       </h3>
                       <p className="mt-2 text-sm font-semibold text-purple-600">
@@ -1099,19 +1300,23 @@ export default function CreatorCampaignsPage() {
                         {job.location_label || job.location || "Remote"}
                       </p>
                       <div className="mt-auto flex flex-wrap gap-2 pt-4">
-                        <Link
-                          href={syndicatedJobPath(job.reference_id)}
-                          onClick={() => trackXml(job)}
-                          className="inline-flex h-8 items-center justify-center rounded-full border border-slate-200 bg-white px-3 text-xs font-bold leading-none text-[#172b63]"
+                        <button
+                          type="button"
+                          onClick={() => {
+                            trackXml(job);
+                            setDetail({ kind: "xml", job });
+                          }}
+                          className="inline-flex h-8 items-center justify-center rounded-full border border-slate-200 bg-white px-3 text-xs font-bold leading-none text-[#2a4570] transition hover:border-violet-200 hover:text-violet-700"
                         >
                           View more
-                        </Link>
+                        </button>
                         {shareUrl ? (
                           <ShareLinkButton
                             url={shareUrl}
                             title={job.title}
+                            urlOnly
                             onShare={() => trackXml(job)}
-                            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-bold leading-none text-[#172b63]"
+                            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-bold leading-none text-[#2a4570]"
                           />
                         ) : null}
                         <button
@@ -1123,7 +1328,7 @@ export default function CreatorCampaignsPage() {
                             setCopiedXml(job.reference_id);
                             setTimeout(() => setCopiedXml(null), 2000);
                           }}
-                          className="inline-flex items-center gap-1 rounded-full bg-[#172b63] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+                          className="inline-flex items-center gap-1 rounded-full bg-[#2a4570] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
                         >
                           {copiedXml === job.reference_id ? (
                             <>
@@ -1161,7 +1366,7 @@ export default function CreatorCampaignsPage() {
             <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
               {xmlError}{" "}
               <Link
-                href="/creator/job-preferences"
+                href="/creator/profile?tab=preferences"
                 className="font-semibold underline"
               >
                 Update preferences
@@ -1171,7 +1376,7 @@ export default function CreatorCampaignsPage() {
             <p className="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-500">
               No campaigns match these filters.{" "}
               <Link
-                href="/creator/job-preferences"
+                href="/creator/profile?tab=preferences"
                 className="font-semibold text-purple-600 underline"
               >
                 Update preferences
@@ -1230,7 +1435,7 @@ export default function CreatorCampaignsPage() {
                         </span>
                       ) : null}
                     </div>
-                    <h2 className="mt-3 line-clamp-2 font-bold text-[#172b63]">
+                    <h2 className="mt-3 line-clamp-2 font-bold text-[#2a4570]">
                       {listing.title}
                     </h2>
                     <p className="mt-2 text-sm text-slate-500">
@@ -1264,11 +1469,11 @@ export default function CreatorCampaignsPage() {
                         <EyeOff size={14} />
                         {is_hidden ? "Show" : "Hide"}
                       </button>
-                      <ShareLinkButton url={tracked_url} title={listing.title} />
+                      <ShareLinkButton url={tracked_url} title={listing.title} urlOnly />
                       <button
                         type="button"
                         onClick={() => copy(tracked_url, listing.id)}
-                        className="inline-flex items-center gap-1 rounded-full bg-[#172b63] px-3 py-1.5 text-xs font-bold text-white"
+                        className="inline-flex items-center gap-1 rounded-full bg-[#2a4570] px-3 py-1.5 text-xs font-bold text-white"
                       >
                         {copiedId === listing.id ? (
                           <>

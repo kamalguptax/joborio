@@ -13,7 +13,7 @@ use Throwable;
 class JobrapidoFeedService
 {
     /** Bumped when payload shape / parser changes so stale empty caches are ignored. */
-    private const MERGED_CACHE_KEY = 'syndication:merged:v3';
+    private const MERGED_CACHE_KEY = 'syndication:merged:v4';
 
     /**
      * @return array{jobs: list<array<string, mixed>>, source: array<string, mixed>}
@@ -22,7 +22,7 @@ class JobrapidoFeedService
     {
         $this->ensureDefaultFeedFromConfig();
 
-        $ttl = (int) config('joborio.jobrapido_feed_cache_seconds', 900);
+        $ttl = (int) config('upclift.jobrapido_feed_cache_seconds', 900);
         $cached = $this->cache()->get(self::MERGED_CACHE_KEY);
         if ($this->isUsableCachePayload($cached)) {
             return $cached;
@@ -42,12 +42,14 @@ class JobrapidoFeedService
         $this->cache()->forget(self::MERGED_CACHE_KEY);
         SyndicationFeed::query()->pluck('id')->each(function (int $id) {
             $this->cache()->forget($this->feedCacheKey($id));
+            $this->cache()->forget($this->cooldownCacheKey($id));
         });
     }
 
     public function clearFeedCache(SyndicationFeed $feed): void
     {
         $this->cache()->forget($this->feedCacheKey($feed->id));
+        $this->cache()->forget($this->cooldownCacheKey($feed->id));
         $this->cache()->forget(self::MERGED_CACHE_KEY);
     }
 
@@ -79,19 +81,25 @@ class JobrapidoFeedService
 
     private function cache(): Repository
     {
-        $store = (string) config('joborio.jobrapido_feed_cache_store', 'file');
+        $store = (string) config('upclift.jobrapido_feed_cache_store', 'file');
 
         return Cache::store($store);
     }
 
     private function feedCacheKey(int $feedId): string
     {
-        return 'syndication:feed:'.$feedId.':v2';
+        return 'syndication:feed:'.$feedId.':v3';
     }
 
     private function lastGoodCacheKey(int $feedId): string
     {
-        return 'syndication:feed:'.$feedId.':last_good:v2';
+        return 'syndication:feed:'.$feedId.':last_good:v3';
+    }
+
+    /** Set after a failed download so we stop hammering the remote feed (HTTP 429). */
+    private function cooldownCacheKey(int $feedId): string
+    {
+        return 'syndication:feed:'.$feedId.':cooldown:v1';
     }
 
     /**
@@ -124,7 +132,7 @@ class JobrapidoFeedService
 
     private function ensureDefaultFeedFromConfig(): void
     {
-        $url = (string) config('joborio.jobrapido_feed_url');
+        $url = (string) config('upclift.jobrapido_feed_url');
         if ($url === '') {
             return;
         }
@@ -159,9 +167,9 @@ class JobrapidoFeedService
             'job_xpath' => '//job',
             'country_code' => 'IN',
             'is_active' => true,
-            'use_sample_when_empty' => (bool) config('joborio.jobrapido_feed_use_sample_when_empty', true),
-            'sample_path' => is_readable((string) config('joborio.jobrapido_feed_sample_path'))
-                ? (string) config('joborio.jobrapido_feed_sample_path')
+            'use_sample_when_empty' => (bool) config('upclift.jobrapido_feed_use_sample_when_empty', true),
+            'sample_path' => is_readable((string) config('upclift.jobrapido_feed_sample_path'))
+                ? (string) config('upclift.jobrapido_feed_sample_path')
                 : null,
             'sort_order' => 0,
         ]);
@@ -261,11 +269,80 @@ class JobrapidoFeedService
     }
 
     /**
+     * Keep our own copy of the jobs (default 15 days) so a remote 429 never empties the site.
+     *
+     * @param  list<array<string, mixed>>  $jobs
+     */
+    private function saveJobsCopy(SyndicationFeed $feed, array $jobs): void
+    {
+        try {
+            app(SyndicatedJobStore::class)->store((int) $feed->id, $jobs);
+        } catch (Throwable $e) {
+            // Table missing (migration not run) or DB hiccup — never break the live feed for this.
+            report($e);
+        }
+    }
+
+    /**
+     * Saved jobs still inside the retention window, shaped like a feed payload.
+     *
+     * @return array{jobs: list<array<string, mixed>>, source: array<string, mixed>}|null
+     */
+    private function savedJobsPayload(SyndicationFeed $feed, string $error): ?array
+    {
+        try {
+            $store = app(SyndicatedJobStore::class);
+            $jobs = $store->active((int) $feed->id);
+        } catch (Throwable) {
+            return null;
+        }
+
+        if ($jobs === []) {
+            return null;
+        }
+
+        return [
+            'jobs' => $jobs,
+            'source' => [
+                'url' => $feed->feed_url,
+                'publisher' => null,
+                'lastbuilddate' => null,
+                'error' => $error,
+                'stale' => true,
+                'saved_copy' => true,
+                'feed_note' => 'Live feed unavailable ('.$error.'). Showing '.count($jobs)
+                    .' saved jobs (kept '.$store->retentionDays().' days, expired jobs hidden).',
+            ],
+        ];
+    }
+
+    /**
+     * Import a downloaded XML file (when the remote feed is blocking us) and save the jobs.
+     *
+     * @return array{parsed: int, saved: int}
+     */
+    public function importFromFile(SyndicationFeed $feed, string $path): array
+    {
+        $parsed = $this->parseJobsFromXmlFile($path, $feed);
+        $jobs = $parsed['jobs'];
+        $saved = $jobs === [] ? 0 : app(SyndicatedJobStore::class)->store((int) $feed->id, $jobs);
+
+        $this->clearFeedCache($feed);
+
+        return ['parsed' => count($jobs), 'saved' => $saved];
+    }
+
+    public function purgeSavedJobs(): int
+    {
+        return app(SyndicatedJobStore::class)->purge();
+    }
+
+    /**
      * @return array{jobs: list<array<string, mixed>>, source: array<string, mixed>}
      */
     private function loadSingleFeed(SyndicationFeed $feed, bool $forceFresh): array
     {
-        $ttl = (int) config('joborio.jobrapido_feed_cache_seconds', 900);
+        $ttl = (int) config('upclift.jobrapido_feed_cache_seconds', 900);
         $key = $this->feedCacheKey($feed->id);
 
         if (! $forceFresh) {
@@ -275,14 +352,72 @@ class JobrapidoFeedService
             }
         }
 
+        $cooldownKey = $this->cooldownCacheKey($feed->id);
+        $lastGoodKey = $this->lastGoodCacheKey($feed->id);
+
+        // A recent download failed (e.g. WhatJobs HTTP 429). Do not hit the remote feed
+        // again on every API request — that keeps the rate limit alive. Serve the last
+        // good snapshot if we have one, otherwise an empty payload that explains why.
+        if (! $forceFresh) {
+            $cooling = $this->cache()->get($cooldownKey);
+            if ($cooling !== null) {
+                $coolingError = is_string($cooling) ? $cooling : 'COOLDOWN';
+                $saved = $this->savedJobsPayload($feed, $coolingError);
+                if ($saved !== null) {
+                    return $saved;
+                }
+
+                $lastGood = $this->cache()->get($lastGoodKey);
+                if ($this->isUsableCachePayload($lastGood) && count($lastGood['jobs']) > 0) {
+                    $lastGood['source']['stale'] = true;
+                    $lastGood['source']['error'] = is_string($cooling) ? $cooling : 'COOLDOWN';
+
+                    return $lastGood;
+                }
+
+                return $this->mergeSampleIfNeeded($feed, [
+                    'jobs' => [],
+                    'source' => [
+                        'url' => $feed->feed_url,
+                        'publisher' => null,
+                        'lastbuilddate' => null,
+                        'error' => is_string($cooling) && $cooling !== '' ? $cooling : 'COOLDOWN',
+                        'cooldown' => true,
+                    ],
+                ]);
+            }
+
+            // Short guard so parallel requests do not all start a 40MB download at once.
+            $this->cache()->put($cooldownKey, 'FETCH_IN_PROGRESS', 90);
+        }
+
         $payload = $this->fetchAndParseForFeed($feed);
 
         if (count($payload['jobs']) > 0) {
+            $this->cache()->forget($cooldownKey);
+            $this->saveJobsCopy($feed, $payload['jobs']);
             $this->cache()->put($key, $payload, $ttl);
             // Keep a longer-lived snapshot so HTTP 429 does not wipe the API for an hour.
             $this->cache()->put($this->lastGoodCacheKey($feed->id), $payload, 86400 * 7);
 
             return $payload;
+        }
+
+        // Failed or empty download: back off for 10 minutes (30 for rate limits).
+        $failure = (string) ($payload['source']['error'] ?? '');
+        if (! $forceFresh && $failure !== '') {
+            $this->cache()->put(
+                $cooldownKey,
+                $failure,
+                in_array($failure, ['HTTP_429', 'CLOUDFLARE_BLOCKED'], true) ? 1800 : 600,
+            );
+        } elseif (! $forceFresh) {
+            $this->cache()->forget($cooldownKey);
+        }
+
+        $saved = $this->savedJobsPayload($feed, $failure !== '' ? $failure : 'EMPTY_FEED');
+        if ($saved !== null) {
+            return $saved;
         }
 
         $lastGood = $this->cache()->get($this->lastGoodCacheKey($feed->id));
@@ -312,7 +447,7 @@ class JobrapidoFeedService
             'lastbuilddate' => null,
         ];
 
-        $tmp = tempnam(sys_get_temp_dir(), 'joborio_feed_');
+        $tmp = tempnam(sys_get_temp_dir(), 'upclift_feed_');
         if ($tmp === false) {
             $payload = $this->mergeSampleIfNeeded($feed, [
                 'jobs' => [],
@@ -327,7 +462,7 @@ class JobrapidoFeedService
             // Stream the ~40MB WhatJobs XML to disk — do not hold the body in PHP memory.
             $response = Http::timeout(180)
                 ->withHeaders([
-                    'User-Agent' => 'Mozilla/5.0 (compatible; JobOrioFeedBot/1.0; +https://joborio.sevenapps.in)',
+                    'User-Agent' => 'Mozilla/5.0 (compatible; UpcliftFeedBot/1.0; +https://upclift.sevenapps.in)',
                     'Accept' => 'application/xml,text/xml,*/*;q=0.8',
                     'Accept-Language' => 'en-IN,en;q=0.9',
                 ])
@@ -471,7 +606,7 @@ class JobrapidoFeedService
         }
 
         $samplePath = $feed->sample_path
-            ?: (string) config('joborio.jobrapido_feed_sample_path');
+            ?: (string) config('upclift.jobrapido_feed_sample_path');
 
         if (! is_readable($samplePath)) {
             $payload['source']['feed_note'] = 'Live feed empty; no sample file configured.';
@@ -629,10 +764,12 @@ class JobrapidoFeedService
 
         $referenceId = $feed->slug.':'.$referenceId;
 
-        // Keep short snippets only — full CDATA descriptions are the OOM trigger.
+        // Capped (not unlimited) — huge CDATA descriptions are the OOM trigger. Limits are configurable.
+        $textLimit = max(200, (int) config('upclift.jobrapido_description_text_limit', 20000));
+        $htmlLimit = max(400, (int) config('upclift.jobrapido_description_html_limit', 40000));
         $rawDescription = (string) ($node->description ?? '');
-        $descriptionText = Str::limit($this->plainText($rawDescription), 600, '');
-        $descriptionHtml = Str::limit(trim($rawDescription), 1200, '');
+        $descriptionText = Str::limit($this->plainText($rawDescription), $textLimit, '…');
+        $descriptionHtml = $this->limitHtml(trim($rawDescription), $htmlLimit);
         unset($rawDescription);
 
         $category = $this->text($node->category ?? null);
@@ -817,15 +954,33 @@ class JobrapidoFeedService
         return trim(html_entity_decode(strip_tags((string) $node), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
     }
 
+    /** Cut HTML to a length without leaving a half-written tag at the end. */
+    private function limitHtml(string $html, int $limit): string
+    {
+        if (mb_strlen($html) <= $limit) {
+            return $html;
+        }
+
+        $cut = mb_substr($html, 0, $limit);
+
+        return rtrim(preg_replace('/<[^>]*$/', '', $cut) ?? $cut);
+    }
+
     private function plainText(string $html): string
     {
         $cleaned = preg_replace('/<style\b[^>]*>.*?<\/style>/is', ' ', $html) ?? $html;
         $cleaned = preg_replace('/<script\b[^>]*>.*?<\/script>/is', ' ', $cleaned) ?? $cleaned;
         $cleaned = preg_replace('/<!--.*?-->/s', ' ', $cleaned) ?? $cleaned;
+        // Keep paragraph / list structure so the plain-text fallback stays readable.
         $cleaned = preg_replace('/<\s*br\s*\/?>/i', "\n", $cleaned) ?? $cleaned;
+        $cleaned = preg_replace('/<\/\s*(?:p|div|h[1-6]|ul|ol|tr)\s*>/i', "\n\n", $cleaned) ?? $cleaned;
+        $cleaned = preg_replace('/<\s*li\b[^>]*>/i', "\n- ", $cleaned) ?? $cleaned;
+        $cleaned = preg_replace('/<\/\s*li\s*>/i', "\n", $cleaned) ?? $cleaned;
         $text = html_entity_decode(strip_tags($cleaned), ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $text = preg_replace('/\{[^{}]{0,500}\}/u', ' ', $text) ?? $text;
-        $text = preg_replace('/\s+/u', ' ', $text) ?? $text;
+        $text = preg_replace('/[ \t\x{00A0}]+/u', ' ', $text) ?? $text;
+        $text = preg_replace('/ ?\n ?/u', "\n", $text) ?? $text;
+        $text = preg_replace('/\n{3,}/u', "\n\n", $text) ?? $text;
 
         return trim($text);
     }

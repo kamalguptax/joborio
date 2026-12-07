@@ -27,13 +27,13 @@ export default function SecretsBanner({ secrets, copied, onCopy }: Props) {
             <span className="w-28 text-xs font-semibold uppercase text-slate-400">
               {label}
             </span>
-            <code className="min-w-0 flex-1 break-all text-xs text-[#172b63]">
+            <code className="min-w-0 flex-1 break-all text-xs text-[#2a4570]">
               {value}
             </code>
             <button
               type="button"
               onClick={() => onCopy(label, value)}
-              className="inline-flex items-center gap-1 rounded-full bg-[#172b63] px-3 py-1 text-xs font-bold text-white"
+              className="inline-flex items-center gap-1 rounded-full bg-[#2a4570] px-3 py-1 text-xs font-bold text-white"
             >
               {copied === label ? <Check size={14} /> : <Copy size={14} />}
               {copied === label ? "Copied" : "Copy"}

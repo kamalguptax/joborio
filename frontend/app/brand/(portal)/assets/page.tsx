@@ -177,7 +177,7 @@ export default function EmployerAssetsPage() {
               <tbody>
                 {assets.map((a) => (
                   <tr key={a.id} className="border-b border-slate-100">
-                    <td className="px-3 py-3 font-medium text-[#0A2150]">
+                    <td className="px-3 py-3 font-medium text-[#041b55]">
                       {a.x}
                     </td>
                     <td className="px-3 py-3">{a.ver}</td>
@@ -199,7 +199,7 @@ export default function EmployerAssetsPage() {
       {uploadFor ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-            <h2 className="text-lg font-bold text-[#0A2150]">
+            <h2 className="text-lg font-bold text-[#041b55]">
               Upload {uploadFor.l}
             </h2>
             <p className="mt-1 text-sm text-slate-500">{uploadFor.hint}</p>
@@ -223,7 +223,7 @@ export default function EmployerAssetsPage() {
                   : "border-slate-200 bg-slate-50 hover:border-violet-300"
               }`}
             >
-              <span className="text-sm font-bold text-[#0A2150]">
+              <span className="text-sm font-bold text-[#041b55]">
                 {file ? file.name : "Drop file here or click to browse"}
               </span>
               <span className="mt-1 text-xs text-slate-500">

@@ -61,7 +61,7 @@ class TrustTierAndPayoutTest extends TestCase
     {
         $this->seed();
 
-        $admin = User::where('email', 'admin@joborio.com')->first();
+        $admin = User::where('email', 'admin@upclift.com')->first();
         $creator = $this->makeCreator('payuser');
         $creator->update(['trust_tier' => 'micro']);
         $this->seedApprovedEarnings($creator, 15.0);

@@ -57,8 +57,28 @@ export function updateCreatorProfile(body: {
   });
 }
 
-export function fetchCreatorDashboard() {
-  return apiFetch<Record<string, unknown>>("/api/v1/creator/dashboard", {
+export type CreatorDashboardRange =
+  | "1d"
+  | "yesterday"
+  | "3d"
+  | "7d"
+  | "30d"
+  | "all";
+
+export function fetchCreatorDashboard(
+  range: CreatorDashboardRange = "all",
+  custom?: { from: string; to: string } | null,
+) {
+  const params = new URLSearchParams();
+  if (range && range !== "all") params.set("range", range);
+  // Date picker: inclusive YYYY-MM-DD dates.
+  if (custom?.from && custom?.to) {
+    params.set("from", custom.from);
+    params.set("to", custom.to);
+  }
+  const q = params.toString();
+  const qs = q ? `?${q}` : "";
+  return apiFetch<Record<string, unknown>>(`/api/v1/creator/dashboard${qs}`, {
     auth: true,
   });
 }

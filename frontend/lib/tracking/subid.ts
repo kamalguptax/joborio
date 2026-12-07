@@ -29,22 +29,18 @@ function publicSiteBase(): string {
     return window.location.origin.replace(/\/$/, "");
   }
   const fromEnv = (APP_URL || "").replace(/\/$/, "");
-  return fromEnv || "https://joborio.sevenapps.in";
+  return fromEnv || "https://upclift.sevenapps.in";
 }
 
 /**
- * Link a creator / network member copies.
- * Member reference is always in the URL as `code` (and mirrored as `subid`).
- * Opening it on Upclift counts the click, then sends the visitor outbound with the same subid.
+ * Link a creator / network member copies: `/go/{memberCode}/?ref={jobRef}`.
+ * The sharer's id (e.g. VIG001) is the slug. Opening it on Upclift counts the click,
+ * then sends the visitor straight to the job with the same subid (no job page in between).
  */
 export function shareJobUrl(code: string, referenceId: string): string {
   const memberRef = code.trim();
-  const params = new URLSearchParams({
-    code: memberRef,
-    subid: memberRef,
-    ref: referenceId,
-  });
-  return `${publicSiteBase()}/go/?${params.toString()}`;
+  const params = new URLSearchParams({ ref: referenceId });
+  return `${publicSiteBase()}/go/${encodeURIComponent(memberRef)}/?${params.toString()}`;
 }
 
 /** Campaign / employer destination share for network members (and creators when destination is known). */

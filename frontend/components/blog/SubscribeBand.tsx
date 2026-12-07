@@ -39,12 +39,12 @@ export default function SubscribeBand() {
       <div
         className="relative isolate overflow-hidden rounded-[28px] px-6 py-12 text-white sm:rounded-[44px] sm:px-12 sm:py-14 lg:px-16"
         style={{
-          backgroundImage: "linear-gradient(135deg, #0A2150 0%, #0B3D91 42%, #0a4aa8 100%)",
-          backgroundColor: "#0B3D91",
+          backgroundImage: "linear-gradient(135deg, #041b55 0%, #01306f 42%, #0849a8 100%)",
+          backgroundColor: "#01306f",
         }}
       >
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-          <div className="absolute -left-20 -top-24 h-72 w-72 rounded-full bg-[#2563EB]/30 blur-[100px]" />
+          <div className="absolute -left-20 -top-24 h-72 w-72 rounded-full bg-[#0b5fd0]/30 blur-[100px]" />
           <div className="absolute -bottom-28 right-0 h-80 w-80 rounded-full bg-fuchsia-500/25 blur-[110px]" />
         </div>
 
@@ -90,7 +90,7 @@ export default function SubscribeBand() {
               <button
                 type="submit"
                 disabled={status === "loading" || status === "done"}
-                className="btn-tap inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-gradient-to-r from-[#0A5FCF] to-[#2563EB] px-6 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-70"
+                className="btn-tap inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-[#0b5fd0] px-6 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-70"
               >
                 {status === "done" ? (
                   <>

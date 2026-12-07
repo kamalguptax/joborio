@@ -34,7 +34,7 @@ export default function SocialAuthButtons({
       <button
         type="button"
         onClick={() => startOAuth("google")}
-        className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-semibold text-[#26385D] transition hover:border-violet-300 hover:bg-violet-50/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
+        className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-semibold text-[#1a3a63] transition hover:border-violet-300 hover:bg-violet-50/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
       >
         <FcGoogle className="text-base" />
         <span className="truncate">{verb} Google</span>
@@ -43,9 +43,9 @@ export default function SocialAuthButtons({
       <button
         type="button"
         onClick={() => startOAuth("linkedin")}
-        className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-semibold text-[#26385D] transition hover:border-violet-300 hover:bg-violet-50/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
+        className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-semibold text-[#1a3a63] transition hover:border-violet-300 hover:bg-violet-50/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
       >
-        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[3px] bg-[#0A66C2]">
+        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[3px] bg-[#0a66c2]">
           <FaLinkedinIn className="text-[10px] text-white" />
         </span>
         <span className="truncate">{verb} LinkedIn</span>

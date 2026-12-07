@@ -38,10 +38,10 @@ export default function BrandWalletCard() {
     load();
     const onFocus = () => load();
     window.addEventListener("focus", onFocus);
-    window.addEventListener("joborio:wallet-updated", onFocus);
+    window.addEventListener("upclift:wallet-updated", onFocus);
     return () => {
       window.removeEventListener("focus", onFocus);
-      window.removeEventListener("joborio:wallet-updated", onFocus);
+      window.removeEventListener("upclift:wallet-updated", onFocus);
     };
   }, [load]);
 
@@ -56,7 +56,7 @@ export default function BrandWalletCard() {
             <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
               Wallet
             </p>
-            <p className="mt-1 text-3xl font-bold tabular-nums text-[#0A2150]">
+            <p className="mt-1 text-3xl font-bold tabular-nums text-[#041b55]">
               {balance == null ? "…" : money.format(balance)}
             </p>
             <p className="mt-1 text-sm text-slate-500">
@@ -93,7 +93,7 @@ export default function BrandWalletCard() {
             description="Top up your brand wallet with Razorpay. Credits stay on your employer account for campaign spend."
             onSuccess={(result) => {
               setBalance(Number(result.prepaid_balance_usd ?? 0));
-              window.dispatchEvent(new Event("joborio:wallet-updated"));
+              window.dispatchEvent(new Event("upclift:wallet-updated"));
               setShowAddFund(false);
             }}
           />

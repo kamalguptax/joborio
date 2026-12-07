@@ -120,7 +120,7 @@ trait PublisherTestHelpers
     protected function mathCaptcha(): array
     {
         $id = (string) Str::uuid();
-        Cache::put('joborio:captcha:'.$id, '7', now()->addMinutes(10));
+        Cache::put('upclift:captcha:'.$id, '7', now()->addMinutes(10));
 
         return ['captcha_id' => $id, 'captcha_answer' => '7'];
     }

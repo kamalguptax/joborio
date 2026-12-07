@@ -30,7 +30,7 @@ class PublisherWebhookController extends Controller
             return $this->error('NOT_FOUND', 'Publisher not found.', 404);
         }
 
-        $secretHeader = (string) ($request->header('X-Joborio-Webhook-Secret')
+        $secretHeader = (string) ($request->header('X-Upclift-Webhook-Secret')
             ?? $request->header('X-Webhook-Secret')
             ?? '');
 

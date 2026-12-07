@@ -18,7 +18,7 @@ import { toast } from "@/components/ui/Toast";
 import PageHeader from "@/components/layout/PageHeader";
 
 const field =
-  "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-[#172b63] outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10";
+  "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-[#2a4570] outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10";
 
 export default function PublisherApiIntegrationPage() {
   const [data, setData] = useState<PublisherIntegrations | null>(null);
@@ -168,7 +168,7 @@ export default function PublisherApiIntegrationPage() {
             <button
               type="submit"
               disabled={busy}
-              className="mt-4 rounded-full bg-[#172b63] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+              className="mt-4 rounded-full bg-[#2a4570] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"
             >
               Create invite
             </button>

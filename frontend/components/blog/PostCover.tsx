@@ -10,11 +10,11 @@ type Props = {
 };
 
 const PALETTE: Record<BlogCategory, { from: string; to: string; accent: string }> = {
-  Creators: { from: "#0A2150", to: "#2563EB", accent: "#8DBBFF" },
-  Brands: { from: "#0B1D4F", to: "#4F46E5", accent: "#C7D2FE" },
-  Earnings: { from: "#0A3D91", to: "#08BCAA", accent: "#8AF7E6" },
-  Guides: { from: "#14296B", to: "#0F8BE3", accent: "#B6E0FF" },
-  Platform: { from: "#0A2150", to: "#079A92", accent: "#4FE9D3" },
+  Creators: { from: "#041b55", to: "#0b5fd0", accent: "#8bb7ec" },
+  Brands: { from: "#0b284f", to: "#2a7de1", accent: "#c8dffd" },
+  Earnings: { from: "#01306f", to: "#0b5fd0", accent: "#c4dcfb" },
+  Guides: { from: "#143a6b", to: "#2a7de1", accent: "#b6e0ff" },
+  Platform: { from: "#041b55", to: "#079a92", accent: "#8bb7ec" },
 };
 
 /** Generated cover art in the brand colours, one motif per category. No image files needed. */

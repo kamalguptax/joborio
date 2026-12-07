@@ -84,7 +84,7 @@ export default function Page() {
       <section className="border-t border-slate-100 bg-slate-50/80 py-8">
         <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-3 px-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-8 lg:px-10">
           <p className="text-sm font-semibold text-slate-600">Already have a brand account?</p>
-          <Link href="/brand/login" className="text-sm font-bold text-[#0A4AA8] hover:underline">
+          <Link href="/brand/login" className="text-sm font-bold text-[#0849a8] hover:underline">
             Sign in to your dashboard →
           </Link>
         </div>

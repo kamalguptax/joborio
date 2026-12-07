@@ -132,7 +132,7 @@ export default function CreatorRegisterForm() {
 
       markOnboardingPending(data.user.id, "creator");
       // Profile links, niches and the rest are collected in /onboarding.
-      sessionStorage.setItem("joborio_signup_role", "creator");
+      sessionStorage.setItem("upclift_signup_role", "creator");
       router.push("/onboarding");
     } catch (err) {
       if (err instanceof ApiClientError) {

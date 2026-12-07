@@ -7,7 +7,7 @@ import { ABOUT } from "@/lib/legal/about";
 import type { Block } from "@/lib/legal/types";
 
 const CARD =
-  "rounded-3xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(10,33,80,0.04),0_18px_40px_-30px_rgba(10,33,80,0.25)]";
+  "rounded-3xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(4,27,85,0.04),0_18px_40px_-30px_rgba(4,27,85,0.25)]";
 
 function section(title: string) {
   const s = ABOUT.find((x) => x.title === title);
@@ -76,19 +76,19 @@ export default function AboutPage() {
           <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-14">
             <div className="min-w-0 space-y-5 text-lg leading-8 text-slate-600">
               {introParas.map((b, i) => (
-                <p key={i} className={i === 0 ? "text-xl font-medium leading-9 text-[#0A2150]" : ""}>
+                <p key={i} className={i === 0 ? "text-xl font-medium leading-9 text-[#041b55]" : ""}>
                   {para(b)}
                 </p>
               ))}
             </div>
 
             <div className={`min-w-0 p-6 sm:p-8 ${CARD}`}>
-              <h2 className="text-lg font-bold text-[#0A2150]">{supportsTitle.replace(/:$/, "")}</h2>
+              <h2 className="text-lg font-bold text-[#041b55]">{supportsTitle.replace(/:$/, "")}</h2>
               <ul className="mt-5 grid gap-2.5 sm:grid-cols-2">
                 {supports.map((it) => (
                   <li
                     key={it.text}
-                    className="flex items-start gap-2.5 rounded-2xl bg-slate-50 px-4 py-3 text-sm font-medium leading-snug text-[#0A2150]"
+                    className="flex items-start gap-2.5 rounded-2xl bg-slate-50 px-4 py-3 text-sm font-medium leading-snug text-[#041b55]"
                   >
                     <CheckCircle2 size={18} aria-hidden="true" className="mt-px shrink-0 text-violet-600" />
                     {it.text}
@@ -110,7 +110,7 @@ export default function AboutPage() {
       </section>
 
       {/* --------------------------- How it works --------------------------- */}
-      <section className="bg-[#F7F8FC] py-16 md:py-24">
+      <section className="bg-[#f8fafd] py-16 md:py-24">
         <Wrap>
           <SectionHeading as="h2" size="md" title={how.title} />
           <ol className="relative mt-12 space-y-5">
@@ -120,11 +120,11 @@ export default function AboutPage() {
             />
             {how.steps.map((st) => (
               <li key={st.num} className="relative grid gap-4 sm:grid-cols-[3.25rem_minmax(0,1fr)] sm:gap-6">
-                <span className="relative z-10 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#2563EB] to-[#7C3AED] text-lg font-bold text-white shadow-[0_10px_24px_-10px_rgba(79,70,229,0.7)]">
+                <span className="relative z-10 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0b5fd0] text-lg font-bold text-white shadow-[0_10px_24px_-10px_rgba(11,95,208,0.7)]">
                   {st.num}
                 </span>
                 <div className={`min-w-0 p-6 sm:p-7 ${CARD}`}>
-                  <h3 className="text-lg font-bold tracking-tight text-[#0A2150]">{st.title}</h3>
+                  <h3 className="text-lg font-bold tracking-tight text-[#041b55]">{st.title}</h3>
                   <Blocks blocks={st.blocks} />
                 </div>
               </li>
@@ -191,7 +191,7 @@ export default function AboutPage() {
               ))}
             </div>
             <div className={`min-w-0 p-6 sm:p-8 ${CARD}`}>
-              <p className="font-semibold leading-7 text-[#0A2150]">{opsListLead}</p>
+              <p className="font-semibold leading-7 text-[#041b55]">{opsListLead}</p>
               <ul className="mt-4 space-y-2.5">
                 {opsList.map((it) => (
                   <li key={it.text} className="flex items-start gap-3 text-[15px] leading-7 text-slate-600">
@@ -206,7 +206,7 @@ export default function AboutPage() {
       </section>
 
       {/* ------------------------------ Different ----------------------------- */}
-      <section className="bg-[#F7F8FC] py-16 md:py-24">
+      <section className="bg-[#f8fafd] py-16 md:py-24">
         <Wrap>
           <SectionHeading as="h2" size="md" title={different.title} />
           <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -215,7 +215,7 @@ export default function AboutPage() {
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50 text-sm font-bold tabular-nums text-violet-600">
                   {i + 1}
                 </span>
-                <h3 className="mt-4 text-lg font-bold leading-snug tracking-tight text-[#0A2150]">{it.label}</h3>
+                <h3 className="mt-4 text-lg font-bold leading-snug tracking-tight text-[#041b55]">{it.label}</h3>
                 <p className="mt-2 text-[15px] leading-7 text-slate-600">{it.text}</p>
               </li>
             ))}
@@ -228,7 +228,7 @@ export default function AboutPage() {
         <Wrap>
           <div className="grid items-start gap-8 lg:grid-cols-2 lg:gap-10">
             <div className="min-w-0 rounded-3xl border border-sky-200 bg-sky-50/70 p-6 sm:p-8">
-              <h2 className="flex items-center gap-3 text-xl font-bold tracking-tight text-[#0A2150]">
+              <h2 className="flex items-center gap-3 text-xl font-bold tracking-tight text-[#041b55]">
                 <Info size={22} aria-hidden="true" className="text-sky-600" />
                 {important.title}
               </h2>
@@ -236,7 +236,7 @@ export default function AboutPage() {
             </div>
 
             <div className={`min-w-0 p-6 sm:p-8 ${CARD}`}>
-              <h2 className="text-xl font-bold tracking-tight text-[#0A2150]">{entity.title}</h2>
+              <h2 className="text-xl font-bold tracking-tight text-[#041b55]">{entity.title}</h2>
               {entity.blocks
                 .filter((b) => b.t === "p")
                 .map((b, i) => (
@@ -255,7 +255,7 @@ export default function AboutPage() {
                         </span>
                         <div className="min-w-0">
                           <dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">{k}</dt>
-                          <dd className="mt-0.5 break-words text-sm font-medium leading-6 text-[#0A2150]">
+                          <dd className="mt-0.5 break-words text-sm font-medium leading-6 text-[#041b55]">
                             <Inline text={v} />
                           </dd>
                         </div>

@@ -13,22 +13,49 @@ const BASE_FOLLOWERS = 10_000;
 const EXPONENT = 0.9; // reach per follower dips slightly as audiences grow
 const HIGH_FACTOR = 1.45; // top of the range vs. the base estimate
 const CREATOR_KEEP = 0.75;
-const PLATFORM_FEE = 0.25;
-const INR_RATE = 84;
 
 // Monthly actions for a 10K audience: ~7% engagement x ~8 campaign posts a month.
 const BASE_ACTIONS = { clicks: 450, leads: 65, applies: 20, hires: 3 };
 
 type Prices = { clicks: number; leads: number; applies: number; hires: number };
-type Region = { key: string; label: string; inr: boolean; price: Prices };
+type Currency = { symbol: string; rate: number; locale: string };
+type FlagCode = "in" | "my" | "ae" | "globe";
+type Region = { key: string; label: string; flag: FlagCode; hint: string; cur?: Currency; price: Prices };
 type Niche = { key: string; label: string; mult: number };
+
+// Local currencies shown for a region. Amounts are held in USD and converted for display.
+const INR: Currency = { symbol: "₹", rate: 84, locale: "en-IN" };
+const MYR: Currency = { symbol: "RM", rate: 4.3, locale: "en-MY" }; // approximate rate, update as needed
 
 // Blended payout per action in USD (see 2026 pricing matrix).
 const REGIONS: Region[] = [
-  { key: "in", label: "India", inr: true, price: { clicks: 0.04, leads: 0.45, applies: 1.5, hires: 6 } },
-  { key: "gulf", label: "UAE / Gulf", inr: false, price: { clicks: 0.16, leads: 1.75, applies: 5.25, hires: 18 } },
-  { key: "global", label: "US / UK / Global", inr: false, price: { clicks: 0.35, leads: 3.5, applies: 10.5, hires: 37.5 } },
+  { key: "in", label: "India", flag: "in", hint: "INR · ₹", cur: INR, price: { clicks: 0.04, leads: 0.45, applies: 1.5, hires: 6 } },
+  // Malaysia has its own pricing (not derived from India's).
+  { key: "my", label: "Malaysia", flag: "my", hint: "MYR · RM", cur: MYR, price: { clicks: 0.1, leads: 1.0, applies: 3.0, hires: 10 } },
+  { key: "gulf", label: "UAE / Gulf", flag: "ae", hint: "USD · $", price: { clicks: 0.16, leads: 1.75, applies: 5.25, hires: 18 } },
+  { key: "global", label: "US / UK / Global", flag: "globe", hint: "USD · $", price: { clicks: 0.35, leads: 3.5, applies: 10.5, hires: 37.5 } },
 ];
+
+/* Cost per action (USD ranges) by region, from the 2026 pricing matrix. */
+type ActionKey = "ppe" | "ppc" | "cpc" | "ppr" | "ppl" | "ppa" | "cpa";
+
+const ACTIONS: { key: ActionKey; short: string; name: string; unit: string }[] = [
+  { key: "ppe", short: "PPE", name: "Pay per engagement", unit: "poll / video watch / community action" },
+  { key: "ppc", short: "PPC", name: "Pay per click", unit: "unique valid click" },
+  { key: "cpc", short: "CPC", name: "Cost per click", unit: "unique valid click" },
+  { key: "ppr", short: "PPR", name: "Pay per registration", unit: "verified email / OTP signup" },
+  { key: "ppl", short: "PPL", name: "Pay per qualified lead", unit: "lead with intent" },
+  { key: "ppa", short: "PPA", name: "Pay per application", unit: "completed job / course application" },
+  { key: "cpa", short: "CPA", name: "Cost per acquisition", unit: "paid enrollment / hire / sale" },
+];
+
+const RATES: Record<string, Record<ActionKey, [number, number]>> = {
+  in: { ppe: [0.02, 0.05], ppc: [0.03, 0.06], cpc: [0.03, 0.06], ppr: [0.2, 0.35], ppl: [0.6, 1.2], ppa: [1, 2], cpa: [4, 12] },
+  // Malaysia: assumed ranges (between India and UAE/Gulf), update with real numbers
+  my: { ppe: [0.04, 0.1], ppc: [0.06, 0.15], cpc: [0.06, 0.15], ppr: [0.4, 0.8], ppl: [1.2, 2.5], ppa: [2, 4.5], cpa: [7, 20] },
+  gulf: { ppe: [0.08, 0.15], ppc: [0.12, 0.25], cpc: [0.12, 0.25], ppr: [0.8, 1.5], ppl: [2, 4.5], ppa: [3.5, 7], cpa: [12, 35] },
+  global: { ppe: [0.15, 0.3], ppc: [0.25, 0.6], cpc: [0.25, 0.6], ppr: [1.5, 3], ppl: [4, 10], ppa: [6, 15], cpa: [25, 75] },
+};
 
 const NICHES: Niche[] = [
   { key: "jobs", label: "Jobs & Careers", mult: 1 },
@@ -45,17 +72,31 @@ const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFra
 const inrFmt = new Intl.NumberFormat("en-IN");
 const inrCompact = new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 1 });
 
-/** Amounts are held in USD; India shows rupees. Large numbers go compact so they fit small cards. */
-function fmt(usdValue: number, inr: boolean) {
-  if (inr) {
-    const v = usdValue * INR_RATE;
-    if (v >= 100_000) return `₹${inrCompact.format(v)}`;
-    return `₹${inrFmt.format(v >= 1_000 ? Math.round(v / 100) * 100 : Math.round(v))}`;
+/** Amounts are held in USD; regions with a local currency show it. Large numbers go compact so they fit small cards. */
+function fmt(usdValue: number, cur?: Currency) {
+  if (cur) {
+    const v = usdValue * cur.rate;
+    const isIn = cur.locale === "en-IN";
+    const full = isIn ? inrFmt : money;
+    const short = isIn ? inrCompact : compact;
+    if (v >= 100_000) return `${cur.symbol}${short.format(v)}`;
+    return `${cur.symbol}${full.format(v >= 1_000 ? Math.round(v / 100) * 100 : Math.round(v))}`;
   }
   return usdValue >= 100_000 ? `$${compact.format(usdValue)}` : `$${money.format(Math.round(usdValue))}`;
 }
 
-const fmtRange = (lo: number, hi: number, inr: boolean) => `${fmt(lo, inr)} – ${fmt(hi, inr)}`;
+const fmtRange = (lo: number, hi: number, cur?: Currency) => `${fmt(lo, cur)} – ${fmt(hi, cur)}`;
+/** Per-action prices are small, so keep decimals under 10 (e.g. $0.04, ₹2.52, RM0.26). */
+function fmtPrice(usdValue: number, cur?: Currency) {
+  const v = cur ? usdValue * cur.rate : usdValue;
+  const text = new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: v < 10 ? 2 : 0,
+  }).format(v);
+  return `${cur ? cur.symbol : "$"}${text}`;
+}
+
+const fmtPriceRange = (lo: number, hi: number, cur?: Currency) => `${fmtPrice(lo, cur)} – ${fmtPrice(hi, cur)}`;
 const fmtCount = (v: number) => (v < 10 ? String(Math.round(v * 10) / 10) : money.format(Math.round(v)));
 
 function followersAt(pct: number) {
@@ -235,7 +276,7 @@ function EarningsSlider({
       }}
       onPointerUp={() => setDragging(false)}
       onPointerCancel={() => setDragging(false)}
-      className="relative h-[220px] cursor-ew-resize touch-pan-y select-none rounded-2xl px-4 outline-none focus-visible:ring-2 focus-visible:ring-[#4FE9D3]/70 sm:h-[260px] sm:px-6 lg:h-[300px]"
+      className="relative h-[220px] cursor-ew-resize touch-pan-y select-none rounded-2xl px-4 outline-none focus-visible:ring-2 focus-visible:ring-[#8bb7ec]/70 sm:h-[260px] sm:px-6 lg:h-[300px]"
     >
       {/* Plot area: everything inside shares one coordinate space (0–100%) */}
       <div
@@ -251,12 +292,12 @@ function EarningsSlider({
         >
           <defs>
             <linearGradient id={`${gid}-fill`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#4FE9D3" stopOpacity="0.38" />
-              <stop offset="100%" stopColor="#0A5FCF" stopOpacity="0" />
+              <stop offset="0%" stopColor="#8bb7ec" stopOpacity="0.38" />
+              <stop offset="100%" stopColor="#0b5fd0" stopOpacity="0" />
             </linearGradient>
             <linearGradient id={`${gid}-stroke`} x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#8DBBFF" />
-              <stop offset="100%" stopColor="#4FE9D3" />
+              <stop offset="0%" stopColor="#8bb7ec" />
+              <stop offset="100%" stopColor="#8bb7ec" />
             </linearGradient>
             <clipPath id={`${gid}-done`}>
               <rect x="0" y="-20" width={pct} height="140" />
@@ -319,7 +360,7 @@ function EarningsSlider({
         {/* drop line */}
         <span
           aria-hidden="true"
-          className="absolute bottom-0 w-px border-l border-dashed border-[#4FE9D3]/60"
+          className="absolute bottom-0 w-px border-l border-dashed border-[#8bb7ec]/60"
           style={{ left: `${pct}%`, top: `${hy}%` }}
         />
 
@@ -330,10 +371,10 @@ function EarningsSlider({
           style={{ left: `${pct}%`, top: `${hy}%` }}
         >
           {!touched && (
-            <span className="absolute inset-0 animate-ping rounded-full bg-[#4FE9D3]/50 motion-reduce:animate-none" />
+            <span className="absolute inset-0 animate-ping rounded-full bg-[#8bb7ec]/50 motion-reduce:animate-none" />
           )}
           <span
-            className={`relative block h-6 w-6 rounded-full border-[5px] border-white bg-[#0A5FCF] shadow-[0_6px_18px_rgba(79,233,211,0.45)] transition-transform duration-150 ${
+            className={`relative block h-6 w-6 rounded-full border-[5px] border-white bg-[#0b5fd0] shadow-[0_6px_18px_rgba(79,233,211,0.45)] transition-transform duration-150 ${
               dragging ? "scale-110" : ""
             }`}
           />
@@ -350,7 +391,7 @@ function EarningsSlider({
           }}
         >
           <span className="block text-[10px] font-semibold leading-none text-slate-500">{label} followers</span>
-          <span className="mt-1 block text-[15px] font-extrabold leading-none tabular-nums text-[#0A2150]">
+          <span className="mt-1 block text-[15px] font-extrabold leading-none tabular-nums text-[#041b55]">
             {tagText}
           </span>
         </span>
@@ -376,11 +417,13 @@ function Segmented({
 }) {
   return (
     <div className="min-w-0">
-      <p className="mb-1.5 text-xs font-medium text-[#8DBBFF]">{label}</p>
+      <p className="mb-1.5 text-xs font-medium text-[#8bb7ec]">{label}</p>
       <div
         role="group"
         aria-label={label}
-        className="grid grid-cols-3 gap-1 rounded-2xl bg-white/[0.07] p-1 ring-1 ring-white/10"
+        className={`grid gap-1 rounded-2xl bg-white/[0.07] p-1 ring-1 ring-white/10 ${
+          options.length > 3 ? "grid-cols-2" : "grid-cols-3"
+        }`}
       >
         {options.map((o) => {
           const on = o.key === value;
@@ -390,8 +433,8 @@ function Segmented({
               type="button"
               aria-pressed={on}
               onClick={() => onChange(o.key)}
-              className={`btn-tap rounded-xl px-1.5 py-2 text-[12px] font-semibold leading-tight transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#4FE9D3] sm:text-[13px] ${
-                on ? "bg-white text-[#0A2150] shadow" : "text-[#BCD6FF] hover:bg-white/10 hover:text-white"
+              className={`btn-tap rounded-xl px-1.5 py-2 text-[12px] font-semibold leading-tight transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#8bb7ec] sm:text-[13px] ${
+                on ? "bg-white text-[#041b55] shadow" : "text-[#b6d4fc] hover:bg-white/10 hover:text-white"
               }`}
             >
               {o.label}
@@ -399,6 +442,233 @@ function Segmented({
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Round SVG flags (render the same on every OS, unlike flag emoji)   */
+/* ------------------------------------------------------------------ */
+
+function FlagIcon({ code, className = "h-8 w-8" }: { code?: FlagCode; className?: string }) {
+  const id = useId().replace(/:/g, "");
+  return (
+    <svg
+      viewBox="0 0 32 32"
+      aria-hidden="true"
+      className={`shrink-0 rounded-full shadow-[0_0_0_1.5px_rgba(255,255,255,0.35)] ${className}`}
+    >
+      <defs>
+        <clipPath id={`${id}-c`}>
+          <circle cx="16" cy="16" r="16" />
+        </clipPath>
+        <linearGradient id={`${id}-g`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#8bb7ec" />
+          <stop offset="100%" stopColor="#0b5fd0" />
+        </linearGradient>
+      </defs>
+      <g clipPath={`url(#${id}-c)`}>
+        {code === "in" && (
+          <>
+            <rect width="32" height="11" fill="#ff9933" />
+            <rect y="10.5" width="32" height="11" fill="#ffffff" />
+            <rect y="21" width="32" height="11" fill="#138808" />
+            <circle cx="16" cy="16" r="3.6" fill="none" stroke="#01306f" strokeWidth="1.1" />
+            <circle cx="16" cy="16" r="0.9" fill="#01306f" />
+          </>
+        )}
+        {code === "my" && (
+          <>
+            <rect width="32" height="32" fill="#ffffff" />
+            {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+              <rect key={i} y={i * 4.571} width="32" height="2.286" fill="#cc0001" />
+            ))}
+            <rect width="17" height="18.3" fill="#041b55" />
+            <circle cx="7" cy="9.1" r="4.2" fill="#ffcc00" />
+            <circle cx="8.3" cy="9.1" r="3.4" fill="#041b55" />
+            <circle cx="11.6" cy="9.1" r="1.5" fill="#ffcc00" />
+          </>
+        )}
+        {code === "ae" && (
+          <>
+            <rect width="32" height="10.7" fill="#00732f" />
+            <rect y="10.7" width="32" height="10.7" fill="#ffffff" />
+            <rect y="21.3" width="32" height="10.7" fill="#000000" />
+            <rect width="10" height="32" fill="#ff0000" />
+          </>
+        )}
+        {(code === "globe" || !code) && (
+          <>
+            <rect width="32" height="32" fill={`url(#${id}-g)`} />
+            <g fill="none" stroke="#ffffff" strokeOpacity="0.85" strokeWidth="1.2">
+              <circle cx="16" cy="16" r="10" />
+              <ellipse cx="16" cy="16" rx="4.4" ry="10" />
+              <path d="M6 16h20M7.4 10.5h17.2M7.4 21.5h17.2" />
+            </g>
+          </>
+        )}
+      </g>
+    </svg>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Custom dropdown (country)                                          */
+/* ------------------------------------------------------------------ */
+
+type DropdownOption = { key: string; label: string; flag?: FlagCode; hint?: string };
+
+function Dropdown({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: DropdownOption[];
+  value: string;
+  onChange: (key: string) => void;
+}) {
+  const id = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const selectedIndex = Math.max(0, options.findIndex((o) => o.key === value));
+  const [hi, setHi] = useState(selectedIndex);
+  const selected = options[selectedIndex];
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [open]);
+
+  const openList = () => {
+    setHi(selectedIndex);
+    setOpen(true);
+  };
+
+  const pick = (i: number) => {
+    onChange(options[i].key);
+    setOpen(false);
+  };
+
+  const onKey = (e: KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === "Escape" || e.key === "Tab") {
+      setOpen(false);
+      return;
+    }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!open) return openList();
+      setHi((h) => (e.key === "ArrowDown" ? (h + 1) % options.length : (h - 1 + options.length) % options.length));
+    } else if (e.key === "Home" && open) {
+      e.preventDefault();
+      setHi(0);
+    } else if (e.key === "End" && open) {
+      e.preventDefault();
+      setHi(options.length - 1);
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (open) pick(hi);
+      else openList();
+    }
+  };
+
+  return (
+    <div className="relative min-w-0" ref={rootRef}>
+      <p id={`${id}-label`} className="mb-1.5 text-xs font-medium text-[#8bb7ec]">
+        {label}
+      </p>
+
+      <button
+        type="button"
+        role="combobox"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={`${id}-list`}
+        aria-labelledby={`${id}-label`}
+        aria-activedescendant={open ? `${id}-opt-${hi}` : undefined}
+        onClick={() => (open ? setOpen(false) : openList())}
+        onKeyDown={onKey}
+        className={`btn-tap group flex w-full items-center gap-3 rounded-2xl p-2 pr-3.5 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#8bb7ec] ${
+          open
+            ? "bg-white/[0.12] ring-2 ring-[#8bb7ec]/70"
+            : "bg-white/[0.07] ring-1 ring-white/10 hover:bg-white/[0.11] hover:ring-white/25"
+        }`}
+      >
+        <FlagIcon code={selected.flag} className="h-9 w-9" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[14px] font-bold leading-tight text-white">{selected.label}</span>
+          {selected.hint && (
+            <span className="mt-0.5 block truncate text-[11px] font-medium text-[#8bb7ec]">{selected.hint}</span>
+          )}
+        </span>
+        <span
+          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition ${
+            open ? "bg-[#8bb7ec] text-[#041b55]" : "bg-white/10 text-[#b6d4fc] group-hover:bg-white/20"
+          }`}
+        >
+          <svg
+            className={`h-3.5 w-3.5 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            {...stroke}
+            strokeWidth={2.5}
+          >
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </span>
+      </button>
+
+      <ul
+        id={`${id}-list`}
+        role="listbox"
+        aria-labelledby={`${id}-label`}
+        aria-hidden={!open}
+        className={`absolute left-0 right-0 top-full z-30 mt-2 origin-top overflow-hidden rounded-2xl bg-white p-1.5 text-[#041b55] shadow-[0_28px_56px_-16px_rgba(0,0,0,0.6)] ring-1 ring-black/5 transition duration-150 ease-out motion-reduce:transition-none ${
+          open ? "translate-y-0 scale-100 opacity-100" : "pointer-events-none -translate-y-1 scale-95 opacity-0"
+        }`}
+      >
+        <li role="presentation" className="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          Select country
+        </li>
+        {options.map((o, i) => {
+          const on = o.key === value;
+          return (
+            <li
+              key={o.key}
+              id={`${id}-opt-${i}`}
+              role="option"
+              aria-selected={on}
+              onPointerEnter={() => setHi(i)}
+              onClick={() => pick(i)}
+              className={`flex cursor-pointer items-center gap-3 rounded-xl px-2 py-2 transition-colors ${
+                on ? "bg-[#eef5fd]" : hi === i ? "bg-slate-50" : ""
+              }`}
+            >
+              <FlagIcon code={o.flag} className="h-9 w-9 !shadow-[0_0_0_1.5px_rgba(4,27,85,0.12)]" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[14px] font-bold leading-tight">{o.label}</span>
+                {o.hint && <span className="mt-0.5 block truncate text-[11px] text-slate-500">{o.hint}</span>}
+              </span>
+              <span
+                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition ${
+                  on ? "bg-[#0b5fd0] text-white" : "ring-1 ring-slate-200"
+                }`}
+              >
+                {on && (
+                  <svg className="h-3 w-3" viewBox="0 0 24 24" aria-hidden="true" {...stroke} strokeWidth={3}>
+                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
@@ -421,7 +691,11 @@ export default function EarningsCalculator() {
   const [nicheKey, setNicheKey] = useState("jobs");
   const region = REGIONS.find((r) => r.key === regionKey) ?? REGIONS[0];
   const niche = NICHES.find((n) => n.key === nicheKey) ?? NICHES[0];
-  const inr = region.inr;
+  const cur = region.cur; // undefined = show USD only
+
+  const [actionKey, setActionKey] = useState<ActionKey>("ppe");
+  const action = ACTIONS.find((a) => a.key === actionKey) ?? ACTIONS[0];
+  const [rateLo, rateHi] = (RATES[region.key] ?? RATES.in)[actionKey];
 
   const followers = followersAt(pct);
   const est = useMemo(() => estimate(followers, region, niche), [followers, region, niche]);
@@ -442,7 +716,7 @@ export default function EarningsCalculator() {
   const keepLowT = grossLow * CREATOR_KEEP;
   const keepHighT = grossHigh * CREATOR_KEEP;
   const keepMid = (keepLowT + keepHighT) / 2;
-  const tagText = fmtRange(keepLowT, keepHighT, inr);
+  const tagText = fmtRange(keepLowT, keepHighT, cur);
 
   const change = (next: number) => {
     setPct(Math.min(100, Math.max(0, next)));
@@ -481,12 +755,6 @@ export default function EarningsCalculator() {
 
   const keepLow = shownLow * CREATOR_KEEP;
   const keepHigh = shownHigh * CREATOR_KEEP;
-  const feeLow = shownLow * PLATFORM_FEE;
-  const feeHigh = shownHigh * PLATFORM_FEE;
-
-  const perDay = keepMid / 30;
-  const perWeek = keepMid / 4.345;
-  const perYear = keepMid * 12;
 
   return (
     <section
@@ -498,26 +766,26 @@ export default function EarningsCalculator() {
         className="max-w-3xl min-w-0"
         eyebrow="Earnings calculator"
         title="Estimate your earnings"
-        description="Pick your region and niche, then slide along the curve to see what an audience of your size can earn each month."
+        description="Pick your country and niche, then slide along the curve to see what an audience of your size can earn each month."
       />
 
       <div
-        className={`relative mt-8 overflow-hidden rounded-[28px] bg-[#0A2150] p-3 shadow-[0_40px_80px_-40px_rgba(10,33,80,0.7)] transition-all duration-700 ease-out motion-reduce:transition-none sm:mt-12 sm:rounded-[40px] sm:p-5 lg:p-6 ${
+        className={`relative mt-8 overflow-hidden rounded-[28px] bg-[#041b55] p-3 shadow-[0_40px_80px_-40px_rgba(4,27,85,0.7)] transition-all duration-700 ease-out motion-reduce:transition-none sm:mt-12 sm:rounded-[40px] sm:p-5 lg:p-6 ${
           hidden ? "translate-y-6 opacity-0" : "translate-y-0 opacity-100"
         }`}
       >
         {/* one quiet light source, nothing else decorative */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -left-24 -top-32 h-[420px] w-[520px] rounded-full bg-[#0A5FCF]/35 blur-[110px]"
+          className="pointer-events-none absolute -left-24 -top-32 h-[420px] w-[520px] rounded-full bg-[#0b5fd0]/35 blur-[110px]"
         />
 
         <div className="relative grid gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:gap-6">
           {/* ───────── Left: audience + curve ───────── */}
           <div className="min-w-0 px-1 pb-2 pt-3 sm:px-3 sm:pt-4 lg:px-4 lg:pb-4 lg:pt-5">
             <div className="mb-6 grid gap-3 sm:grid-cols-2">
-              <Segmented
-                label="Region"
+              <Dropdown
+                label="Country"
                 options={REGIONS}
                 value={regionKey}
                 onChange={(k) => {
@@ -538,10 +806,10 @@ export default function EarningsCalculator() {
 
             <div className="flex items-end justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-sm font-medium text-[#8DBBFF]">Audience size</p>
+                <p className="text-sm font-medium text-[#8bb7ec]">Audience size</p>
                 <p className="mt-1 text-[clamp(1.6rem,5.5vw,2.25rem)] font-extrabold leading-none tracking-tight text-white tabular-nums">
                   {label}
-                  <span className="ml-2 text-base font-semibold text-[#8DBBFF] sm:text-lg">followers</span>
+                  <span className="ml-2 text-base font-semibold text-[#8bb7ec] sm:text-lg">followers</span>
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2" role="group" aria-label="Fine tune audience size">
@@ -550,7 +818,7 @@ export default function EarningsCalculator() {
                   onClick={() => change(pct - 2)}
                   disabled={pct <= 0}
                   aria-label="Decrease audience size"
-                  className="btn-tap flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4FE9D3] disabled:opacity-35"
+                  className="btn-tap flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8bb7ec] disabled:opacity-35"
                 >
                   <Icon name="minus" />
                 </button>
@@ -559,7 +827,7 @@ export default function EarningsCalculator() {
                   onClick={() => change(pct + 2)}
                   disabled={pct >= 100}
                   aria-label="Increase audience size"
-                  className="btn-tap flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4FE9D3] disabled:opacity-35"
+                  className="btn-tap flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8bb7ec] disabled:opacity-35"
                 >
                   <Icon name="plus" />
                 </button>
@@ -593,8 +861,8 @@ export default function EarningsCalculator() {
                     type="button"
                     aria-pressed={on}
                     onClick={() => change(i * 25)}
-                    className={`btn-tap rounded-xl px-1 py-2.5 text-[13px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#4FE9D3] sm:text-sm ${
-                      on ? "bg-white text-[#0A2150] shadow" : "text-[#BCD6FF] hover:bg-white/10 hover:text-white"
+                    className={`btn-tap rounded-xl px-1 py-2.5 text-[13px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#8bb7ec] sm:text-sm ${
+                      on ? "bg-white text-[#041b55] shadow" : "text-[#b6d4fc] hover:bg-white/10 hover:text-white"
                     }`}
                   >
                     {t}
@@ -604,7 +872,7 @@ export default function EarningsCalculator() {
             </div>
 
             {/* what this audience can drive */}
-            <p className="mt-5 text-xs font-medium text-[#8DBBFF]">What this audience drives each month</p>
+            <p className="mt-5 text-xs font-medium text-[#8bb7ec]">What this audience drives each month</p>
             <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
               {[
                 { k: "Valid clicks", v: est.counts.clicks },
@@ -613,7 +881,7 @@ export default function EarningsCalculator() {
                 { k: "Hires / sales", v: est.counts.hires },
               ].map((s) => (
                 <div key={s.k} className="min-w-0 rounded-2xl bg-white/[0.07] px-3 py-3 ring-1 ring-white/10 sm:px-4">
-                  <dt className="text-xs font-medium text-[#8DBBFF]">{s.k}</dt>
+                  <dt className="text-xs font-medium text-[#8bb7ec]">{s.k}</dt>
                   <dd className="mt-1 truncate text-lg font-bold tabular-nums text-white sm:text-xl">
                     {fmtCount(s.v)}
                   </dd>
@@ -624,10 +892,53 @@ export default function EarningsCalculator() {
 
           {/* ───────── Right: payout receipt ───────── */}
           <div className="min-w-0">
-            <div className="relative flex h-full flex-col rounded-3xl bg-white p-5 text-[#0A2150] shadow-[0_30px_60px_-30px_rgba(0,0,0,0.6)] sm:p-7">
+            <div className="relative flex h-full flex-col rounded-3xl bg-white p-5 text-[#041b55] shadow-[0_30px_60px_-30px_rgba(0,0,0,0.6)] sm:p-7">
+              {/* cost per action */}
+              <div className="mb-6">
+                <p className="mb-1.5 text-xs font-medium text-slate-500">Cost per action</p>
+                <div
+                  role="group"
+                  aria-label="Action type"
+                  className="grid grid-cols-4 gap-1 rounded-2xl bg-slate-100 p-1 sm:grid-cols-7"
+                >
+                  {ACTIONS.map((a) => {
+                    const on = a.key === actionKey;
+                    return (
+                      <button
+                        key={a.key}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => {
+                          setActionKey(a.key);
+                          setTouched(true);
+                        }}
+                        className={`btn-tap rounded-xl px-1 py-2 text-[12px] font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0b5fd0] sm:text-[13px] ${
+                          on ? "bg-[#041b55] text-white shadow" : "text-slate-600 hover:bg-white"
+                        }`}
+                      >
+                        {a.short}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-3 rounded-xl bg-[#eef5fd] px-4 py-3">
+                  <p className="text-xs font-medium text-slate-500">
+                    {action.name} · {region.label}
+                  </p>
+                  <p aria-live="polite" className="mt-1 text-xl font-extrabold tabular-nums">
+                    {fmtPriceRange(rateLo, rateHi, cur)}
+                    <span className="ml-1.5 text-xs font-semibold text-slate-500">per {action.unit}</span>
+                  </p>
+                  {cur && (
+                    <p className="mt-0.5 text-xs text-slate-400">≈ {fmtPriceRange(rateLo, rateHi)} (USD)</p>
+                  )}
+                </div>
+              </div>
+
               <div className="flex items-center justify-between gap-3">
                 <p className="text-sm font-semibold text-slate-500">You keep (estimated)</p>
-                <span className="rounded-full bg-[#EEF5FF] px-3 py-1 text-xs font-semibold text-[#0A5FCF]">
+                <span className="rounded-full bg-[#eef5fd] px-3 py-1 text-xs font-semibold text-[#0b5fd0]">
                   Per month
                 </span>
               </div>
@@ -636,70 +947,23 @@ export default function EarningsCalculator() {
                 aria-live="polite"
                 className="mt-3 text-[clamp(1.75rem,6vw,2.5rem)] font-extrabold leading-tight tracking-tight tabular-nums"
               >
-                {fmtRange(keepLow, keepHigh, inr)}
+                {fmtRange(keepLow, keepHigh, cur)}
               </p>
               <p className="mt-2 text-sm text-slate-500">
                 for {label} followers · {region.label} · {niche.label}
               </p>
-              {inr && (
-                <p className="mt-0.5 text-xs text-slate-400">≈ {fmtRange(keepLow, keepHigh, false)} (USD)</p>
+              {cur && (
+                <p className="mt-0.5 text-xs text-slate-400">≈ {fmtRange(keepLow, keepHigh, undefined)} (USD)</p>
               )}
 
               <div className="mt-5 flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2.5 text-sm">
                 <span className="font-medium text-slate-500">Total value generated</span>
-                <span className="font-bold tabular-nums">{fmtRange(shownLow, shownHigh, inr)}</span>
+                <span className="font-bold tabular-nums">{fmtRange(shownLow, shownHigh, cur)}</span>
               </div>
-
-              {/* 75 / 25 */}
-              <div className="mt-6">
-                <div className="flex h-2.5 overflow-hidden rounded-full bg-slate-100">
-                  <span
-                    className="h-full bg-gradient-to-r from-[#0A5FCF] to-[#2B7BE8] transition-[width] duration-500"
-                    style={{ width: `${CREATOR_KEEP * 100}%` }}
-                  />
-                  <span className="h-full flex-1 bg-[#4FE9D3]" />
-                </div>
-                <ul className="mt-4 space-y-2.5 text-sm">
-                  <li className="flex items-center justify-between gap-3">
-                    <span className="flex min-w-0 items-center gap-2 font-semibold">
-                      <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#0A5FCF]" />
-                      You keep 75%
-                    </span>
-                    <span className="font-bold tabular-nums">{fmtRange(keepLow, keepHigh, inr)}</span>
-                  </li>
-                  <li className="flex items-center justify-between gap-3 text-slate-500">
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#4FE9D3]" />
-                      Upclift fee 25%
-                    </span>
-                    <span className="font-semibold tabular-nums">{fmtRange(feeLow, feeHigh, inr)}</span>
-                  </li>
-                </ul>
-              </div>
-
-              {/* perforation */}
-              <div className="relative -mx-5 my-6 sm:-mx-7" aria-hidden="true">
-                <span className="absolute -left-2.5 top-1/2 h-5 w-5 -translate-y-1/2 rounded-full bg-[#0A2150]" />
-                <span className="absolute -right-2.5 top-1/2 h-5 w-5 -translate-y-1/2 rounded-full bg-[#0A2150]" />
-                <div className="mx-6 border-t-2 border-dashed border-slate-200 sm:mx-8" />
-              </div>
-
-              <dl className="grid grid-cols-3 gap-2 text-center sm:gap-3">
-                {[
-                  { k: "Per day", v: `~${fmt(perDay, inr)}` },
-                  { k: "Per week", v: `~${fmt(perWeek, inr)}` },
-                  { k: "Per year", v: `~${fmt(perYear, inr)}` },
-                ].map((s) => (
-                  <div key={s.k} className="min-w-0">
-                    <dt className="text-xs font-medium text-slate-500">{s.k}</dt>
-                    <dd className="mt-1 truncate text-base font-bold tabular-nums sm:text-lg">{s.v}</dd>
-                  </div>
-                ))}
-              </dl>
 
               <Link
                 href="/signup"
-                className="btn-tap group mt-7 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#0A5FCF] to-[#2563EB] px-6 text-sm font-semibold text-white shadow-[0_14px_30px_-14px_rgba(31,115,230,0.8)] transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A5FCF] sm:text-base"
+                className="btn-tap group mt-7 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0b5fd0] px-6 text-sm font-semibold text-white shadow-[0_14px_30px_-14px_rgba(27,108,200,0.8)] transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0b5fd0] sm:text-base"
               >
                 Start earning
                 <span className="transition-transform group-hover:translate-x-1">
@@ -711,7 +975,11 @@ export default function EarningsCalculator() {
                 <span className="mt-px shrink-0 text-slate-400">
                   <Icon name="info" />
                 </span>
-                Based on ~7% engagement across ~8 campaign posts a month, with blended payouts per click, signup, application and hire. Actual earnings vary by niche, engagement and audience quality.
+                <span>
+                  Based on ~7% engagement across ~8 campaign posts a month, with blended payouts per click, signup,
+                  application and hire. Local-currency amounts (₹, RM) are approximate conversions from USD. Actual
+                  earnings vary by niche, engagement and audience quality.
+                </span>
               </p>
             </div>
           </div>
