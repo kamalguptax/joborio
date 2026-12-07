@@ -68,6 +68,7 @@ export function AdminPill({
     s.includes("approved") ||
     s.includes("paid") ||
     s.includes("activated") ||
+    s.includes("enabled") ||
     s.includes("verified") ||
     s.includes("good") ||
     s.includes("counted")
@@ -83,6 +84,7 @@ export function AdminPill({
             s.includes("fail") ||
             s.includes("bad") ||
             s.includes("deactiv") ||
+            s.includes("disabled") ||
             s.includes("open")
           ? "bad"
           : s.includes("info") || s.includes("client")

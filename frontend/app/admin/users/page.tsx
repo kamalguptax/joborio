@@ -23,15 +23,24 @@ import AdminPartnerDetail from "@/components/admin/details/AdminPartnerDetail";
 import AdminCampaignDetail from "@/components/admin/details/AdminCampaignDetail";
 
 type ActiveFilter = "" | "1" | "0";
+type DirectoryMode = "creators" | "staff";
 type Detail =
   | { kind: "partner"; id: number }
   | { kind: "campaign"; id: number }
   | null;
 
+const STAFF_ROLES = ["admin", "sub_admin"] as const;
+
+function formatRoleLabel(name: string): string {
+  if (name === "sub_admin") return "sub-admin";
+  return name;
+}
+
 export default function AdminUsersPage() {
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [search, setSearch] = useState("");
-  const [role, setRole] = useState("");
+  const [mode, setMode] = useState<DirectoryMode>("staff");
+  const [role, setRole] = useState("admin");
   const [approval, setApproval] = useState("");
   const [activeFilter, setActiveFilter] = useState<ActiveFilter>("");
   const [filtersReady, setFiltersReady] = useState(false);
@@ -44,6 +53,7 @@ export default function AdminUsersPage() {
   const [selected, setSelected] = useState<number[]>([]);
   const [perPage, setPerPage] = useState(25);
   const [detail, setDetail] = useState<Detail>(null);
+  const isCreators = mode === "creators";
 
   const pendingOnPage = useMemo(
     () =>
@@ -65,8 +75,10 @@ export default function AdminUsersPage() {
     setError(null);
     adminListUsers({
       search: search || undefined,
-      role: role || undefined,
-      approval_status: approval || undefined,
+      ...(isCreators
+        ? { role: "creator" }
+        : { roles: [...STAFF_ROLES] }),
+      approval_status: isCreators ? approval || undefined : undefined,
       is_active:
         activeFilter === ""
           ? undefined
@@ -87,19 +99,33 @@ export default function AdminUsersPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const initial = params.get("role") ?? "";
-    if (initial === "admin" || initial === "creator" || initial === "employer") {
-      setRole(initial);
-    }
+    const initial = (params.get("role") ?? "").toLowerCase();
+    const rolesParam = (params.get("roles") ?? "").toLowerCase();
     const approvalParam = params.get("approval") ?? "";
-    if (
+
+    const wantsCreators =
+      initial === "creator" ||
+      rolesParam.split(",").map((r) => r.trim()).includes("creator") ||
       approvalParam === "pending" ||
       approvalParam === "approved" ||
-      approvalParam === "rejected"
-    ) {
-      setApproval(approvalParam);
-      if (!initial) setRole("creator");
+      approvalParam === "rejected";
+
+    if (wantsCreators) {
+      setMode("creators");
+      setRole("creator");
+      if (
+        approvalParam === "pending" ||
+        approvalParam === "approved" ||
+        approvalParam === "rejected"
+      ) {
+        setApproval(approvalParam);
+      }
+    } else {
+      setMode("staff");
+      setRole("admin");
+      setApproval("");
     }
+
     const activeParam = params.get("active") ?? "";
     if (activeParam === "1" || activeParam === "0") {
       setActiveFilter(activeParam);
@@ -111,7 +137,8 @@ export default function AdminUsersPage() {
   useEffect(() => {
     if (!filtersReady) return;
     load();
-  }, [page, role, approval, activeFilter, perPage, filtersReady]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, mode, approval, activeFilter, perPage, filtersReady]);
 
   const toggleSelected = (id: number) => {
     setSelected((prev) =>
@@ -142,6 +169,7 @@ export default function AdminUsersPage() {
   };
 
   const showPendingCreators = () => {
+    setMode("creators");
     setRole("creator");
     setApproval("pending");
     setActiveFilter("");
@@ -150,6 +178,7 @@ export default function AdminUsersPage() {
     const url = new URL(window.location.href);
     url.searchParams.set("role", "creator");
     url.searchParams.set("approval", "pending");
+    url.searchParams.delete("roles");
     url.searchParams.delete("active");
     window.history.replaceState({}, "", `${url.pathname}${url.search}`);
   };
@@ -180,7 +209,7 @@ export default function AdminUsersPage() {
     setBusyId(u.id);
     try {
       await adminUpdateUser(u.id, { is_active: next });
-      toast.success(next ? "User activated." : "User deactivated.");
+      toast.success(next ? "Account enabled." : "Account disabled.");
       load();
     } catch (err) {
       toast.error(
@@ -194,18 +223,25 @@ export default function AdminUsersPage() {
   return (
     <>
       <AdminPageHeader
-        title={role === "creator" ? "Creators" : "Users"}
-        description="Click a row for the Control Room detail drawer — profile, KPIs, campaigns, and actions."
+        title={isCreators ? "Creators" : "Users"}
+        description={
+          isCreators
+            ? "Creator accounts only. Click a row for profile, KPIs, campaigns, and approval actions."
+            : "Admin and sub-admin accounts only. Click a row for profile and access actions."
+        }
       />
 
       <div className="mt-6 flex flex-wrap gap-2">
         <AdminButton variant="primary" onClick={showFullActives}>
           Show all actives
         </AdminButton>
-        <AdminButton variant="secondary" onClick={showPendingCreators}>
-          Pending creators
-        </AdminButton>
-        {(approval === "pending" || selectablePendingIds.length > 0) && (
+        {isCreators ? (
+          <AdminButton variant="secondary" onClick={showPendingCreators}>
+            Pending creators
+          </AdminButton>
+        ) : null}
+        {isCreators &&
+          (approval === "pending" || selectablePendingIds.length > 0) && (
           <AdminButton
             variant="primary"
             disabled={bulkBusy}
@@ -225,17 +261,12 @@ export default function AdminUsersPage() {
           placeholder="Search name or email…"
           className="flex-1"
         />
-        <AdminSelect
-          value={role}
-          onChange={(e) => {
-            setRole(e.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">All roles</option>
-          <option value="admin">Admin</option>
-          <option value="creator">Creator</option>
-          <option value="employer">Employer</option>
+        <AdminSelect value={isCreators ? "creator" : "staff"} disabled>
+          {isCreators ? (
+            <option value="creator">Creator</option>
+          ) : (
+            <option value="staff">Admin & sub-admin</option>
+          )}
         </AdminSelect>
         <AdminSelect
           value={activeFilter}
@@ -251,19 +282,20 @@ export default function AdminUsersPage() {
           <option value="1">Active only</option>
           <option value="0">Deactivated only</option>
         </AdminSelect>
-        <AdminSelect
-          value={approval}
-          onChange={(e) => {
-            setApproval(e.target.value);
-            if (e.target.value) setRole("creator");
-            setPage(1);
-          }}
-        >
-          <option value="">All approvals</option>
-          <option value="pending">Pending approval</option>
-          <option value="approved">Approved</option>
-          <option value="rejected">Rejected</option>
-        </AdminSelect>
+        {isCreators ? (
+          <AdminSelect
+            value={approval}
+            onChange={(e) => {
+              setApproval(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">All approvals</option>
+            <option value="pending">Pending approval</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+          </AdminSelect>
+        ) : null}
         <AdminButton
           variant="primary"
           onClick={() => {
@@ -276,9 +308,11 @@ export default function AdminUsersPage() {
       </div>
 
       <p className="mt-3 text-xs text-zinc-500">
-        Showing {users.length} of {total} user{total === 1 ? "" : "s"}
+        Showing {users.length} of {total}{" "}
+        {isCreators ? "creator" : "user"}
+        {total === 1 ? "" : "s"}
         {activeFilter === "1" ? " · active filter on" : ""}
-        {approval === "pending" ? " · pending creators" : ""}
+        {isCreators && approval === "pending" ? " · pending creators" : ""}
       </p>
 
       {error ? (
@@ -356,7 +390,17 @@ export default function AdminUsersPage() {
                     <div className="text-xs text-zinc-500">{u.email}</div>
                   </td>
                   <td className="px-4 py-3">
-                    {(u.roles ?? []).map((r) => r.name).join(", ") || "—"}
+                    {isCreators
+                      ? "creator"
+                      : (u.roles ?? [])
+                          .map((r) => r.name)
+                          .filter((name) =>
+                            STAFF_ROLES.includes(
+                              name as (typeof STAFF_ROLES)[number],
+                            ),
+                          )
+                          .map(formatRoleLabel)
+                          .join(", ") || "—"}
                   </td>
                   <td className="px-4 py-3 text-zinc-400">
                     {u.creator
@@ -365,9 +409,9 @@ export default function AdminUsersPage() {
                   </td>
                   <td className="px-4 py-3">
                     {u.is_active ? (
-                      <span className="text-emerald-500">Active</span>
+                      <span className="text-emerald-500">Enabled</span>
                     ) : (
-                      <span className="text-red-400">Deactivated</span>
+                      <span className="text-red-400">Disabled</span>
                     )}
                   </td>
                   <td
@@ -428,7 +472,7 @@ export default function AdminUsersPage() {
                           disabled={busyId === u.id}
                           onClick={() => setActive(u, false)}
                         >
-                          Deactivate
+                          Disable
                         </AdminButton>
                       ) : (
                         <AdminButton
@@ -436,7 +480,7 @@ export default function AdminUsersPage() {
                           disabled={busyId === u.id}
                           onClick={() => setActive(u, true)}
                         >
-                          Activate
+                          Enable
                         </AdminButton>
                       )}
                       <button

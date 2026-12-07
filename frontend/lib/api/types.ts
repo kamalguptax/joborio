@@ -42,6 +42,8 @@ export type Creator = {
   bio?: string | null;
   trust_tier?: string;
   accent_color?: string;
+  approval_status?: string | null;
+  onboarding_completed_at?: string | null;
   social_links?: Record<string, string> | null;
   niches?: Niche[];
   /** Payout account (used only to work out profile completion). */

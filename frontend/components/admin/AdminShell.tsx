@@ -33,10 +33,11 @@ import {
   ScrollText,
   Search,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { logoutApi } from "@/lib/api/auth";
 import { clearAuthToken } from "@/lib/auth/session";
 import { Toaster } from "@/components/ui/Toast";
+import AdminNotificationBell from "@/components/admin/AdminNotificationBell";
 import {
   adminNavFlat,
   adminPath,
@@ -87,12 +88,54 @@ function stripPath(p: string) {
   return p.replace(/\/+$/, "") || "/";
 }
 
+function navItemIsActive(
+  itemHref: string,
+  pathname: string | null,
+  search: string,
+): boolean {
+  const here = stripPath(pathname ?? "");
+  const [itemPath, itemQuery = ""] = itemHref.split("?");
+  const target = stripPath(itemPath ?? itemHref);
+  if (!(here === target || here.startsWith(`${target}/`))) return false;
+
+  // Creators vs Users share /admin/users — match on role query.
+  if (target.endsWith("/admin/users") || target === "/admin/users") {
+    const itemParams = new URLSearchParams(itemQuery);
+    const hereParams = new URLSearchParams(
+      search.startsWith("?") ? search.slice(1) : search,
+    );
+    const itemRole = (itemParams.get("role") ?? "").toLowerCase();
+    const itemRoles = (itemParams.get("roles") ?? "").toLowerCase();
+    const hereRole = (hereParams.get("role") ?? "").toLowerCase();
+    const hereRoles = (hereParams.get("roles") ?? "").toLowerCase();
+    const hereIsCreator =
+      hereRole === "creator" ||
+      hereRoles.split(",").map((r) => r.trim()).includes("creator") ||
+      ["pending", "approved", "rejected"].includes(
+        (hereParams.get("approval") ?? "").toLowerCase(),
+      );
+    const itemIsCreator =
+      itemRole === "creator" ||
+      itemRoles.split(",").map((r) => r.trim()).includes("creator");
+
+    return itemIsCreator ? hereIsCreator : !hereIsCreator;
+  }
+
+  return true;
+}
+
 export default function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
+  const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setSearch(window.location.search.replace(/^\?/, ""));
+  }, [pathname]);
 
   const searchHits = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -108,17 +151,15 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   }, [query]);
 
   const activeLabel = useMemo(() => {
-    const here = stripPath(pathname ?? "");
     for (const group of navGroups) {
       for (const item of group.items) {
-        const target = stripPath(item.href.split("?")[0] ?? item.href);
-        if (here === target || here.startsWith(`${target}/`)) {
+        if (navItemIsActive(item.href, pathname, search)) {
           return item.label;
         }
       }
     }
     return "Overview";
-  }, [pathname]);
+  }, [pathname, search]);
 
   const signOut = async () => {
     try {
@@ -168,10 +209,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                 </p>
                 <ul>
                   {group.items.map(({ href, label, icon: Icon }) => {
-                    const here = stripPath(pathname ?? "");
-                    const target = stripPath(href.split("?")[0] ?? href);
-                    const active =
-                      here === target || here.startsWith(`${target}/`);
+                    const active = navItemIsActive(href, pathname, search);
                     return (
                       <li key={`${group.label}:${href}`}>
                         <Link
@@ -275,6 +313,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                 </div>
               ) : null}
             </div>
+            <AdminNotificationBell />
           </header>
 
           <main className="flex-1 px-4 py-5 lg:px-6 lg:pb-16">

@@ -11,6 +11,7 @@ use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rules\Password;
 
 class AuthController extends Controller
@@ -72,7 +73,16 @@ class AuthController extends Controller
         }
 
         if (! $user->is_active) {
-            return $this->error('ACCOUNT_DISABLED', 'Account is disabled.', 403);
+            $user->loadMissing('employer', 'roles:id,name');
+            $isBrand = $user->hasRole('employer') || $user->employer !== null;
+
+            return $this->error(
+                $isBrand ? 'ACCOUNT_PENDING_APPROVAL' : 'ACCOUNT_DISABLED',
+                $isBrand
+                    ? 'Your brand account is awaiting admin approval. You can sign in after it is enabled.'
+                    : 'This account is disabled. Contact support if you need help.',
+                403,
+            );
         }
 
         // Role-specific login page: refuse other account types before any token
@@ -105,6 +115,29 @@ class AuthController extends Controller
 
         if (! $isPublisher && ! $isNetworkMember && ! $user->hasRole('employer')) {
             app(CreatorOnboardingService::class)->ensureForUser($user);
+        }
+
+        $user->loadMissing('creator');
+        if (
+            $user->creator
+            && Schema::hasColumn('creators', 'approval_status')
+            && $user->creator->onboarding_completed_at
+        ) {
+            $status = $user->creator->approval_status ?? 'pending';
+            if ($status === 'rejected') {
+                return $this->error(
+                    'ACCOUNT_REJECTED',
+                    'Your creator account was not approved. Update your profile links and contact support.',
+                    403,
+                );
+            }
+            if ($status !== 'approved') {
+                return $this->error(
+                    'ACCOUNT_PENDING_APPROVAL',
+                    'Your creator account is awaiting admin approval. Please wait — you can sign in and start activity after it is approved.',
+                    403,
+                );
+            }
         }
 
         $token = $user->createToken('api')->plainTextToken;

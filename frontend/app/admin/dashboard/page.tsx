@@ -386,8 +386,11 @@ export default function AdminDashboardPage() {
           <AdminLinkButton href={adminPath("/admin/client-api")}>
             Add client API link
           </AdminLinkButton>
-          <AdminLinkButton href={adminPath("/admin/sub-admins")} variant="primary">
-            Add sub-admin
+          <AdminLinkButton
+            href={adminPath("/admin/users/?roles=admin,sub_admin")}
+            variant="primary"
+          >
+            Users
           </AdminLinkButton>
         </div>
       </div>
@@ -397,26 +400,26 @@ export default function AdminDashboardPage() {
           label="Clicks"
           value={fmt(k.clicks)}
           hint="all tracked links"
-          href="/admin/website-tracking"
+          href="/admin/activity/?panel=clicks"
           hero
         />
         <Kpi
           label="Unique clicks"
           value={fmt(k.unique_clicks)}
           hint={`${k.unique_pct}% of clicks`}
-          href="/admin/website-tracking"
+          href="/admin/activity/?panel=clicks"
         />
         <Kpi
           label="Raw conversions"
           value={fmt(k.raw_conversions)}
           hint="before validation"
-          href="/admin/activity"
+          href="/admin/activity/?panel=clicks"
         />
         <Kpi
           label="Approved"
           value={fmt(k.approved)}
           hint={`${k.quality_pct}% quality`}
-          href="/admin/activity"
+          href="/admin/activity/?panel=signups"
         />
         <Kpi
           label="Advertiser billable"
@@ -760,8 +763,8 @@ export default function AdminDashboardPage() {
             ["Campaigns", c.programs ?? 0, "/admin/campaigns"],
             ["Creators", c.creators ?? 0, "/admin/users/?role=creator"],
             ["Publishers", c.publishers ?? 0, "/admin/publishers"],
-            ["Network members", c.communities ?? 0, "/admin/portals"],
-            ["Communities", c.communities_active ?? c.communities ?? 0, "/admin/portals"],
+            ["Network members", c.communities ?? 0, "/admin/communities"],
+            ["Communities", c.communities_active ?? c.communities ?? 0, "/admin/communities"],
             ["Tracking links", c.attribution_events ?? 0, "/admin/website-tracking"],
             ["Listings", c.listings_active ?? 0, "/admin/listings"],
             ["API links", c.syndication_feeds_total ?? feeds.length, "/admin/client-api"],

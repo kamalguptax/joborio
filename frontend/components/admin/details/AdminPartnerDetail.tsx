@@ -100,7 +100,7 @@ export default function AdminPartnerDetail({
     setBusy(true);
     try {
       await adminUpdateUser(userId, { is_active: !u.is_active });
-      toast.success(u.is_active ? "Deactivated." : "Activated.");
+      toast.success(u.is_active ? "Account disabled." : "Account enabled.");
       load();
       onChanged?.();
     } catch {
@@ -235,11 +235,11 @@ export default function AdminPartnerDetail({
         ) : null}
         {isBrand && !u.is_active ? (
           <AdminButton variant="primary" disabled={busy} onClick={toggleActive}>
-            Verify and approve brand
+            Enable account
           </AdminButton>
         ) : (
           <AdminButton variant="secondary" disabled={busy} onClick={toggleActive}>
-            {u.is_active ? "Deactivate" : "Activate"}
+            {u.is_active ? "Disable account" : "Enable account"}
           </AdminButton>
         )}
         <Link

@@ -58,8 +58,42 @@ export function adminIngestListings() {
   });
 }
 
+export type AdminFraudStats = {
+  open_reviews: number;
+  flagged_30d: number;
+  uncounted_30d: number;
+  by_reason: Array<{ reason: string; count: number }>;
+};
+
+export type AdminFraudFlaggedEvent = {
+  id: number;
+  event_type?: string | null;
+  fraud_status?: string | null;
+  is_counted?: boolean;
+  ip_address?: string | null;
+  created_at?: string | null;
+  creator?: {
+    id: number;
+    handle?: string | null;
+    name?: string | null;
+    email?: string | null;
+  } | null;
+  listing?: {
+    id: number;
+    title?: string | null;
+    company_name?: string | null;
+  } | null;
+};
+
+export type AdminFraudQueue = {
+  items: Array<Record<string, unknown>>;
+  stats: AdminFraudStats;
+  recent_flagged: AdminFraudFlaggedEvent[];
+  note?: string;
+};
+
 export function adminFraudQueue(page = 1) {
-  return apiFetchWithMeta<Array<Record<string, unknown>>>(
+  return apiFetchWithMeta<AdminFraudQueue>(
     `/api/v1/admin/fraud-queue?page=${page}`,
     { auth: true },
   );
@@ -484,6 +518,73 @@ export function adminCampaignEarnings() {
   });
 }
 
+export type AdminLedgerRow = {
+  id: number;
+  earning_type: string;
+  gross_usd: number;
+  platform_fee_usd: number;
+  net_usd: number;
+  state: string;
+  hold_until?: string | null;
+  approved_at?: string | null;
+  paid_at?: string | null;
+  created_at?: string | null;
+  creator?: {
+    id: number;
+    handle: string;
+    user_id?: number;
+    name?: string | null;
+    email?: string | null;
+  } | null;
+  listing?: {
+    id: number;
+    title?: string | null;
+    company_name?: string | null;
+  } | null;
+  event_type?: string | null;
+};
+
+export type AdminLedgerOverview = {
+  items: AdminLedgerRow[];
+  totals: {
+    count: number;
+    gross_usd: number;
+    platform_fee_usd: number;
+    net_usd: number;
+    pending_usd: number;
+    approved_usd: number;
+    payable_usd: number;
+    paid_usd: number;
+  };
+  by_state: Array<{
+    state: string;
+    count: number;
+    gross_usd: number;
+    platform_fee_usd: number;
+    net_usd: number;
+  }>;
+};
+
+export function adminLedger(params?: {
+  state?: string;
+  earning_type?: string;
+  search?: string;
+  page?: number;
+  per_page?: number;
+}) {
+  const q = new URLSearchParams();
+  if (params?.state) q.set("state", params.state);
+  if (params?.earning_type) q.set("earning_type", params.earning_type);
+  if (params?.search) q.set("search", params.search);
+  if (params?.page) q.set("page", String(params.page));
+  if (params?.per_page) q.set("per_page", String(params.per_page));
+  const query = q.toString();
+  return apiFetchWithMeta<AdminLedgerOverview>(
+    `/api/v1/admin/ledger${query ? `?${query}` : ""}`,
+    { auth: true },
+  );
+}
+
 export function adminActivateProgram(programId: number) {
   return apiFetch<{ program: Record<string, unknown> }>(
     `/api/v1/admin/programs/${programId}/activate`,
@@ -635,6 +736,23 @@ export function adminOverview() {
   return apiFetch<AdminOverview>("/api/v1/admin/overview", { auth: true });
 }
 
+export type AdminAlertItem = {
+  id: string;
+  title: string;
+  count: number;
+  href: string;
+  body: string;
+};
+
+export type AdminAlerts = {
+  items: AdminAlertItem[];
+  total: number;
+};
+
+export function adminAlerts() {
+  return apiFetch<AdminAlerts>("/api/v1/admin/alerts", { auth: true });
+}
+
 export type TrackedWebsiteRow = {
   id: number;
   name: string;
@@ -711,12 +829,26 @@ export type AdminUserRow = {
     social_links?: Record<string, string> | null;
     onboarding_completed_at?: string | null;
   } | null;
-  employer?: { id: number; company_name: string } | null;
+  employer?: {
+    id: number;
+    company_name: string;
+    country_code?: string | null;
+    entity_region?: string | null;
+    prepaid_balance_usd?: number | string | null;
+    job_preferences?: {
+      countries?: string[];
+      niche_ids?: number[];
+      remote_only?: boolean;
+      job_types?: string[];
+    } | null;
+    created_at?: string | null;
+  } | null;
 };
 
 export function adminListUsers(params?: {
   search?: string;
   role?: string;
+  roles?: string[];
   approval_status?: string;
   is_active?: boolean;
   page?: number;
@@ -724,7 +856,8 @@ export function adminListUsers(params?: {
 }) {
   const q = new URLSearchParams();
   if (params?.search) q.set("search", params.search);
-  if (params?.role) q.set("role", params.role);
+  if (params?.roles?.length) q.set("roles", params.roles.join(","));
+  else if (params?.role) q.set("role", params.role);
   if (params?.approval_status) q.set("approval_status", params.approval_status);
   if (typeof params?.is_active === "boolean") {
     q.set("is_active", params.is_active ? "1" : "0");

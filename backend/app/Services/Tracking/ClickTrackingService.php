@@ -101,6 +101,10 @@ class ClickTrackingService
                 'meta' => $meta,
             ]);
 
+            if ($token->creator) {
+                $this->fraud->maybeQueueDedupAbuse($token->creator, $event);
+            }
+
             return $event;
         }
 

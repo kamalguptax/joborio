@@ -14,7 +14,7 @@ export default function CreatorRegisterPage() {
     <GuestOnly>
     <AuthShell
       title="Join Upclift as a Creator"
-      subtitle="Share trusted campaigns, track real results, and get paid."
+      subtitle="Share trusted campaigns, track real results, and get paid. After signup, wait for admin approval before you can sign in and start activity."
       topPrompt="Already a creator?"
       topLinkLabel="Creator login"
       topLinkHref="/creator/login"

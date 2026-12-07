@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\Admin\FraudQueueController;
 use App\Http\Controllers\Api\V1\Admin\PayoutController;
 use App\Http\Controllers\Api\V1\Admin\WithdrawalController as AdminWithdrawalController;
 use App\Http\Controllers\Api\V1\Admin\CampaignEarningsController;
+use App\Http\Controllers\Api\V1\Admin\AdminLedgerController;
 use App\Http\Controllers\Api\V1\Admin\ProgramController as AdminProgramController;
 use App\Http\Controllers\Api\V1\Auth\AccountController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
@@ -349,6 +350,7 @@ Route::prefix('v1')->group(function () {
 
         Route::middleware(['role:admin', 'admin.session'])->prefix('admin')->group(function () {
             Route::get('/overview', [AdminDashboardController::class, 'overview']);
+            Route::get('/alerts', [AdminDashboardController::class, 'alerts']);
             Route::get('/users', [AdminUserController::class, 'index']);
             Route::post('/users/bulk-approve', [AdminUserController::class, 'bulkApprove']);
             Route::get('/users/{user}', [AdminUserController::class, 'show']);
@@ -415,6 +417,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/programs/{program}/activate', [AdminProgramController::class, 'activate']);
             Route::post('/programs/{program}/pause', [AdminProgramController::class, 'pause']);
             Route::get('/campaign-earnings', [CampaignEarningsController::class, 'index']);
+            Route::get('/ledger', [AdminLedgerController::class, 'index']);
             Route::get('/publishers', [AdminPublisherReviewController::class, 'index']);
             Route::post('/publishers/{publisher}/activate', [AdminPublisherReviewController::class, 'activate']);
             Route::get('/communities', [AdminCommunityController::class, 'index']);

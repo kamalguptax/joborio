@@ -70,6 +70,9 @@ export default function AdminCampaignEarningsPage() {
         description="Earnings by campaign / program (PPC, PPR, PPA) plus organic XML jobs."
         actions={
           <>
+            <AdminLinkButton href={adminPath("/admin/ledger")}>
+              Ledger
+            </AdminLinkButton>
             <AdminLinkButton href={adminPath("/admin/programs")}>
               Programs
             </AdminLinkButton>
