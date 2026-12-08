@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AttributionEvent;
+use App\Models\ContactSubmission;
 use App\Models\Creator;
 use App\Models\Employer;
 use App\Models\EarningLedger;
@@ -28,6 +29,108 @@ class AdminDashboardController extends Controller
     use ApiResponse;
 
     public function __construct(private readonly JobrapidoFeedService $syndication) {}
+
+    /**
+     * Lightweight queue for the admin header bell: payments, signups, reviews.
+     */
+    public function alerts(): JsonResponse
+    {
+        $creatorsPending = 0;
+        if (Schema::hasColumn('creators', 'approval_status')) {
+            $creatorsPending = Creator::where('approval_status', 'pending')->count();
+        }
+
+        $contactNew = 0;
+        if (Schema::hasTable('contact_submissions')) {
+            $contactNew = ContactSubmission::query()
+                ->where('status', 'new')
+                ->count();
+        }
+
+        $items = array_values(array_filter([
+            $this->alertItem(
+                'withdrawals',
+                'Payment / payout requests',
+                $this->safeCount(fn () => WithdrawalRequest::where('status', 'pending')->count()),
+                '/admin/withdrawals',
+                'pending withdrawal requests waiting for approval',
+            ),
+            $this->alertItem(
+                'creators',
+                'Creator signup approvals',
+                $creatorsPending,
+                '/admin/users/?approval=pending',
+                'creators waiting for approval',
+            ),
+            $this->alertItem(
+                'publishers',
+                'Publisher signup requests',
+                Publisher::whereIn('status', [
+                    Publisher::STATUS_SUBMITTED,
+                    Publisher::STATUS_EMAIL_VERIFIED,
+                    Publisher::STATUS_SOCIAL_REVIEWED,
+                    Publisher::STATUS_COMMERCIAL_APPROVED,
+                ])->count(),
+                '/admin/publishers',
+                'publishers pending activation',
+            ),
+            $this->alertItem(
+                'brands',
+                'Brand signup / inactive accounts',
+                Employer::query()
+                    ->whereHas('user', fn ($q) => $q->where('is_active', false))
+                    ->count(),
+                '/admin/brands',
+                'brand accounts waiting to be activated',
+            ),
+            $this->alertItem(
+                'campaigns',
+                'Campaigns under review',
+                Program::whereIn('status', ['pending_review', 'review'])->count(),
+                '/admin/campaigns',
+                'campaigns waiting for review',
+            ),
+            $this->alertItem(
+                'fraud',
+                'Open fraud alerts',
+                FraudReview::where('status', 'open')->count(),
+                '/admin/fraud',
+                'fraud cases still open',
+            ),
+            $this->alertItem(
+                'contact',
+                'New contact messages',
+                $contactNew,
+                '/admin/dashboard',
+                'contact form messages marked new',
+            ),
+        ]));
+
+        $total = array_sum(array_map(fn (array $row) => (int) $row['count'], $items));
+
+        return $this->success([
+            'items' => $items,
+            'total' => $total,
+        ]);
+    }
+
+    /**
+     * @return array{id: string, title: string, count: int, href: string, body: string}|null
+     */
+    private function alertItem(string $id, string $title, int $count, string $href, string $bodySuffix): ?array
+    {
+        if ($count <= 0) {
+            return null;
+        }
+
+        return [
+            'id' => $id,
+            'title' => $title,
+            'count' => $count,
+            'href' => $href,
+            'body' => $count.' '.$bodySuffix,
+        ];
+    }
 
     public function overview(): JsonResponse
     {

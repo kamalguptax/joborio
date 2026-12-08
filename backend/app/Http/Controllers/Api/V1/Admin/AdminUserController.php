@@ -27,11 +27,18 @@ class AdminUserController extends Controller
             $creatorCols[] = 'approved_at';
         }
 
+        $employerCols = ['id', 'user_id', 'company_name', 'created_at'];
+        foreach (['country_code', 'entity_region', 'job_preferences', 'prepaid_balance_usd'] as $col) {
+            if (Schema::hasColumn('employers', $col)) {
+                $employerCols[] = $col;
+            }
+        }
+
         $query = User::query()
             ->with([
                 'roles:id,name',
                 'creator:'.implode(',', $creatorCols),
-                'employer:id,user_id,company_name',
+                'employer:'.implode(',', $employerCols),
             ])
             ->orderByDesc('created_at');
 
@@ -42,8 +49,24 @@ class AdminUserController extends Controller
             });
         }
 
-        if ($role = $request->string('role')->toString()) {
-            $query->whereHas('roles', fn ($q) => $q->where('name', $role));
+        $roleNames = [];
+        if ($rolesParam = trim($request->string('roles')->toString())) {
+            $roleNames = collect(explode(',', $rolesParam))
+                ->map(fn ($r) => strtolower(trim($r)))
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+        } elseif ($role = trim($request->string('role')->toString())) {
+            $roleNames = [strtolower($role)];
+            // Staff directory: admin includes sub-admin accounts.
+            if ($role === 'admin') {
+                $roleNames[] = 'sub_admin';
+            }
+        }
+
+        if ($roleNames !== []) {
+            $query->whereHas('roles', fn ($q) => $q->whereIn('name', $roleNames));
         }
 
         if ($request->has('is_active')) {
@@ -245,5 +268,15 @@ class AdminUserController extends Controller
             $payload['approved_by'] = null;
         }
         $creator->fill($payload)->save();
+
+        // Approved creators can sign in; rejected stay out of the portal.
+        if ($creator->user) {
+            if ($status === 'approved' && ! $creator->user->is_active) {
+                $creator->user->update(['is_active' => true]);
+            }
+            if ($status === 'rejected' && $creator->user->is_active) {
+                $creator->user->update(['is_active' => false]);
+            }
+        }
     }
 }

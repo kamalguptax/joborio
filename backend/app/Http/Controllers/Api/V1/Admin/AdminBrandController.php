@@ -43,15 +43,31 @@ class AdminBrandController extends Controller
             });
         }
 
-        $brands = $query->limit(200)->get()->map(fn (Employer $e) => [
-            'id' => $e->id,
-            'company_name' => $e->company_name,
-            'trading_name' => $e->trading_name,
-            'email' => $e->business_email ?: $e->user?->email,
-            'prepaid_balance_usd' => round((float) ($e->prepaid_balance_usd ?? 0), 4),
-            'user_id' => $e->user_id,
-            'is_active' => (bool) ($e->user?->is_active ?? true),
-        ]);
+        $brands = $query->limit(200)->get()->map(function (Employer $e) {
+            $prefCountries = collect($e->job_preferences['countries'] ?? [])
+                ->filter()
+                ->map(fn ($c) => strtoupper((string) $c))
+                ->values()
+                ->all();
+
+            return [
+                'id' => $e->id,
+                'company_name' => $e->company_name,
+                'trading_name' => $e->trading_name,
+                'email' => $e->business_email ?: $e->user?->email,
+                'prepaid_balance_usd' => round((float) ($e->prepaid_balance_usd ?? 0), 4),
+                'user_id' => $e->user_id,
+                'is_active' => (bool) ($e->user?->is_active ?? true),
+                'country_code' => $e->country_code,
+                'entity_region' => $e->entity_region,
+                'traffic_countries' => $prefCountries !== []
+                    ? $prefCountries
+                    : array_values(array_filter([
+                        strtoupper((string) ($e->country_code ?: $e->entity_region ?: '')),
+                    ])),
+                'created_at' => optional($e->created_at)?->toIso8601String(),
+            ];
+        });
 
         return $this->success(['brands' => $brands]);
     }

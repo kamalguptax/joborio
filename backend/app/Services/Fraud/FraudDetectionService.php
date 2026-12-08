@@ -63,6 +63,35 @@ class FraudDetectionService
         return $review;
     }
 
+    /**
+     * Duplicate clicks are blocked silently. Escalate into the admin queue once
+     * a creator crosses the hourly dedup abuse threshold (one review per hour).
+     */
+    public function maybeQueueDedupAbuse(Creator $creator, AttributionEvent $event): void
+    {
+        $hourKey = 'upclift:dedup:hour:'.$creator->id.':'.now()->format('YmdH');
+        $count = (int) Cache::get($hourKey, 0) + 1;
+        Cache::put($hourKey, $count, now()->addHour());
+
+        $threshold = max(5, (int) config('upclift.dedup_abuse_per_hour', 25));
+        if ($count !== $threshold) {
+            return;
+        }
+
+        $alreadyOpen = FraudReview::query()
+            ->where('creator_id', $creator->id)
+            ->where('reason', 'dedup_abuse')
+            ->where('status', 'open')
+            ->where('created_at', '>=', now()->subHour())
+            ->exists();
+
+        if ($alreadyOpen) {
+            return;
+        }
+
+        $this->queueReview($event, 'dedup_abuse');
+    }
+
     private function exceedsVelocity(Creator $creator): bool
     {
         $hourKey = "upclift:clicks:hour:{$creator->id}:".now()->format('YmdH');

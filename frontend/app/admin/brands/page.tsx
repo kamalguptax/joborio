@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import {
   adminCreateBrand,
   adminListUsers,
+  adminUpdateUser,
   type AdminUserRow,
 } from "@/lib/api/admin";
 import {
@@ -39,6 +40,46 @@ const emptyForm = {
   initial_wallet_usd: "",
 };
 
+const COUNTRY_LABELS: Record<string, string> = {
+  IN: "India",
+  US: "United States",
+  GB: "United Kingdom",
+  UK: "United Kingdom",
+  AE: "UAE",
+  AU: "Australia",
+  CA: "Canada",
+  SG: "Singapore",
+  DE: "Germany",
+  FR: "France",
+  OTHER: "Other",
+  XX: "Other",
+};
+
+function countryLabel(code: string): string {
+  const key = code.trim().toUpperCase();
+  if (!key) return "";
+  return COUNTRY_LABELS[key] ?? key;
+}
+
+function brandTrafficCountries(u: AdminUserRow): string {
+  const prefs = u.employer?.job_preferences?.countries ?? [];
+  const fromPrefs = prefs
+    .map((c) => countryLabel(String(c)))
+    .filter(Boolean);
+  if (fromPrefs.length > 0) return fromPrefs.join(", ");
+
+  const fallback =
+    u.employer?.country_code ||
+    u.employer?.entity_region ||
+    "";
+  return countryLabel(fallback) || "—";
+}
+
+function brandJoinedAt(u: AdminUserRow): string {
+  const raw = u.employer?.created_at || u.created_at || "";
+  return raw.slice(0, 10) || "—";
+}
+
 export default function AdminBrandsPage() {
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [search, setSearch] = useState("");
@@ -51,6 +92,7 @@ export default function AdminBrandsPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [creating, setCreating] = useState(false);
+  const [busyId, setBusyId] = useState<number | null>(null);
 
   const load = () => {
     setError(null);
@@ -80,6 +122,21 @@ export default function AdminBrandsPage() {
       return;
     }
     setDetail({ kind: "brand", employerId });
+  };
+
+  const setAccountEnabled = async (u: AdminUserRow, enabled: boolean) => {
+    setBusyId(u.id);
+    try {
+      await adminUpdateUser(u.id, { is_active: enabled });
+      toast.success(enabled ? "Account enabled." : "Account disabled.");
+      load();
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Could not update account status.",
+      );
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const submitCreate = async (e: React.FormEvent) => {
@@ -262,8 +319,11 @@ export default function AdminBrandsPage() {
               <th className="px-3 py-2 text-left font-medium">Brand ID</th>
               <th className="px-3 py-2 text-left font-medium">Company</th>
               <th className="px-3 py-2 text-left font-medium">Contact</th>
+              <th className="px-3 py-2 text-left font-medium">Traffic country</th>
+              <th className="px-3 py-2 text-left font-medium">Wallet</th>
               <th className="px-3 py-2 text-left font-medium">Status</th>
               <th className="px-3 py-2 text-left font-medium">Joined</th>
+              <th className="px-3 py-2 text-left font-medium">Account</th>
             </tr>
           </thead>
           <tbody>
@@ -284,11 +344,41 @@ export default function AdminBrandsPage() {
                 <td className="px-3 py-2.5 text-[13px] text-[#98a6b8]">
                   {u.email}
                 </td>
+                <td className="px-3 py-2.5 text-[13px] text-[#ecf0f5]">
+                  {brandTrafficCountries(u)}
+                </td>
+                <td className="px-3 py-2.5 font-mono text-[13px] font-semibold text-[#8bb7ec]">
+                  {formatMoney(Number(u.employer?.prepaid_balance_usd ?? 0))}
+                </td>
                 <td className="px-3 py-2.5">
-                  <AdminPill status={u.is_active ? "active" : "pending"} />
+                  <AdminPill
+                    status={u.is_active ? "enabled" : "disabled"}
+                  />
                 </td>
                 <td className="px-3 py-2.5 font-mono text-[12px] text-[#7b8899]">
-                  {u.created_at?.slice(0, 10)}
+                  {brandJoinedAt(u)}
+                </td>
+                <td
+                  className="px-3 py-2.5"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {u.is_active ? (
+                    <AdminButton
+                      variant="secondary"
+                      disabled={busyId === u.id}
+                      onClick={() => setAccountEnabled(u, false)}
+                    >
+                      Disable
+                    </AdminButton>
+                  ) : (
+                    <AdminButton
+                      variant="primary"
+                      disabled={busyId === u.id}
+                      onClick={() => setAccountEnabled(u, true)}
+                    >
+                      Enable
+                    </AdminButton>
+                  )}
                 </td>
               </tr>
             ))}

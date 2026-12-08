@@ -22,7 +22,10 @@ export default function CreatorLayout({
     pathname && pathname.length > 1 && pathname.endsWith("/")
       ? pathname.slice(0, -1)
       : pathname;
-  const isPublicAuth = path === "/creator/register" || path === "/creator/login";
+  const isPublicAuth =
+    path === "/creator/register" ||
+    path === "/creator/login" ||
+    path === "/creator/pending";
 
   useEffect(() => {
     if (isPublicAuth) return;
@@ -43,6 +46,11 @@ export default function CreatorLayout({
         // Just signed up: finish onboarding before the dashboard.
         if (isOnboardingPending(u.id, "creator")) {
           router.replace("/onboarding");
+          return;
+        }
+        const approval = u.creator.approval_status ?? "pending";
+        if (approval !== "approved") {
+          router.replace("/creator/pending");
           return;
         }
         setHandle(u.creator.handle);

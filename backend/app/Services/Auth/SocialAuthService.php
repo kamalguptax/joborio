@@ -71,10 +71,35 @@ class SocialAuthService
     private function ready(User $user): User
     {
         if (! $user->is_active) {
-            throw new InvalidArgumentException('Account is disabled.');
+            $user->loadMissing('employer', 'roles:id,name');
+            if ($user->hasRole('employer') || $user->employer) {
+                throw new InvalidArgumentException(
+                    'Your brand account is awaiting admin approval. You can sign in after it is enabled.',
+                );
+            }
+            throw new InvalidArgumentException('This account is disabled. Contact support if you need help.');
         }
 
         app(CreatorOnboardingService::class)->ensureForUser($user);
+        $user->loadMissing('creator');
+
+        if (
+            $user->creator
+            && \Illuminate\Support\Facades\Schema::hasColumn('creators', 'approval_status')
+            && $user->creator->onboarding_completed_at
+        ) {
+            $status = $user->creator->approval_status ?? 'pending';
+            if ($status === 'rejected') {
+                throw new InvalidArgumentException(
+                    'Your creator account was not approved. Update your profile links and contact support.',
+                );
+            }
+            if ($status !== 'approved') {
+                throw new InvalidArgumentException(
+                    'Your creator account is awaiting admin approval. Please wait — you can sign in and start activity after it is approved.',
+                );
+            }
+        }
 
         return $user;
     }

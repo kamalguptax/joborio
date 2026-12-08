@@ -1,17 +1,14 @@
 "use client";
 
-import AdminModulePlaceholder from "@/components/admin/AdminModulePlaceholder";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { adminPath } from "@/lib/adminNav";
 
+/** Legacy sub-admins → Users (admins & sub-admins). */
 export default function AdminSubAdminsPage() {
-  return (
-    <AdminModulePlaceholder
-      title="Sub-admins"
-      blurb="Ops roles and access for the Control Room — finance, fraud, partner success."
-      related={[
-        { href: "/admin/users", label: "Users" },
-        { href: "/admin/settings", label: "Platform settings" },
-        { href: "/admin/audit", label: "Audit log" },
-      ]}
-    />
-  );
+  const router = useRouter();
+  useEffect(() => {
+    router.replace(adminPath("/admin/users/?roles=admin,sub_admin"));
+  }, [router]);
+  return <p className="text-sm text-zinc-400">Opening users…</p>;
 }

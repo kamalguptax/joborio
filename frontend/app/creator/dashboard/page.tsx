@@ -932,7 +932,7 @@ export default function CreatorDashboardPage() {
         <p className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           {creator.approval_status === "rejected"
             ? "Your creator account was not approved. Update your profile links and contact support."
-            : "Your creator account is pending manual approval. You can explore the dashboard while we review your LinkedIn, Instagram, community, or website links."}
+            : "Please wait for admin approval. You can sign in and start activity only after your account is approved."}
         </p>
       ) : null}
 

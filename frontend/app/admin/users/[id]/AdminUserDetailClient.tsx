@@ -103,11 +103,12 @@ export default function AdminUserDetailClient() {
   const toggleActive = async () => {
     if (!payload?.user) return;
     try {
-      await adminUpdateUser(id, { is_active: !payload.user.is_active });
+      const next = !payload.user.is_active;
+      await adminUpdateUser(id, { is_active: next });
       load();
-      toast.success("User updated.");
+      toast.success(next ? "Account enabled." : "Account disabled.");
     } catch {
-      toast.error("Could not update the user.");
+      toast.error("Could not update account status.");
     }
   };
 
@@ -160,7 +161,7 @@ export default function AdminUserDetailClient() {
             "none"}
         </span>
         <span className="rounded-full bg-white/10 px-3 py-1">
-          {u.is_active ? "Active" : "Disabled"}
+          {u.is_active ? "Enabled" : "Disabled"}
         </span>
         {creator ? (
           <span className="rounded-full bg-amber-500/15 px-3 py-1 text-amber-200">

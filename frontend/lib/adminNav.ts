@@ -47,8 +47,7 @@ export const adminNavGroups: AdminNavGroup[] = [
     items: [
       { href: "/admin/users/?role=creator", label: "Creators", desc: "Creator profiles" },
       { href: "/admin/publishers", label: "Publishers", desc: "Publisher network" },
-      { href: "/admin/portals", label: "Partner portals", desc: "Communities & portals" },
-      { href: "/admin/users", label: "Users", desc: "All accounts & roles" },
+      { href: "/admin/communities", label: "Communities", desc: "Publisher communities" },
     ],
   },
   {
@@ -66,12 +65,12 @@ export const adminNavGroups: AdminNavGroup[] = [
     label: "Money",
     items: [
       { href: "/admin/payouts", label: "Earnings & payouts", desc: "Batches & pay" },
-      { href: "/admin/ledger", label: "Ledger", desc: "Campaign financials" },
+      { href: "/admin/ledger", label: "Ledger", desc: "Creator earning rows & fees" },
       { href: "/admin/withdrawals", label: "Withdrawals", desc: "Requests & status" },
       {
         href: "/admin/campaign-earnings",
         label: "Campaign earnings",
-        desc: "Earn by campaign",
+        desc: "Rollup by campaign",
       },
     ],
   },
@@ -82,7 +81,7 @@ export const adminNavGroups: AdminNavGroup[] = [
       { href: "/admin/reports", label: "Reports", desc: "Exports & masters" },
       { href: "/admin/fraud", label: "Fraud & complaints", desc: "Review flags" },
       { href: "/admin/disputes", label: "Disputes", desc: "Open cases" },
-      { href: "/admin/sub-admins", label: "Sub-admins", desc: "Ops roles & access" },
+      { href: "/admin/users/?roles=admin,sub_admin", label: "Users", desc: "Admins & sub-admins" },
       { href: "/admin/settings", label: "Platform settings", desc: "Rates, maps, currency" },
       { href: "/admin/audit", label: "Audit log", desc: "Who changed what" },
     ],
@@ -115,8 +114,7 @@ export const adminSidebarGroups: AdminNavGroup[] = [
     items: [
       { href: "/admin/users/?role=creator", label: "Creators", desc: "Creator profiles" },
       { href: "/admin/publishers", label: "Publishers", desc: "Publisher network" },
-      { href: "/admin/portals", label: "Partner portals", desc: "Communities" },
-      { href: "/admin/users", label: "Users", desc: "All accounts" },
+      { href: "/admin/communities", label: "Communities", desc: "Publisher communities" },
     ],
   },
   {
@@ -134,12 +132,12 @@ export const adminSidebarGroups: AdminNavGroup[] = [
     label: "Money",
     items: [
       { href: "/admin/payouts", label: "Earnings & payouts", desc: "Batches & pay" },
-      { href: "/admin/ledger", label: "Ledger", desc: "Financial ledger" },
+      { href: "/admin/ledger", label: "Ledger", desc: "Creator earning rows" },
       { href: "/admin/withdrawals", label: "Withdrawals", desc: "Requests" },
       {
         href: "/admin/campaign-earnings",
         label: "Campaign earnings",
-        desc: "By campaign",
+        desc: "Rollup by campaign",
       },
     ],
   },
@@ -150,7 +148,7 @@ export const adminSidebarGroups: AdminNavGroup[] = [
       { href: "/admin/reports", label: "Reports", desc: "Exports" },
       { href: "/admin/fraud", label: "Fraud & complaints", desc: "Fraud queue" },
       { href: "/admin/disputes", label: "Disputes", desc: "Open cases" },
-      { href: "/admin/sub-admins", label: "Sub-admins", desc: "Ops access" },
+      { href: "/admin/users/?roles=admin,sub_admin", label: "Users", desc: "Admins & sub-admins" },
       { href: "/admin/settings", label: "Platform settings", desc: "Rates & currency" },
       { href: "/admin/audit", label: "Audit log", desc: "Change history" },
     ],

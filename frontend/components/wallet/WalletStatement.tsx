@@ -227,9 +227,12 @@ export default function WalletStatement({
           5: { halign: "right", fontStyle: "bold", cellWidth: 28 },
         },
         didParseCell: (d) => {
-          if (d.section === "head" && d.column.index === 5) d.cell.styles.halign = "right";
+          if (d.section === "head" && d.column.index === 5) {
+            d.cell.styles.halign = "right";
+          }
           if (d.section === "body" && d.column.index === 5) {
-            d.cell.styles.textColor = directions[d.row.index] === "debit" ? [190, 18, 60] : [4, 120, 87];
+            d.cell.styles.textColor =
+              directions[d.row.index] === "debit" ? [190, 18, 60] : [4, 120, 87];
           }
         },
       });

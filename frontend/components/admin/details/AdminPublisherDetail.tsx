@@ -152,10 +152,10 @@ export default function AdminPublisherDetail({
           </AdminButton>
         ) : null}
         <Link
-          href={adminPath("/admin/portals")}
+          href={adminPath("/admin/communities")}
           className="inline-flex items-center rounded-lg border border-[#24303f] bg-[#101925] px-3.5 py-2 text-sm font-semibold text-[#8bb7ec] hover:border-[#5a3217]"
         >
-          Partner portals
+          Communities
         </Link>
       </AdminDrawerActions>
     </>

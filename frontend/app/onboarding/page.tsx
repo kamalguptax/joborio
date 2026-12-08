@@ -9,6 +9,7 @@ import { getReferralCode, clearReferralCode } from "@/lib/auth/referralStorage";
 import { ApiClientError } from "@/lib/api/client";
 import { getAuthToken } from "@/lib/auth/session";
 import { clearOnboardingPending, isOnboardingPending } from "@/lib/auth/onboardingFlag";
+import { clearAuthToken } from "@/lib/auth/session";
 import { detectCurrentPlace } from "@/lib/maps/detectPlace";
 import GooglePlacesLocationInput from "@/components/maps/GooglePlacesLocationInput";
 import NicheSearch from "@/components/jobs/NicheSearch";
@@ -246,7 +247,13 @@ export default function OnboardingPage() {
       clearSignupRoleIntent();
       finishOnboarding();
       // "Both": creator profile is done, now set up the company too.
-      router.push(selectedRole === "both" ? "/brand/setup" : "/creator/dashboard");
+      if (selectedRole === "both") {
+        router.push("/brand/setup");
+        return;
+      }
+      // Creators wait for admin approval before login/activity.
+      clearAuthToken();
+      router.push("/creator/pending");
     } catch (err) {
       setSubmitError(
         err instanceof ApiClientError

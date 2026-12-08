@@ -67,18 +67,23 @@ export default function AdminBrandDetail({
   }
 
   const { employer, user, kpis, programs, conversions, ledger } = payload;
-  const status = user && !user.is_active ? "deactivated" : employer.verified_at ? "active" : "pending";
+  const status =
+    user && !user.is_active
+      ? "disabled"
+      : employer.verified_at
+        ? "enabled"
+        : "pending";
 
   const toggleActive = async () => {
     if (!user?.id) return;
     setBusy(true);
     try {
       await adminUpdateUser(user.id, { is_active: !user.is_active });
-      toast.success(user.is_active ? "Brand deactivated." : "Brand activated.");
+      toast.success(user.is_active ? "Account disabled." : "Account enabled.");
       load();
       onChanged?.();
     } catch {
-      toast.error("Could not update brand status.");
+      toast.error("Could not update account status.");
     } finally {
       setBusy(false);
     }
@@ -287,11 +292,11 @@ export default function AdminBrandDetail({
         {user?.id ? (
           user.is_active ? (
             <AdminButton variant="secondary" disabled={busy} onClick={toggleActive}>
-              Deactivate
+              Disable account
             </AdminButton>
           ) : (
             <AdminButton variant="primary" disabled={busy} onClick={toggleActive}>
-              Activate brand
+              Enable account
             </AdminButton>
           )
         ) : null}
