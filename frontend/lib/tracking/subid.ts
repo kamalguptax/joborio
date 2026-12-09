@@ -32,15 +32,79 @@ function publicSiteBase(): string {
   return fromEnv || "https://upclift.sevenapps.in";
 }
 
+/** Fields used to build a readable job slug. Anything missing is simply left out. */
+export type ShareJobMeta = {
+  title?: string | null;
+  company?: string | null;
+  location?: string | null;
+};
+
+function slugPart(value: string | null | undefined): string {
+  return (value || "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/** The part of a feed reference after the feed prefix: "vigyapanam-in:1831_20937359" -> "1831_20937359". */
+function rawJobId(referenceId: string): string {
+  const ref = referenceId.trim();
+  const i = ref.lastIndexOf(":");
+  return i >= 0 ? ref.slice(i + 1) : ref;
+}
+
+/** `position-company-location-{jobId}`. The job id is always the last "-" separated token. */
+export function jobSlug(referenceId: string, meta?: ShareJobMeta): string {
+  const id = rawJobId(referenceId).replace(/-/g, "_");
+  const words = [meta?.title, meta?.company, meta?.location]
+    .map(slugPart)
+    .filter(Boolean)
+    .join("-")
+    .slice(0, 90)
+    .replace(/-+$/g, "");
+  return words ? `${words}-${id}` : id;
+}
+
+/** Reverse of jobSlug: pull the job id (last "-" token) back out of a slug. */
+export function jobIdFromSlug(slug: string): string {
+  const s = slug.trim();
+  const i = s.lastIndexOf("-");
+  return i >= 0 ? s.slice(i + 1) : s;
+}
+
 /**
- * Link a creator / network member copies: `/go/{memberCode}/?ref={jobRef}`.
- * The sharer's id (e.g. VIG001) is the slug. Opening it on Upclift counts the click,
+ * Link a creator / network member copies: `/@{handleOrCode}/{position-company-location-jobId}`.
+ * The sharer's id (e.g. VIG001) follows the "@". Opening it on Upclift counts the click,
  * then sends the visitor straight to the job with the same subid (no job page in between).
+ * Needs the nginx rewrite for `/@name/slug` (see GoRedirect).
  */
-export function shareJobUrl(code: string, referenceId: string): string {
+export function shareJobUrl(code: string, referenceId: string, meta?: ShareJobMeta): string {
   const memberRef = code.trim();
-  const params = new URLSearchParams({ ref: referenceId });
-  return `${publicSiteBase()}/go/${encodeURIComponent(memberRef)}/?${params.toString()}`;
+  const who = ownHandleFor(memberRef) || memberRef;
+  return `${publicSiteBase()}/@${encodeURIComponent(who)}/${jobSlug(referenceId, meta)}`;
+}
+
+/**
+ * Creators have a public @handle: their own share links use it instead of the VIG code.
+ * Read from the signed-in user cache, and only swapped in when `code` is that user's own
+ * code, so a network member's or someone else's code is never replaced. The API accepts
+ * either the code or the handle, so falling back to the code still works.
+ */
+function ownHandleFor(code: string): string {
+  if (typeof window === "undefined" || !code) return "";
+  try {
+    const raw = localStorage.getItem("upclift_user_cache");
+    if (!raw) return "";
+    const user = (JSON.parse(raw) as { user?: { id: number; public_code?: string | null; creator?: { handle?: string | null } | null } }).user;
+    const handle = user?.creator?.handle?.trim();
+    if (!user || !handle) return "";
+    const own = publicCodeForUser({ id: user.id, public_code: user.public_code });
+    return own.toUpperCase() === code.toUpperCase() ? handle : "";
+  } catch {
+    return "";
+  }
 }
 
 /** Campaign / employer destination share for network members (and creators when destination is known). */

@@ -8,6 +8,7 @@ use App\Jobs\PruneReadNotificationsJob;
 use App\Jobs\ProcessReferralRewardsJob;
 use App\Jobs\RunAutoPayoutBatchJob;
 use App\Jobs\SyncCommunityXmlFeedsJob;
+use App\Services\Syndication\JobrapidoFeedService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -23,6 +24,10 @@ Schedule::job(new EvaluateTrustTiersJob)->daily();
 Schedule::job(new PruneReadNotificationsJob)->daily();
 Schedule::job(new SyncCommunityXmlFeedsJob)->hourly();
 Schedule::command('syndication:purge')->daily();
+// Safety net: remove crashed feed downloads (~800MB each) from /tmp.
+Schedule::call(fn () => app(JobrapidoFeedService::class)->purgeStaleTempFiles())
+    ->hourly()
+    ->name('feed-temp-cleanup');
 
 if (config('upclift.auto_payout_enabled', true)) {
     Schedule::job(new RunAutoPayoutBatchJob)->weeklyOn(1, '06:00');

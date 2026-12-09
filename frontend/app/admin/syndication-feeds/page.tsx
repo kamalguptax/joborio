@@ -225,7 +225,11 @@ export default function AdminSyndicationFeedsPage() {
               setBusy("all");
               try {
                 const r = await adminRefreshAllSyndicationFeeds();
-                toast.success(`Merged cache refreshed — ${r.total_in_feed} jobs.`);
+                toast.success(
+                  r.queued
+                    ? r.message ?? "Refresh started in the background."
+                    : `Merged cache refreshed — ${r.total_in_feed ?? 0} jobs.`,
+                );
                 load();
               } catch {
                 toast.error("Refresh all failed.");

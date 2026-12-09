@@ -952,7 +952,7 @@ export default function CreatorCampaignsPage() {
         ],
         description: job.description_text,
         descriptionHtml: job.description_html,
-        shareUrl: publicCode ? shareJobUrl(publicCode, job.reference_id) : "",
+        shareUrl: publicCode ? shareJobUrl(publicCode, job.reference_id, job) : "",
         onShare: () => trackXml(job),
       };
     }
@@ -1260,7 +1260,7 @@ export default function CreatorCampaignsPage() {
 
                 const job = item.job;
                 const shareUrl = publicCode
-                  ? shareJobUrl(publicCode, job.reference_id)
+                  ? shareJobUrl(publicCode, job.reference_id, job)
                   : "";
                 const cat = mapOpportunityCategory(
                   job.category,

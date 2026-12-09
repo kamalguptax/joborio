@@ -359,7 +359,7 @@ export default function CreatorPostStudioPage() {
           .join(" · "),
         badge,
         rateText: `${formatMoney(rate)} / click`,
-        shareUrl: shareJobUrl(code, job.reference_id),
+        shareUrl: shareJobUrl(code, job.reference_id, job),
         company: job.company || undefined,
         location: location || undefined,
         experience: job.experience || undefined,

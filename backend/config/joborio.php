@@ -26,7 +26,7 @@ return [
 
     'jobrapido_feed_url' => env(
         'JOBORIO_JOBRAPIDO_FEED_URL',
-        'https://feeds.whatjobs.com/vigyapanam/vigyapanam_en_IN.xml'
+        'https://feeds.whatjobs.com/vigyapanam/vigyapanam_en_IN.xml.gz'
     ),
     // Cache longer so Cloudflare rate limits (429) on feeds.whatjobs.com hurt less.
     'jobrapido_feed_cache_seconds' => (int) env('JOBORIO_JOBRAPIDO_FEED_CACHE_SECONDS', 3600),

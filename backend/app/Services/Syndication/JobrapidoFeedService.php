@@ -6,6 +6,7 @@ use App\Models\SyndicationFeed;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use SimpleXMLElement;
 use Throwable;
@@ -16,30 +17,145 @@ class JobrapidoFeedService
     private const MERGED_CACHE_KEY = 'syndication:merged:v4';
 
     /**
+     * Long-lived copy of the last good merged feed. Served instantly (while a refresh runs
+     * after the response) when MERGED_CACHE_KEY has expired, so no visitor or admin request
+     * ever waits for the remote XML download.
+     */
+    private const MERGED_STALE_KEY = 'syndication:merged:v4:stale';
+
+    private const REFRESH_GUARD_KEY = 'syndication:merged:refreshing';
+
+    /** Memo for the current PHP process / request (service is a singleton). */
+    private ?array $memo = null;
+
+    private bool $refreshQueued = false;
+
+    /**
+     * Merged feed for web requests.
+     *
+     * Default ($blocking = false) NEVER downloads the remote XML while a visitor waits:
+     *   1. fresh cache  -> return it
+     *   2. stale copy   -> return it now, refresh in the background after the response
+     *   3. nothing yet  -> (very first run only) build once synchronously
+     *
+     * Pass $blocking = true from admin "refresh" actions / scheduled jobs that must rebuild now.
+     *
      * @return array{jobs: list<array<string, mixed>>, source: array<string, mixed>}
      */
-    public function loadFeed(): array
+    public function loadFeed(bool $blocking = false): array
+    {
+        if (! $blocking) {
+            if ($this->memo !== null) {
+                return $this->memo;
+            }
+
+            $fresh = $this->cache()->get(self::MERGED_CACHE_KEY);
+            if ($this->isUsableCachePayload($fresh)) {
+                return $this->memo = $fresh;
+            }
+
+            $stale = $this->cache()->get(self::MERGED_STALE_KEY);
+            if ($this->isUsableCachePayload($stale) && count($stale['jobs']) > 0) {
+                $this->refreshInBackground();
+
+                return $this->memo = $stale;
+            }
+        }
+
+        return $this->memo = $this->loadFeedBlocking();
+    }
+
+    /**
+     * Rebuild the merged feed right now (may download remote XML). Used by the hourly job
+     * and by explicit admin refresh. The stale copy keeps serving visitors until this finishes.
+     *
+     * @return array{jobs: list<array<string, mixed>>, source: array<string, mixed>}
+     */
+    public function warmFeed(bool $force = true): array
+    {
+        // $force = false (scheduled job): keep per-feed caches + cooldowns so we never
+        // re-download the 40MB XML more often than the remote download limit allows.
+        if ($force) {
+            SyndicationFeed::query()->pluck('id')->each(function (int $id) {
+                $this->cache()->forget($this->feedCacheKey($id));
+                $this->cache()->forget($this->cooldownCacheKey($id));
+            });
+        }
+        $this->cache()->forget(self::MERGED_CACHE_KEY);
+        $this->memo = null;
+
+        return $this->memo = $this->loadFeedBlocking();
+    }
+
+    /**
+     * @return array{jobs: list<array<string, mixed>>, source: array<string, mixed>}
+     */
+    private function loadFeedBlocking(): array
     {
         $this->ensureDefaultFeedFromConfig();
 
         $ttl = (int) config('upclift.jobrapido_feed_cache_seconds', 900);
-        $cached = $this->cache()->get(self::MERGED_CACHE_KEY);
-        if ($this->isUsableCachePayload($cached)) {
-            return $cached;
+        $payload = $this->buildMergedFeed();
+
+        $hasSample = false;
+        foreach ($payload['jobs'] as $job) {
+            if (! empty($job['is_sample'])) {
+                $hasSample = true;
+                break;
+            }
         }
 
-        $payload = $this->buildMergedFeed();
+        // Sample jobs are a placeholder: keep them for a few minutes only and never in the
+        // 7-day stale copy, otherwise they hide the real WhatJobs jobs after a failed fetch.
+        if ($hasSample) {
+            $this->cache()->put(self::MERGED_CACHE_KEY, $payload, min($ttl, 120));
+
+            return $payload;
+        }
+
         // Never cache a hard-empty error response for an hour — that hides a live XML.
         if (count($payload['jobs']) > 0 || ! $this->payloadHasFetchError($payload)) {
             $this->cache()->put(self::MERGED_CACHE_KEY, $payload, $ttl);
+        }
+        if (count($payload['jobs']) > 0) {
+            $this->cache()->put(self::MERGED_STALE_KEY, $payload, 86400 * 7);
         }
 
         return $payload;
     }
 
+    /**
+     * Refresh the merged feed AFTER the HTTP response has been sent. One refresh at a time
+     * (guard key) so a burst of visitors does not start several 4 MB+ downloads.
+     */
+    private function refreshInBackground(): void
+    {
+        if ($this->refreshQueued) {
+            return;
+        }
+        $this->refreshQueued = true;
+
+        app()->terminating(function () {
+            try {
+                if (! $this->cache()->add(self::REFRESH_GUARD_KEY, 1, 600)) {
+                    return;
+                }
+                try {
+                    $this->loadFeedBlocking();
+                } finally {
+                    $this->cache()->forget(self::REFRESH_GUARD_KEY);
+                }
+            } catch (Throwable $e) {
+                report($e);
+            }
+        });
+    }
+
     public function clearCache(): void
     {
+        $this->memo = null;
         $this->cache()->forget(self::MERGED_CACHE_KEY);
+        $this->cache()->forget(self::MERGED_STALE_KEY);
         SyndicationFeed::query()->pluck('id')->each(function (int $id) {
             $this->cache()->forget($this->feedCacheKey($id));
             $this->cache()->forget($this->cooldownCacheKey($id));
@@ -48,6 +164,7 @@ class JobrapidoFeedService
 
     public function clearFeedCache(SyndicationFeed $feed): void
     {
+        $this->memo = null;
         $this->cache()->forget($this->feedCacheKey($feed->id));
         $this->cache()->forget($this->cooldownCacheKey($feed->id));
         $this->cache()->forget(self::MERGED_CACHE_KEY);
@@ -61,6 +178,10 @@ class JobrapidoFeedService
         $this->clearFeedCache($feed);
         $payload = $this->loadSingleFeed($feed, true);
         $this->cache()->forget(self::MERGED_CACHE_KEY);
+        $this->memo = null;
+        // Other feeds are served from their own caches, so this rebuild is cheap and
+        // makes the refreshed feed visible immediately instead of after the next TTL.
+        $this->memo = $this->loadFeedBlocking();
 
         return $payload;
     }
@@ -155,6 +276,19 @@ class JobrapidoFeedService
             $this->clearFeedCache($row);
         }
 
+        // WhatJobs: only the .gz feed is used. Move any row still on the plain .xml URL.
+        $plainXml = SyndicationFeed::query()
+            ->where('feed_url', 'like', '%whatjobs.com%')
+            ->where('feed_url', 'like', '%.xml')
+            ->get();
+        foreach ($plainXml as $row) {
+            $row->update([
+                'feed_url' => $this->normalizeFeedUrl((string) $row->feed_url),
+                'last_error' => null,
+            ]);
+            $this->clearFeedCache($row);
+        }
+
         if (SyndicationFeed::query()->exists()) {
             return;
         }
@@ -173,6 +307,66 @@ class JobrapidoFeedService
                 : null,
             'sort_order' => 0,
         ]);
+    }
+
+    /**
+     * WhatJobs feeds are fetched only as .gz. A plain ".xml" WhatJobs URL becomes ".xml.gz".
+     */
+    private function normalizeFeedUrl(string $url): string
+    {
+        $parts = parse_url($url);
+        $host = strtolower((string) ($parts['host'] ?? ''));
+        $path = (string) ($parts['path'] ?? '');
+        if (($host === 'whatjobs.com' || str_ends_with($host, '.whatjobs.com'))
+            && str_ends_with(strtolower($path), '.xml')) {
+            return preg_replace('/\.xml(?=($|\?|#))/i', '.xml.gz', $url, 1) ?? $url;
+        }
+
+        return $url;
+    }
+
+    private function isGzipFile(string $path): bool
+    {
+        $fh = @fopen($path, 'rb');
+        if ($fh === false) {
+            return false;
+        }
+        $magic = (string) fread($fh, 2);
+        fclose($fh);
+
+        return $magic === "\x1f\x8b";
+    }
+
+    /**
+     * Stream-decompress a .gz file to $dest without loading it into memory.
+     */
+    private function gunzipToFile(string $src, string $dest): bool
+    {
+        $in = @gzopen($src, 'rb');
+        $out = @fopen($dest, 'wb');
+        if ($in === false || $out === false) {
+            if (is_resource($in)) {
+                gzclose($in);
+            }
+            if (is_resource($out)) {
+                fclose($out);
+            }
+
+            return false;
+        }
+        $ok = true;
+        while (! gzeof($in)) {
+            $chunk = gzread($in, 1048576);
+            if ($chunk === false) {
+                $ok = false;
+                break;
+            }
+            fwrite($out, $chunk);
+        }
+        gzclose($in);
+        fclose($out);
+
+        return $ok;
     }
 
     private function looksLikeHtmlErrorPage(string $body): bool
@@ -355,6 +549,27 @@ class JobrapidoFeedService
         $cooldownKey = $this->cooldownCacheKey($feed->id);
         $lastGoodKey = $this->lastGoodCacheKey($feed->id);
 
+        // WhatJobs limits how many times the XML may be downloaded ("exceeded the allowed
+        // number of downloads", HTTP 429). Do not hit it again before the minimum interval
+        // has passed as long as we hold saved jobs; serve those instead.
+        if (! $forceFresh) {
+            $minHours = (int) config('upclift.syndication_min_fetch_hours', 2);
+            if ($minHours > 0
+                && $feed->last_fetched_at !== null
+                && $feed->last_fetched_at->gt(now()->subHours($minHours))) {
+                $savedRecent = $this->savedJobsPayload($feed, '');
+                if ($savedRecent !== null) {
+                    $savedRecent['source']['error'] = null;
+                    $savedRecent['source']['stale'] = false;
+                    $savedRecent['source']['feed_note'] = 'Showing saved jobs ('.count($savedRecent['jobs'])
+                        .'). Next live download is allowed '.$minHours.' hours after the last attempt.';
+                    $this->cache()->put($key, $savedRecent, $ttl);
+
+                    return $savedRecent;
+                }
+            }
+        }
+
         // A recent download failed (e.g. WhatJobs HTTP 429). Do not hit the remote feed
         // again on every API request — that keeps the rate limit alive. Serve the last
         // good snapshot if we have one, otherwise an empty payload that explains why.
@@ -362,17 +577,20 @@ class JobrapidoFeedService
             $cooling = $this->cache()->get($cooldownKey);
             if ($cooling !== null) {
                 $coolingError = is_string($cooling) ? $cooling : 'COOLDOWN';
-                $saved = $this->savedJobsPayload($feed, $coolingError);
-                if ($saved !== null) {
-                    return $saved;
-                }
 
+                // Cheap in-cache snapshot first; the DB copy re-reads + json-decodes every
+                // saved job, so only fall back to it when no snapshot exists.
                 $lastGood = $this->cache()->get($lastGoodKey);
                 if ($this->isUsableCachePayload($lastGood) && count($lastGood['jobs']) > 0) {
                     $lastGood['source']['stale'] = true;
-                    $lastGood['source']['error'] = is_string($cooling) ? $cooling : 'COOLDOWN';
+                    $lastGood['source']['error'] = $coolingError;
 
                     return $lastGood;
+                }
+
+                $saved = $this->savedJobsPayload($feed, $coolingError);
+                if ($saved !== null) {
+                    return $saved;
                 }
 
                 return $this->mergeSampleIfNeeded($feed, [
@@ -409,17 +627,21 @@ class JobrapidoFeedService
             $this->cache()->put(
                 $cooldownKey,
                 $failure,
-                in_array($failure, ['HTTP_429', 'CLOUDFLARE_BLOCKED'], true) ? 1800 : 600,
+                in_array($failure, ['HTTP_429', 'CLOUDFLARE_BLOCKED'], true)
+                    ? max(1, (int) config('upclift.syndication_min_fetch_hours', 2)) * 3600
+                    : 600,
             );
         } elseif (! $forceFresh) {
             $this->cache()->forget($cooldownKey);
         }
 
+        // 1) Real jobs we saved earlier (kept 15 days) beat everything else.
         $saved = $this->savedJobsPayload($feed, $failure !== '' ? $failure : 'EMPTY_FEED');
         if ($saved !== null) {
             return $saved;
         }
 
+        // 2) Last good in-cache snapshot.
         $lastGood = $this->cache()->get($this->lastGoodCacheKey($feed->id));
         if ($this->isUsableCachePayload($lastGood) && count($lastGood['jobs']) > 0) {
             $stale = $lastGood;
@@ -431,8 +653,15 @@ class JobrapidoFeedService
             return $stale;
         }
 
-        // Do not put empty error payloads into the hot cache.
-        return $payload;
+        // 3) Nothing real at all: only now fall back to the sample jobs. They are shown but
+        //    never saved to the DB / last-good snapshot, and cached only briefly so real
+        //    jobs replace them as soon as the feed can be downloaded again.
+        $withSample = $this->mergeSampleIfNeeded($feed, $payload);
+        if (count($withSample['jobs']) > 0 && ! $forceFresh) {
+            $this->cache()->put($key, $withSample, min($ttl, 300));
+        }
+
+        return $withSample;
     }
 
     /**
@@ -440,16 +669,28 @@ class JobrapidoFeedService
      */
     private function fetchAndParseForFeed(SyndicationFeed $feed): array
     {
-        $url = $feed->feed_url;
+        $url = $this->normalizeFeedUrl((string) $feed->feed_url);
         $source = [
             'url' => $url,
             'publisher' => null,
             'lastbuilddate' => null,
         ];
 
+        // Leftovers from runs that crashed (memory/timeout) are never unlinked below — clear them first.
+        $this->purgeStaleTempFiles();
+
         $tmp = tempnam(sys_get_temp_dir(), 'upclift_feed_');
+        if ($tmp !== false) {
+            // Runs even after a fatal error (memory_limit / max_execution_time), so the
+            // ~800MB download never stays behind in /tmp.
+            register_shutdown_function(static function () use ($tmp): void {
+                if (is_file($tmp)) {
+                    @unlink($tmp);
+                }
+            });
+        }
         if ($tmp === false) {
-            $payload = $this->mergeSampleIfNeeded($feed, [
+            $payload = $this->annotateFailure($feed, [
                 'jobs' => [],
                 'source' => array_merge($source, ['error' => 'TEMP_FILE_FAILED']),
             ]);
@@ -459,16 +700,16 @@ class JobrapidoFeedService
         }
 
         try {
-            // Stream the ~40MB WhatJobs XML to disk — do not hold the body in PHP memory.
+            // Stream the WhatJobs .gz feed to disk — do not hold the body in PHP memory.
             $response = Http::timeout(180)
                 ->withHeaders([
                     'User-Agent' => 'Mozilla/5.0 (compatible; UpcliftFeedBot/1.0; +https://upclift.sevenapps.in)',
-                    'Accept' => 'application/xml,text/xml,*/*;q=0.8',
+                    'Accept' => 'application/gzip,application/x-gzip,application/octet-stream,*/*;q=0.8',
                     'Accept-Language' => 'en-IN,en;q=0.9',
                 ])
                 ->withOptions(['sink' => $tmp])
                 ->retry(
-                    4,
+                    3,
                     fn (int $attempt) => min(10000, 2000 * $attempt),
                     function ($exception) {
                         if ($exception instanceof \Illuminate\Http\Client\ConnectionException) {
@@ -478,7 +719,8 @@ class JobrapidoFeedService
                             ? $exception->response?->status()
                             : null;
 
-                        return in_array($status, [429, 502, 503, 504], true);
+                        // Never retry HTTP 429: hammering a rate-limited feed only extends the block.
+                        return in_array($status, [502, 503, 504], true);
                     },
                     false,
                 )
@@ -486,7 +728,7 @@ class JobrapidoFeedService
         } catch (Throwable $e) {
             @unlink($tmp);
             $error = 'FETCH_FAILED';
-            $payload = $this->mergeSampleIfNeeded($feed, [
+            $payload = $this->annotateFailure($feed, [
                 'jobs' => [],
                 'source' => array_merge($source, [
                     'error' => $error,
@@ -501,7 +743,7 @@ class JobrapidoFeedService
         if (! $response->successful()) {
             @unlink($tmp);
             $error = 'HTTP_'.$response->status();
-            $payload = $this->mergeSampleIfNeeded($feed, [
+            $payload = $this->annotateFailure($feed, [
                 'jobs' => [],
                 'source' => array_merge($source, ['error' => $error]),
             ]);
@@ -514,7 +756,7 @@ class JobrapidoFeedService
         if ($size < 32) {
             @unlink($tmp);
             $error = 'EMPTY_BODY';
-            $payload = $this->mergeSampleIfNeeded($feed, [
+            $payload = $this->annotateFailure($feed, [
                 'jobs' => [],
                 'source' => array_merge($source, ['error' => $error]),
             ]);
@@ -523,11 +765,48 @@ class JobrapidoFeedService
             return $payload;
         }
 
+        // The feed is a .gz file: unpack it to a temp XML file (streamed) before parsing.
+        // If the HTTP layer already decoded it (Content-Encoding: gzip) it is plain XML — skip.
+        if ($this->isGzipFile($tmp)) {
+            $xmlTmp = $tmp.'.xml';
+            if (! $this->gunzipToFile($tmp, $xmlTmp)) {
+                @unlink($tmp);
+                @unlink($xmlTmp);
+                $error = 'GUNZIP_FAILED';
+                $payload = $this->annotateFailure($feed, [
+                    'jobs' => [],
+                    'source' => array_merge($source, ['error' => $error]),
+                ]);
+                $this->persistFeedStats($feed, $payload, $error);
+
+                return $payload;
+            }
+            @unlink($tmp);
+            $tmp = $xmlTmp;
+            register_shutdown_function(static function () use ($xmlTmp): void {
+                if (is_file($xmlTmp)) {
+                    @unlink($xmlTmp);
+                }
+            });
+            $size = is_file($tmp) ? (int) filesize($tmp) : 0;
+            if ($size < 32) {
+                @unlink($tmp);
+                $error = 'EMPTY_BODY';
+                $payload = $this->annotateFailure($feed, [
+                    'jobs' => [],
+                    'source' => array_merge($source, ['error' => $error]),
+                ]);
+                $this->persistFeedStats($feed, $payload, $error);
+
+                return $payload;
+            }
+        }
+
         $head = (string) file_get_contents($tmp, false, null, 0, 240);
         if ($this->looksLikeHtmlErrorPage($head)) {
             @unlink($tmp);
             $error = 'CLOUDFLARE_BLOCKED';
-            $payload = $this->mergeSampleIfNeeded($feed, [
+            $payload = $this->annotateFailure($feed, [
                 'jobs' => [],
                 'source' => array_merge($source, ['error' => $error]),
             ]);
@@ -541,7 +820,7 @@ class JobrapidoFeedService
         } catch (Throwable $e) {
             @unlink($tmp);
             $error = 'PARSE_FAILED';
-            $payload = $this->mergeSampleIfNeeded($feed, [
+            $payload = $this->annotateFailure($feed, [
                 'jobs' => [],
                 'source' => array_merge($source, [
                     'error' => $error,
@@ -559,7 +838,7 @@ class JobrapidoFeedService
         $source['lastbuilddate'] = $parsed['lastbuilddate'];
         $source['bytes'] = $size;
 
-        $payload = $this->mergeSampleIfNeeded($feed, [
+        $payload = $this->annotateFailure($feed, [
             'jobs' => $parsed['jobs'],
             'source' => $source,
         ]);
@@ -569,10 +848,41 @@ class JobrapidoFeedService
     }
 
     /**
+     * Delete feed downloads left in the temp dir by runs that died before cleanup.
+     * Only touches files older than $minutes so a download in progress is never removed.
+     */
+    public function purgeStaleTempFiles(int $minutes = 120): int
+    {
+        $deleted = 0;
+        $cutoff = time() - ($minutes * 60);
+        foreach (glob(rtrim(sys_get_temp_dir(), '/').'/upclift_feed_*') ?: [] as $file) {
+            if (is_file($file) && (int) @filemtime($file) < $cutoff && @unlink($file)) {
+                $deleted++;
+            }
+        }
+        if ($deleted > 0) {
+            Log::warning('upclift.feed_temp_files_purged', ['count' => $deleted]);
+        }
+
+        return $deleted;
+    }
+
+    /**
      * @param  array{jobs: list<array<string, mixed>>, source: array<string, mixed>}  $payload
      */
     private function persistFeedStats(SyndicationFeed $feed, array $payload, ?string $error): void
     {
+        // A failed download must not reset the job count / publisher to 0: we still serve the
+        // saved copy, so the admin should keep seeing the last known good numbers.
+        if ($error !== null && $error !== '' && count($payload['jobs']) === 0) {
+            $feed->update([
+                'last_fetched_at' => now(),
+                'last_error' => $error,
+            ]);
+
+            return;
+        }
+
         $feed->update([
             'last_fetched_at' => now(),
             'last_job_count' => count($payload['jobs']),
@@ -580,6 +890,33 @@ class JobrapidoFeedService
             'last_publisher' => $payload['source']['publisher'] ?? null,
             'last_build_date' => $payload['source']['lastbuilddate'] ?? null,
         ]);
+    }
+
+    /**
+     * Add a human readable note to an empty / failed payload. Does NOT add sample jobs:
+     * sample jobs are a last resort (see mergeSampleIfNeeded) and must never be mistaken
+     * for a successful download.
+     *
+     * @param  array{jobs: list<array<string, mixed>>, source: array<string, mixed>}  $payload
+     * @return array{jobs: list<array<string, mixed>>, source: array<string, mixed>}
+     */
+    private function annotateFailure(SyndicationFeed $feed, array $payload): array
+    {
+        if (count($payload['jobs']) > 0) {
+            return $payload;
+        }
+
+        $err = (string) ($payload['source']['error'] ?? '');
+        $payload['source']['feed_note'] = match (true) {
+            $err === 'HTTP_429', $err === 'CLOUDFLARE_BLOCKED' => 'WhatJobs rate-limited Upclift ('.$err.'). The XML still has jobs — retry refresh in a few minutes.',
+            str_starts_with($err, 'HTTP_') => 'Upclift could not download the WhatJobs XML ('.$err.'). The remote feed may still have jobs.',
+            $err === 'PARSE_FAILED', $err === 'INVALID_XML' => 'Upclift downloaded the XML but failed to parse it ('.$err.').',
+            $err === 'GUNZIP_FAILED' => 'Upclift downloaded the WhatJobs .gz feed but could not unpack it.',
+            $err === 'FETCH_FAILED' => 'Upclift could not reach feeds.whatjobs.com. The remote XML may still have jobs.',
+            default => 'Upclift cache has 0 jobs right now. This does not mean the WhatJobs XML is empty — refresh the feed cache.',
+        };
+
+        return $payload;
     }
 
     /**
@@ -593,16 +930,7 @@ class JobrapidoFeedService
         }
 
         if (! $feed->use_sample_when_empty) {
-            $err = (string) ($payload['source']['error'] ?? '');
-            $payload['source']['feed_note'] = match (true) {
-                $err === 'HTTP_429', $err === 'CLOUDFLARE_BLOCKED' => 'WhatJobs rate-limited Upclift ('.$err.'). The XML still has jobs — retry refresh in a few minutes.',
-                str_starts_with($err, 'HTTP_') => 'Upclift could not download the WhatJobs XML ('.$err.'). The remote feed may still have jobs.',
-                $err === 'PARSE_FAILED', $err === 'INVALID_XML' => 'Upclift downloaded the XML but failed to parse it ('.$err.').',
-                $err === 'FETCH_FAILED' => 'Upclift could not reach feeds.whatjobs.com. The remote XML may still have jobs.',
-                default => 'Upclift cache has 0 jobs right now. This does not mean the WhatJobs XML is empty — refresh the feed cache.',
-            };
-
-            return $payload;
+            return $this->annotateFailure($feed, $payload);
         }
 
         $samplePath = $feed->sample_path

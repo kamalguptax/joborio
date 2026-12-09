@@ -26,6 +26,7 @@ import { authField, authLabel } from "@/components/auth/authStyles";
 import { Card, Field } from "@/components/account/AccountCard";
 import { CreatorSocialsCard } from "@/components/account/CreatorProfileCards";
 import CreatorPayoutAccount from "@/components/account/CreatorPayoutAccount";
+import DeleteAccountCard from "@/components/account/DeleteAccountCard";
 import CreatorProfilePreview from "@/components/account/CreatorProfilePreview";
 import CreatorPreferencesPanel from "@/components/job-preferences/CreatorPreferencesPanel";
 import CoverBanner, {
@@ -893,6 +894,7 @@ function ProfileSettingsInner({ variant }: { variant: Variant }) {
         {tab === "payout" && isCreator ? <CreatorPayoutAccount /> : null}
 
         {tab === "security" ? (
+          <>
           <Card title="Password">
             <p className="mb-4 text-sm text-slate-500">
               Use at least 8 characters. We email you a 6-digit OTP to confirm the change.
@@ -992,6 +994,11 @@ function ProfileSettingsInner({ variant }: { variant: Variant }) {
               </div>
             </form>
           </Card>
+          <DeleteAccountCard
+            roleLabel={ROLE_LABEL[variant].toLowerCase()}
+            hasPassword={!(user?.google_id || user?.linkedin_id)}
+          />
+          </>
         ) : null}
       </div>
 

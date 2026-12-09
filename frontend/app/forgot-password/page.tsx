@@ -21,6 +21,7 @@ export default function ForgotPasswordPage() {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [captchaResetKey, setCaptchaResetKey] = useState(0);
 
   const onCaptcha = useCallback((v: { captcha_id: string; captcha_answer: string }) => {
     setCaptcha(v);
@@ -44,6 +45,9 @@ export default function ForgotPasswordPage() {
       setDone(data.message);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : "Request failed.");
+      // The captcha answer is single-use: ask for a fresh one after any failure.
+      setCaptcha({ captcha_id: "", captcha_answer: "" });
+      setCaptchaResetKey((k) => k + 1);
     } finally {
       setLoading(false);
     }
@@ -76,7 +80,7 @@ export default function ForgotPasswordPage() {
           />
         </label>
 
-        <MathCaptcha onChange={onCaptcha} />
+        <MathCaptcha onChange={onCaptcha} resetKey={captchaResetKey} />
 
         <button type="submit" disabled={loading} className={authPrimaryButton}>
           {loading ? "Sending…" : "Send reset link"}

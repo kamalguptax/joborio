@@ -20,7 +20,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,
             'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
             'admin.session' => \App\Http\Middleware\EnsureAdminSession::class,
+            'no.admin.session' => \App\Http\Middleware\RejectAdminSession::class,
             'tracking.cors' => \App\Http\Middleware\TrackingCors::class,
+            'account.approved' => \App\Http\Middleware\EnsureAccountApproved::class,
         ]);
         $middleware->trustProxies(at: '*');
         $middleware->prepend(EnsureApiCors::class);

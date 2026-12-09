@@ -49,7 +49,7 @@ class SocialAuthService
             throw new InvalidArgumentException('Email is required from the provider to create an account.');
         }
 
-        return $this->ready(User::create([
+        $created = $this->ready(User::create([
             'name' => $socialUser->getName() ?? Str::before($email, '@'),
             'email' => $email,
             'email_verified_at' => now(),
@@ -57,6 +57,10 @@ class SocialAuthService
             $column => $providerId,
             'is_active' => true,
         ]));
+
+        app(AccountApprovalNotifier::class)->welcome($created, 'creator');
+
+        return $created;
     }
 
     private function idColumn(string $provider): string
@@ -94,11 +98,7 @@ class SocialAuthService
                     'Your creator account was not approved. Update your profile links and contact support.',
                 );
             }
-            if ($status !== 'approved') {
-                throw new InvalidArgumentException(
-                    'Your creator account is awaiting admin approval. Please wait — you can sign in and start activity after it is approved.',
-                );
-            }
+            // Pending creators may sign in; the API is locked by account.approved until approval.
         }
 
         return $user;

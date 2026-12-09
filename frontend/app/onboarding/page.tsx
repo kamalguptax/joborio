@@ -9,7 +9,6 @@ import { getReferralCode, clearReferralCode } from "@/lib/auth/referralStorage";
 import { ApiClientError } from "@/lib/api/client";
 import { getAuthToken } from "@/lib/auth/session";
 import { clearOnboardingPending, isOnboardingPending } from "@/lib/auth/onboardingFlag";
-import { clearAuthToken } from "@/lib/auth/session";
 import { detectCurrentPlace } from "@/lib/maps/detectPlace";
 import GooglePlacesLocationInput from "@/components/maps/GooglePlacesLocationInput";
 import NicheSearch from "@/components/jobs/NicheSearch";
@@ -251,9 +250,8 @@ export default function OnboardingPage() {
         router.push("/brand/setup");
         return;
       }
-      // Creators wait for admin approval before login/activity.
-      clearAuthToken();
-      router.push("/creator/pending");
+      // Dashboard opens blurred with an "under verification" message until admin approval.
+      router.push("/creator/dashboard");
     } catch (err) {
       setSubmitError(
         err instanceof ApiClientError

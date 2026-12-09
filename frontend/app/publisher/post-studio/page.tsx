@@ -238,7 +238,7 @@ export default function PublisherPostStudioPage() {
         subtitle: [job.company, location, "XML job"].filter(Boolean).join(" · "),
         badge,
         rateText: `${formatMoney(rate)} / click`,
-        shareUrl: shareJobUrl(publicCode, job.reference_id),
+        shareUrl: shareJobUrl(publicCode, job.reference_id, job),
         company: job.company || undefined,
         location: location || undefined,
         experience: job.experience || undefined,

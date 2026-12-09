@@ -58,6 +58,8 @@ class GoogleGeocodingService
     {
         $key = app(\App\Services\Platform\PlatformSettingsService::class)->googleMapsServerKey();
         if ($key === '') {
+            Log::warning('upclift.reverse_geocode_no_server_key');
+
             return null;
         }
 
@@ -73,11 +75,20 @@ class GoogleGeocodingService
         }
 
         if (! $response->successful()) {
+            Log::warning('upclift.reverse_geocode_http_error', ['status' => $response->status()]);
+
             return null;
         }
 
         $json = $response->json();
         if (($json['status'] ?? '') !== 'OK' || empty($json['results'][0])) {
+            // REQUEST_DENIED here usually means: Geocoding API not enabled, billing off,
+            // or the server key has an HTTP-referrer restriction (server keys need IP/none).
+            Log::warning('upclift.reverse_geocode_not_ok', [
+                'google_status' => $json['status'] ?? null,
+                'google_error' => $json['error_message'] ?? null,
+            ]);
+
             return null;
         }
 

@@ -44,6 +44,8 @@ class AuthController extends Controller
         app(\App\Services\Referrals\ReferralService::class)
             ->attachReferrerOnSignup($creator, $data['referral_code'] ?? null);
 
+        app(\App\Services\Auth\AccountApprovalNotifier::class)->welcome($user, 'creator');
+
         $token = $user->createToken('api')->plainTextToken;
 
         return $this->success([
@@ -131,13 +133,8 @@ class AuthController extends Controller
                     403,
                 );
             }
-            if ($status !== 'approved') {
-                return $this->error(
-                    'ACCOUNT_PENDING_APPROVAL',
-                    'Your creator account is awaiting admin approval. Please wait — you can sign in and start activity after it is approved.',
-                    403,
-                );
-            }
+            // Pending creators may sign in: the dashboard shows an "under verification" screen
+            // and the API stays locked (account.approved middleware) until an admin approves.
         }
 
         $token = $user->createToken('api')->plainTextToken;

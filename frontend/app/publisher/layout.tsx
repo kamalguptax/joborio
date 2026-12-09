@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { fetchMe } from "@/lib/api/auth";
 import PublisherShell from "@/components/publisher/PublisherShell";
+import PendingApprovalGate from "@/components/common/PendingApprovalGate";
 import { getAuthToken } from "@/lib/auth/session";
 import { homePathForUser, navigateTo } from "@/lib/auth/redirect";
 import { isOnboardingPending, ONBOARDING_PATHS } from "@/lib/auth/onboardingFlag";
@@ -28,6 +29,8 @@ export default function PublisherLayout({
   const pathname = usePathname();
   const [username, setUsername] = useState<string | undefined>();
   const [role, setRole] = useState<"owner" | "manager" | undefined>();
+  // null = not checked yet, otherwise the publisher account status.
+  const [status, setStatus] = useState<string | null>(null);
   const path = normalizePath(pathname);
   const isPublic = PUBLIC_PATHS.has(path);
   const isOnboarding = path === ONBOARDING_PATHS.publisher;
@@ -42,6 +45,11 @@ export default function PublisherLayout({
 
     fetchMe()
       .then((u) => {
+        // A session opened on /admin/login is for the admin console only.
+        if (u.admin_session) {
+          router.replace("/publisher/login");
+          return;
+        }
         const isPublisher =
           u.roles?.some((r) => r.name === "publisher") ||
           (u.publisher_users?.some((m) => m.is_active) ?? false);
@@ -62,6 +70,7 @@ export default function PublisherLayout({
         const active = u.publisher_users?.find((m) => m.is_active);
         setUsername(active?.publisher?.username ?? u.name);
         setRole(active?.role === "manager" ? "manager" : "owner");
+        setStatus(active?.publisher?.status ?? "activated");
       })
       .catch(() => router.replace("/publisher/login"));
   }, [router, isPublic, isOnboarding, pathname]);
@@ -72,7 +81,11 @@ export default function PublisherLayout({
 
   return (
     <PublisherShell username={username} role={role}>
-      {children}
+      {status === null ? null : status === "activated" ? (
+        children
+      ) : (
+        <PendingApprovalGate kind="publisher" rejected={status === "rejected"} />
+      )}
     </PublisherShell>
   );
 }

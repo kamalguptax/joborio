@@ -57,7 +57,8 @@ export default function GuestOnly({
           new URLSearchParams(window.location.search).get("next"),
         );
         if (role) {
-          if (!hasLoginRole(me, role)) {
+          // An admin-console session never counts as signed in on these pages.
+          if (me.admin_session || !hasLoginRole(me, role)) {
             setIsGuest(true);
             return;
           }

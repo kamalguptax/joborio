@@ -115,25 +115,39 @@ class BrandAuthController extends Controller
         $email = strtolower(trim($data['email']));
         $user = User::where('email', $email)->first();
 
-        if ($user) {
-            $token = Str::random(64);
-            DB::table('password_reset_tokens')->updateOrInsert(
-                ['email' => $email],
-                ['token' => Hash::make($token), 'created_at' => now()],
+        if (! $user) {
+            return $this->error(
+                'ACCOUNT_NOT_FOUND',
+                'No account found with this email address.',
+                // 422, not 404: nginx replaces 404 responses with its own page (no JSON, no CORS).
+                422,
+                ['email' => ['No account found with this email address.']],
             );
+        }
 
-            $frontend = rtrim((string) config('upclift.frontend_url', 'https://upclift.com'), '/');
-            $url = $frontend.'/reset-password?email='.urlencode($email).'&token='.urlencode($token);
+        $token = Str::random(64);
+        DB::table('password_reset_tokens')->updateOrInsert(
+            ['email' => $email],
+            ['token' => Hash::make($token), 'created_at' => now()],
+        );
 
-            try {
-                Mail::to($email)->send(new PasswordResetMail($user->name ?: 'there', $url));
-            } catch (\Throwable $e) {
-                report($e);
-            }
+        $frontend = rtrim((string) config('upclift.frontend_url', 'https://upclift.com'), '/');
+        $url = $frontend.'/reset-password?email='.urlencode($email).'&token='.urlencode($token);
+
+        try {
+            Mail::to($email)->send(new PasswordResetMail($user->name ?: 'there', $url));
+        } catch (\Throwable $e) {
+            report($e);
+
+            return $this->error(
+                'MAIL_NOT_SENT',
+                'We could not send the reset email right now. Please try again shortly or contact support.',
+                503,
+            );
         }
 
         return $this->success([
-            'message' => 'If an account exists for that email, a reset link was sent.',
+            'message' => 'A password reset link has been sent to your email.',
         ]);
     }
 

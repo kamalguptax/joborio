@@ -75,7 +75,7 @@ export default function PromoteJobsList({ types }: { types: string[] }) {
       ) : (
         <ul className="mt-4 space-y-3">
           {jobs.map((job) => {
-            const shareUrl = publicCode ? shareJobUrl(publicCode, job.reference_id) : "";
+            const shareUrl = publicCode ? shareJobUrl(publicCode, job.reference_id, job) : "";
             return (
               <li
                 key={job.reference_id}

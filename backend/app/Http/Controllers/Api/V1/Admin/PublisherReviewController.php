@@ -93,12 +93,25 @@ class PublisherReviewController extends Controller
 
     public function activate(Publisher $publisher): JsonResponse
     {
+        $wasActivated = $publisher->isActivated();
         $publisher->update([
             'status' => Publisher::STATUS_ACTIVATED,
             'activated_at' => now(),
             'commercial_approved_at' => $publisher->commercial_approved_at ?? now(),
             'social_reviewed_at' => $publisher->social_reviewed_at ?? now(),
         ]);
+
+        if (! $wasActivated) {
+            $owner = PublisherUser::query()
+                ->where('publisher_id', $publisher->id)
+                ->where('role', 'owner')
+                ->where('is_active', true)
+                ->with('user')
+                ->first();
+            if ($owner?->user) {
+                app(\App\Services\Auth\AccountApprovalNotifier::class)->approved($owner->user, 'publisher');
+            }
+        }
 
         return $this->success([
             'publisher' => [

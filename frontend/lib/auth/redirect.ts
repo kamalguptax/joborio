@@ -73,9 +73,6 @@ export function homePathForUser(
     if (isOnboardingPending(me.id, "creator")) {
       return ONBOARDING_PATHS.creator;
     }
-    if ((me.creator?.approval_status ?? "pending") !== "approved") {
-      return "/creator/pending";
-    }
     return "/creator/dashboard";
   }
   return postLoginRedirect(false);

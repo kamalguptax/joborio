@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\RefreshAllSyndicationFeedsJob;
 use App\Models\SyndicationFeed;
 use App\Services\Publishers\CommunityXmlFeedSyncService;
 use App\Services\Syndication\JobrapidoFeedService;
@@ -72,16 +73,14 @@ class AdminSyndicationFeedController extends Controller
 
     public function refreshAll(): JsonResponse
     {
-        $this->syndication->clearCache();
-        $merged = $this->syndication->loadFeed();
-        $sync = $this->communityFeeds->syncAllCommunities();
+        // Downloading + parsing every feed can take minutes and hundreds of MB, which
+        // breaks a web request (HTTP 500). Hand it to the queue and answer right away.
+        RefreshAllSyndicationFeedsJob::dispatch();
 
         return $this->success([
-            'total_in_feed' => count($merged['jobs']),
-            'sources' => $merged['source']['feeds'] ?? [],
-            'source' => $merged['source'],
-            'community_feed_sync' => $sync,
-        ]);
+            'queued' => true,
+            'message' => 'Refresh started in the background. Job counts update in a few minutes.',
+        ], 202);
     }
 
     public function probe(SyndicationFeed $syndicationFeed): JsonResponse

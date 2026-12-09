@@ -21,8 +21,8 @@ class SyncCommunityXmlFeedsJob implements ShouldQueue
     ): void {
         // Refresh live syndication cache, then rebuild each community's job list
         // from its niche / category selection.
-        $feeds->clearCache();
-        $feeds->loadFeed();
+        // warmFeed() keeps serving the last good copy to visitors while it re-downloads.
+        $feeds->warmFeed(false);
         $result = $communityFeeds->syncAllCommunities();
 
         Log::info('upclift.community_xml_feed_sync', $result);

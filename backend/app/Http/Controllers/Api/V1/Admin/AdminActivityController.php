@@ -142,7 +142,9 @@ class AdminActivityController extends Controller
             $this->applySearch($query, $search);
         }
 
-        $rows = $query
+        // Aggregate rows only (cheap). The creator / user / programs relations are loaded
+        // below for the ONE page being returned, not for every creator in the table.
+        $all = $query
             ->select('creator_id')
             ->selectRaw('COUNT(*) as clicks')
             ->selectRaw('SUM(CASE WHEN is_counted THEN 1 ELSE 0 END) as counted_clicks')
@@ -150,12 +152,19 @@ class AdminActivityController extends Controller
             ->selectRaw('MAX(created_at) as last_click_at')
             ->groupBy('creator_id')
             ->orderByDesc('clicks')
-            ->with([
-                'creator:id,handle,user_id',
-                'creator.user:id,name,email,public_code',
-                'creator.programs' => fn ($q) => $q->wherePivot('status', 'active')->select('programs.id', 'programs.title', 'programs.status', 'programs.promotion_type'),
-            ])
-            ->get()
+            ->get();
+
+        $total = $all->count();
+        $page = max(1, (int) $request->input('page', 1));
+        $perPage = min(max(1, (int) $request->input('per_page', 40)), 100);
+        $pageRows = $all->slice(($page - 1) * $perPage, $perPage)->values();
+        $pageRows->load([
+            'creator:id,handle,user_id',
+            'creator.user:id,name,email,public_code',
+            'creator.programs' => fn ($q) => $q->wherePivot('status', 'active')->select('programs.id', 'programs.title', 'programs.status', 'programs.promotion_type'),
+        ]);
+
+        $slice = $pageRows
             ->map(function ($row) {
                 $user = $row->creator?->user;
                 $campaigns = $row->creator?->programs?->map(fn ($p) => [
@@ -180,17 +189,14 @@ class AdminActivityController extends Controller
                     'running_campaign_count' => count($campaigns),
                     'creator' => $row->creator,
                 ];
-            });
-
-        $page = max(1, (int) $request->input('page', 1));
-        $perPage = min(max(1, (int) $request->input('per_page', 40)), 100);
-        $slice = $rows->slice(($page - 1) * $perPage, $perPage)->values();
+            })
+            ->values();
 
         return $this->success($slice, 200, [
             'type' => 'users',
             'current_page' => $page,
-            'last_page' => max(1, (int) ceil($rows->count() / $perPage)),
-            'total' => $rows->count(),
+            'last_page' => max(1, (int) ceil($total / $perPage)),
+            'total' => $total,
         ]);
     }
 

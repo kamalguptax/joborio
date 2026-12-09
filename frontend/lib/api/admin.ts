@@ -707,17 +707,19 @@ export function adminRefreshSyndicationFeed(id: number) {
   }>(`/api/v1/admin/syndication-feeds/${id}/refresh`, {
     method: "POST",
     auth: true,
+    timeoutMs: 300_000, // downloads + parses the remote XML
   });
 }
 
 export function adminRefreshAllSyndicationFeeds() {
   return apiFetch<{
-    total_in_feed: number;
-    sources: Array<Record<string, unknown>>;
-    source: Record<string, unknown>;
+    queued?: boolean;
+    message?: string;
+    total_in_feed?: number;
   }>("/api/v1/admin/syndication-feeds/refresh-all", {
     method: "POST",
     auth: true,
+    timeoutMs: 30_000, // server queues the refresh and answers immediately
   });
 }
 
@@ -729,6 +731,7 @@ export function adminProbeSyndicationFeed(id: number) {
   }>(`/api/v1/admin/syndication-feeds/${id}/probe`, {
     method: "POST",
     auth: true,
+    timeoutMs: 300_000,
   });
 }
 
@@ -918,6 +921,15 @@ export function adminGetUser(id: number) {
     earnings_by_campaign?: Array<Record<string, unknown>>;
     recent_earnings?: Array<Record<string, unknown>>;
   }>(`/api/v1/admin/users/${id}`, { auth: true });
+}
+
+/** Deletes (anonymises) an account. A 409 means open items; resend with force: true to override. */
+export function adminDeleteUser(id: number, body: { force?: boolean; reason?: string } = {}) {
+  return apiFetch<{ message?: string; id: number }>(`/api/v1/admin/users/${id}`, {
+    method: "DELETE",
+    auth: true,
+    body: JSON.stringify(body),
+  });
 }
 
 export function adminUpdateUser(

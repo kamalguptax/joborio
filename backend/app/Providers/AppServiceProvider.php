@@ -12,7 +12,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // One instance per request/worker: the merged feed is memoized inside it, so
+        // CommunityXmlFeedSyncService (called once per community) no longer re-reads
+        // and re-unserializes the whole feed every time.
+        $this->app->singleton(\App\Services\Syndication\JobrapidoFeedService::class);
     }
 
     /**

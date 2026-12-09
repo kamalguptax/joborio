@@ -8,6 +8,8 @@ import {
 import { ApiClientError } from "@/lib/api/client";
 import { toast } from "@/components/ui/Toast";
 import PageHeader from "@/components/layout/PageHeader";
+import DeleteAccountCard from "@/components/account/DeleteAccountCard";
+import { fetchMe } from "@/lib/api/auth";
 
 export default function EmployerSettingsPage() {
   const [twofa, setTwofa] = useState(true);
@@ -15,6 +17,7 @@ export default function EmployerSettingsPage() {
   const [exportOn, setExportOn] = useState(false);
   const [logins, setLogins] = useState<Array<{ text: string }>>([]);
   const [loading, setLoading] = useState(true);
+  const [hasPassword, setHasPassword] = useState(true);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -33,6 +36,14 @@ export default function EmployerSettingsPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    fetchMe()
+      .then((u) => setHasPassword(!(u.google_id || u.linkedin_id)))
+      .catch(() => {
+        /* keep asking for a password */
+      });
+  }, []);
 
   const save = async (patch: {
     twofa?: boolean;
@@ -128,6 +139,10 @@ export default function EmployerSettingsPage() {
           </>
         )}
       </section>
+
+      <div className="mt-5">
+        <DeleteAccountCard roleLabel="brand" hasPassword={hasPassword} />
+      </div>
     </>
   );
 }

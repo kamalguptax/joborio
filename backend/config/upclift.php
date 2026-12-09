@@ -26,11 +26,13 @@ return [
 
     'jobrapido_feed_url' => env(
         'UPCLIFT_JOBRAPIDO_FEED_URL',
-        'https://feeds.whatjobs.com/vigyapanam/vigyapanam_en_IN.xml'
+        'https://feeds.whatjobs.com/vigyapanam/vigyapanam_en_IN.xml.gz'
     ),
     // Cache longer so Cloudflare rate limits (429) on feeds.whatjobs.com hurt less.
     // How long we keep our own copy of XML jobs. Jobs not seen in a successful fetch for this
     // many days (or past their own expiry date) are hidden and purged.
+    // Minimum hours between live downloads of a feed while saved jobs exist (WhatJobs download limit).
+    'syndication_min_fetch_hours' => (int) env('UPCLIFT_SYNDICATION_MIN_FETCH_HOURS', 2),
     'syndication_job_retention_days' => (int) env('UPCLIFT_SYNDICATION_JOB_RETENTION_DAYS', 15),
     'jobrapido_feed_cache_seconds' => (int) env('UPCLIFT_JOBRAPIDO_FEED_CACHE_SECONDS', 3600),
     'jobrapido_feed_cache_store' => env('UPCLIFT_JOBRAPIDO_FEED_CACHE_STORE', 'file'),

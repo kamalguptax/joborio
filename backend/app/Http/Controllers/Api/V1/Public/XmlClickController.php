@@ -29,6 +29,12 @@ class XmlClickController extends Controller
         $rawTo = (string) $request->query('to', '');
         $referenceId = (string) $request->query('ref', '');
         $user = User::findByPublicCode($code);
+        if (! $user) {
+            // Share links may carry the creator's @handle instead of the VIG code.
+            $user = Creator::query()
+                ->whereRaw('LOWER(handle) = ?', [strtolower(trim($code))])
+                ->first()?->user;
+        }
         $member = $this->activeNetworkMember($user);
 
         $destination = $this->resolveDestination($rawTo, $member, $referenceId);
@@ -37,7 +43,7 @@ class XmlClickController extends Controller
         }
 
         $creator = $user?->creator;
-        $affiliateCode = $user?->public_code ?: strtoupper($code);
+        $affiliateCode = $user?->public_code ?: ($user ? sprintf('VIG%03d', $user->id) : strtoupper($code));
         $outbound = JobSubid::append($destination, $affiliateCode);
 
         if ($member) {

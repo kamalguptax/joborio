@@ -37,12 +37,12 @@ export default function ShareSyndicatedJob({
 
   const shareUrl = useMemo(() => {
     const code = (publicCode || "").trim();
-    if (code) return shareJobUrl(code, referenceId);
+    if (code) return shareJobUrl(code, referenceId, { title, company });
     if (typeof window !== "undefined") {
       return `${window.location.origin}${syndicatedJobPath(referenceId)}`;
     }
     return syndicatedJobPath(referenceId);
-  }, [publicCode, referenceId]);
+  }, [publicCode, referenceId, title, company]);
 
   const shareText = useMemo(() => {
     const who = company ? ` at ${company}` : "";

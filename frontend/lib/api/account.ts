@@ -143,3 +143,16 @@ export async function selectDefaultCover(preset: string): Promise<{ cover_url: s
   );
   return { cover_url: resolveMediaUrl(res.cover_url ?? res.user?.cover_url ?? null) };
 }
+
+/**
+ * Deletes the signed-in user's own account.
+ *   DELETE /api/v1/auth/account  { confirm: "DELETE", password?, reason? }
+ * 409 ACCOUNT_HAS_OPEN_ITEMS (unpaid balance, active campaigns...) comes back as an ApiClientError.
+ */
+export function deleteMyAccount(input: { confirm: string; password?: string; reason?: string }) {
+  return apiFetch<{ message?: string }>("/api/v1/auth/account", {
+    method: "DELETE",
+    auth: true,
+    body: JSON.stringify(input),
+  });
+}

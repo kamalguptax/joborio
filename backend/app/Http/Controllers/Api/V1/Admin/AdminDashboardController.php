@@ -18,17 +18,16 @@ use App\Models\PublisherCommunity;
 use App\Models\SyndicationFeed;
 use App\Models\User;
 use App\Models\WithdrawalRequest;
-use App\Services\Syndication\JobrapidoFeedService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 class AdminDashboardController extends Controller
 {
     use ApiResponse;
-
-    public function __construct(private readonly JobrapidoFeedService $syndication) {}
 
     /**
      * Lightweight queue for the admin header bell: payments, signups, reviews.
@@ -132,10 +131,37 @@ class AdminDashboardController extends Controller
         ];
     }
 
-    public function overview(): JsonResponse
+    /** Event types that count as a "click" in the ops KPIs. */
+    private const CLICK_TYPES = ['click', 'job_apply', 'job_view', 'page_view', 'job_click'];
+
+    /** How long the assembled overview is reused (seconds). `?fresh=1` bypasses it. */
+    private const OVERVIEW_CACHE_SECONDS = 30;
+
+    public function overview(Request $request): JsonResponse
     {
-        $syndication = $this->syndication->loadFeed();
+        $key = 'admin:overview:v2';
+
+        if ($request->boolean('fresh')) {
+            Cache::forget($key);
+        }
+
+        // The dashboard is a read-only summary over big tables; a 30s cache makes repeat
+        // visits / several admins instant without making the numbers meaningfully stale.
+        $data = Cache::remember($key, self::OVERVIEW_CACHE_SECONDS, fn () => $this->buildOverview());
+
+        return $this->success($data);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildOverview(): array
+    {
+        // NOTE: never call JobrapidoFeedService::loadFeed() here. It can download and parse the
+        // remote XML inside this request. The per-feed job counts are already stored on each
+        // SyndicationFeed row by the feed sync, so use those.
         $feeds = SyndicationFeed::query()->orderBy('sort_order')->orderBy('name')->get();
+        $activeFeeds = $feeds->where('is_active', true);
 
         $recentClicks = AttributionEvent::query()
             ->with(['creator:id,handle,user_id', 'creator.user:id,name,email', 'listing:id,title,company_name'])
@@ -149,107 +175,142 @@ class AdminDashboardController extends Controller
             ->limit(10)
             ->get();
 
-        $creatorsPending = 0;
-        if (Schema::hasColumn('creators', 'approval_status')) {
-            $creatorsPending = Creator::where('approval_status', 'pending')->count();
-        }
+        $pendingPublisherStatuses = [
+            Publisher::STATUS_SUBMITTED,
+            Publisher::STATUS_EMAIL_VERIFIED,
+            Publisher::STATUS_SOCIAL_REVIEWED,
+            Publisher::STATUS_COMMERCIAL_APPROVED,
+        ];
+        $in = fn (array $v) => implode(',', array_fill(0, count($v), '?'));
 
-        return $this->success([
-            'counts' => [
-                'users' => User::count(),
-                'creators' => Creator::count(),
-                'creators_pending' => $creatorsPending,
-                'employers' => Employer::count(),
-                'listings_total' => Listing::count(),
-                'listings_active' => Listing::where('status', 'active')->count(),
-                'programs' => Program::count(),
-                'programs_review' => Program::whereIn('status', ['pending_review', 'review'])->count(),
-                'attribution_events' => AttributionEvent::count(),
-                'clicks_counted' => AttributionEvent::where('is_counted', true)->count(),
-                'clicks_duplicate' => AttributionEvent::where('event_type', 'click')
-                    ->where('fraud_status', 'dedup')->count(),
-                'ppr_registrations' => PprRegistration::count(),
-                'ppa_applications' => PpaApplication::count(),
-                'earnings_ledger' => EarningLedger::count(),
-                'fraud_open' => FraudReview::where('status', 'open')->count(),
-                'syndication_jobs' => count($syndication['jobs']),
-                'syndication_feeds' => $feeds->where('is_active', true)->count(),
-                'syndication_feeds_total' => $feeds->count(),
-                'publishers' => Publisher::count(),
-                'publishers_activated' => Publisher::where('status', Publisher::STATUS_ACTIVATED)->count(),
-                'publishers_pending' => Publisher::whereIn('status', [
-                    Publisher::STATUS_SUBMITTED,
-                    Publisher::STATUS_EMAIL_VERIFIED,
-                    Publisher::STATUS_SOCIAL_REVIEWED,
-                    Publisher::STATUS_COMMERCIAL_APPROVED,
-                ])->count(),
-                'communities' => PublisherCommunity::count(),
-                'communities_active' => PublisherCommunity::where('status', 'active')->count(),
-                'withdrawals_pending' => $this->safeCount(
-                    fn () => WithdrawalRequest::where('status', 'pending')->count(),
-                ),
-                'withdrawals_total' => $this->safeCount(
-                    fn () => WithdrawalRequest::count(),
-                ),
+        // One query per table instead of one per number.
+        $attr = AttributionEvent::query()
+            ->selectRaw(
+                'COUNT(*) as total,'
+                .' COALESCE(SUM(CASE WHEN is_counted = 1 THEN 1 ELSE 0 END), 0) as counted,'
+                ." COALESCE(SUM(CASE WHEN event_type = 'click' AND fraud_status = 'dedup' THEN 1 ELSE 0 END), 0) as dup",
+            )->first();
+
+        $programs = Program::query()
+            ->selectRaw(
+                'COUNT(*) as total,'
+                ." COALESCE(SUM(CASE WHEN status IN ('pending_review','review') THEN 1 ELSE 0 END), 0) as review",
+            )->first();
+
+        $publishers = Publisher::query()
+            ->selectRaw(
+                'COUNT(*) as total,'
+                .' COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as activated,'
+                .' COALESCE(SUM(CASE WHEN status IN ('.$in($pendingPublisherStatuses).') THEN 1 ELSE 0 END), 0) as pending',
+                [Publisher::STATUS_ACTIVATED, ...$pendingPublisherStatuses],
+            )->first();
+
+        $listings = Listing::query()
+            ->selectRaw(
+                'COUNT(*) as total,'
+                ." COALESCE(SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END), 0) as active",
+            )->first();
+
+        $communities = PublisherCommunity::query()
+            ->selectRaw(
+                'COUNT(*) as total,'
+                ." COALESCE(SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END), 0) as active",
+            )->first();
+
+        $creators = Schema::hasColumn('creators', 'approval_status')
+            ? Creator::query()->selectRaw(
+                'COUNT(*) as total,'
+                ." COALESCE(SUM(CASE WHEN approval_status = 'pending' THEN 1 ELSE 0 END), 0) as pending",
+            )->first()
+            : null;
+
+        $withdrawals = $this->safeRow(fn () => WithdrawalRequest::query()->selectRaw(
+            'COUNT(*) as total,'
+            ." COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0) as pending",
+        )->first());
+
+        $counts = [
+            'users' => User::count(),
+            'creators' => (int) ($creators?->total ?? Creator::count()),
+            'creators_pending' => (int) ($creators?->pending ?? 0),
+            'employers' => Employer::count(),
+            'listings_total' => (int) $listings->total,
+            'listings_active' => (int) $listings->active,
+            'programs' => (int) $programs->total,
+            'programs_review' => (int) $programs->review,
+            'attribution_events' => (int) $attr->total,
+            'clicks_counted' => (int) $attr->counted,
+            'clicks_duplicate' => (int) $attr->dup,
+            'ppr_registrations' => PprRegistration::count(),
+            'ppa_applications' => PpaApplication::count(),
+            'earnings_ledger' => EarningLedger::count(),
+            'fraud_open' => FraudReview::where('status', 'open')->count(),
+            // Last known size of each active feed (kept up to date by the feed sync).
+            'syndication_jobs' => (int) $activeFeeds->sum('last_job_count'),
+            'syndication_feeds' => $activeFeeds->count(),
+            'syndication_feeds_total' => $feeds->count(),
+            'publishers' => (int) $publishers->total,
+            'publishers_activated' => (int) $publishers->activated,
+            'publishers_pending' => (int) $publishers->pending,
+            'communities' => (int) $communities->total,
+            'communities_active' => (int) $communities->active,
+            'withdrawals_pending' => (int) ($withdrawals?->pending ?? 0),
+            'withdrawals_total' => (int) ($withdrawals?->total ?? 0),
+        ];
+
+        $brandsWaiting = Employer::query()
+            ->whereHas('user', fn ($q) => $q->where('is_active', false))
+            ->count();
+
+        return [
+            'counts' => $counts,
+            'ops' => $this->opsSnapshot(30, $counts, $brandsWaiting),
+            'syndication_source' => [
+                'storage' => 'feed_row_counts',
+                'feed_count' => $activeFeeds->count(),
+                'total_jobs' => $counts['syndication_jobs'],
             ],
-            'ops' => $this->opsSnapshot(30),
-            'syndication_source' => $syndication['source'],
-            'syndication_feeds' => $feeds,
-            'recent_clicks' => $recentClicks,
-            'recent_signups' => $recentSignups,
+            'syndication_feeds' => $feeds->toArray(),
+            'recent_clicks' => $recentClicks->toArray(),
+            'recent_signups' => $recentSignups->toArray(),
             'click_dedup_minutes' => (int) config('upclift.click_dedup_minutes', 10),
-        ]);
+        ];
     }
 
     /**
      * Control Room-style operations metrics for the last N days.
      *
+     * @param  array<string, int>  $c  counts already computed by buildOverview()
      * @return array<string, mixed>
      */
-    private function opsSnapshot(int $days = 30): array
+    private function opsSnapshot(int $days, array $c, int $brandsWaiting): array
     {
         $since = now()->subDays(max(1, $days))->startOfDay();
         $feePct = (float) config('upclift.platform_fee_percent', 30);
         $commission = max(0, min(1, $feePct / 100));
 
-        $clickTypes = ['click', 'job_apply', 'job_view', 'page_view', 'job_click'];
+        $typed = implode(',', array_fill(0, count(self::CLICK_TYPES), '?'));
 
-        $clicks = AttributionEvent::query()
+        // All click KPIs in ONE pass over the date range (was up to 6 separate queries).
+        $agg = AttributionEvent::query()
             ->where('created_at', '>=', $since)
-            ->whereIn('event_type', $clickTypes)
-            ->count();
+            ->selectRaw(
+                'COUNT(*) as total,'
+                ." COALESCE(SUM(CASE WHEN event_type IN ($typed) THEN 1 ELSE 0 END), 0) as typed,"
+                ." COUNT(DISTINCT CASE WHEN event_type IN ($typed) THEN ip_address END) as uniq_typed,"
+                .' COUNT(DISTINCT ip_address) as uniq_all,'
+                .' COALESCE(SUM(CASE WHEN is_counted = 1 THEN 1 ELSE 0 END), 0) as counted',
+                [...self::CLICK_TYPES, ...self::CLICK_TYPES],
+            )->first();
 
-        // If typed clicks are empty, still surface tracked attribution volume.
-        if ($clicks === 0) {
-            $clicks = AttributionEvent::query()
-                ->where('created_at', '>=', $since)
-                ->count();
-        }
-
-        $uniqueClicks = (int) AttributionEvent::query()
-            ->where('created_at', '>=', $since)
-            ->whereIn('event_type', $clickTypes)
-            ->whereNotNull('ip_address')
-            ->selectRaw('COUNT(DISTINCT ip_address) as c')
-            ->value('c');
-
-        // Fallback when distinct IP is unavailable / zero.
-        if ($uniqueClicks === 0) {
-            $uniqueClicks = (int) AttributionEvent::query()
-                ->where('created_at', '>=', $since)
-                ->whereNotNull('ip_address')
-                ->selectRaw('COUNT(DISTINCT ip_address) as c')
-                ->value('c');
-        }
-        if ($uniqueClicks === 0) {
-            $uniqueClicks = AttributionEvent::query()
-                ->where('created_at', '>=', $since)
-                ->where('is_counted', true)
-                ->count();
-        }
-        if ($uniqueClicks === 0) {
-            $uniqueClicks = $clicks;
-        }
+        // Same fallbacks as before: typed clicks, else any tracked event.
+        $clicks = (int) $agg->typed > 0 ? (int) $agg->typed : (int) $agg->total;
+        $uniqueClicks = match (true) {
+            (int) $agg->uniq_typed > 0 => (int) $agg->uniq_typed,
+            (int) $agg->uniq_all > 0 => (int) $agg->uniq_all,
+            (int) $agg->counted > 0 => (int) $agg->counted,
+            default => $clicks,
+        };
 
         $ledger = EarningLedger::query()
             ->where('created_at', '>=', $since)
@@ -274,30 +335,14 @@ class AdminDashboardController extends Controller
                 + PpaApplication::where('created_at', '>=', $since)->count();
         }
 
-        $billable = round((float) (
-            ($byState->get('approved')?->gross ?? 0)
-            + ($byState->get('payable')?->gross ?? 0)
-            + ($byState->get('paid')?->gross ?? 0)
-        ), 2);
+        $sum = fn (string $col, array $states) => round((float) collect($states)
+            ->sum(fn (string $st) => (float) ($byState->get($st)?->{$col} ?? 0)), 2);
 
-        $platformFee = round((float) (
-            ($byState->get('approved')?->fee ?? 0)
-            + ($byState->get('payable')?->fee ?? 0)
-            + ($byState->get('paid')?->fee ?? 0)
-        ), 2);
-
-        $creatorPool = round((float) (
-            ($byState->get('approved')?->net ?? 0)
-            + ($byState->get('payable')?->net ?? 0)
-            + ($byState->get('paid')?->net ?? 0)
-        ), 2);
-
-        $pendingPayouts = round((float) (
-            ($byState->get('approved')?->net ?? 0)
-            + ($byState->get('payable')?->net ?? 0)
-        ), 2);
-
-        $completedPayouts = round((float) ($byState->get('paid')?->net ?? 0), 2);
+        $billable = $sum('gross', ['approved', 'payable', 'paid']);
+        $platformFee = $sum('fee', ['approved', 'payable', 'paid']);
+        $creatorPool = $sum('net', ['approved', 'payable', 'paid']);
+        $pendingPayouts = $sum('net', ['approved', 'payable']);
+        $completedPayouts = $sum('net', ['paid']);
 
         $quality = $rawConversions > 0
             ? round(($approved / max(1, $rawConversions)) * 100)
@@ -360,69 +405,16 @@ class AdminDashboardController extends Controller
             ->values()
             ->all();
 
-        $creatorsPending = 0;
-        if (Schema::hasColumn('creators', 'approval_status')) {
-            $creatorsPending = Creator::where('approval_status', 'pending')->count();
-        }
-
+        // Reuses counts from buildOverview() — these used to be 8 extra queries.
         $attention = [
-            [
-                'label' => 'Brand approvals waiting',
-                'count' => Employer::query()
-                    ->whereHas('user', fn ($q) => $q->where('is_active', false))
-                    ->count(),
-                'href' => '/admin/brands',
-                'tone' => 'warn',
-            ],
-            [
-                'label' => 'Campaigns under review',
-                'count' => Program::whereIn('status', ['pending_review', 'review'])->count(),
-                'href' => '/admin/campaigns',
-                'tone' => 'warn',
-            ],
-            [
-                'label' => 'Creators waiting for approval',
-                'count' => $creatorsPending,
-                'href' => '/admin/users/?approval=pending',
-                'tone' => 'warn',
-            ],
-            [
-                'label' => 'Conversions awaiting a decision',
-                'count' => $pending,
-                'href' => '/admin/import',
-                'tone' => 'acc',
-            ],
-            [
-                'label' => 'Payouts ready to approve',
-                'count' => $this->safeCount(
-                    fn () => WithdrawalRequest::where('status', 'pending')->count(),
-                ),
-                'href' => '/admin/payouts',
-                'tone' => 'good',
-            ],
-            [
-                'label' => 'Open fraud alerts',
-                'count' => FraudReview::where('status', 'open')->count(),
-                'href' => '/admin/fraud',
-                'tone' => 'bad',
-            ],
-            [
-                'label' => 'Publishers pending activation',
-                'count' => Publisher::whereIn('status', [
-                    Publisher::STATUS_SUBMITTED,
-                    Publisher::STATUS_EMAIL_VERIFIED,
-                    Publisher::STATUS_SOCIAL_REVIEWED,
-                    Publisher::STATUS_COMMERCIAL_APPROVED,
-                ])->count(),
-                'href' => '/admin/publishers',
-                'tone' => 'warn',
-            ],
-            [
-                'label' => 'Active XML feeds',
-                'count' => SyndicationFeed::where('is_active', true)->count(),
-                'href' => '/admin/distribution',
-                'tone' => 'acc',
-            ],
+            ['label' => 'Brand approvals waiting', 'count' => $brandsWaiting, 'href' => '/admin/brands', 'tone' => 'warn'],
+            ['label' => 'Campaigns under review', 'count' => $c['programs_review'], 'href' => '/admin/campaigns', 'tone' => 'warn'],
+            ['label' => 'Creators waiting for approval', 'count' => $c['creators_pending'], 'href' => '/admin/users/?approval=pending', 'tone' => 'warn'],
+            ['label' => 'Conversions awaiting a decision', 'count' => $pending, 'href' => '/admin/import', 'tone' => 'acc'],
+            ['label' => 'Payouts ready to approve', 'count' => $c['withdrawals_pending'], 'href' => '/admin/payouts', 'tone' => 'good'],
+            ['label' => 'Open fraud alerts', 'count' => $c['fraud_open'], 'href' => '/admin/fraud', 'tone' => 'bad'],
+            ['label' => 'Publishers pending activation', 'count' => $c['publishers_pending'], 'href' => '/admin/publishers', 'tone' => 'warn'],
+            ['label' => 'Active XML feeds', 'count' => $c['syndication_feeds'], 'href' => '/admin/distribution', 'tone' => 'acc'],
         ];
 
         return [
@@ -458,22 +450,20 @@ class AdminDashboardController extends Controller
      */
     private function dailySeries(\Carbon\CarbonInterface $since, int $days): array
     {
-        $clickTypes = ['click', 'job_apply', 'job_view', 'page_view', 'job_click'];
+        $typed = implode(',', array_fill(0, count(self::CLICK_TYPES), '?'));
 
-        $clickRows = AttributionEvent::query()
+        // One grouped query gives both the typed-click and the any-event series.
+        $rows = AttributionEvent::query()
             ->where('created_at', '>=', $since)
-            ->whereIn('event_type', $clickTypes)
-            ->select(DB::raw('DATE(created_at) as d'), DB::raw('COUNT(*) as n'))
+            ->selectRaw(
+                "DATE(created_at) as d, COUNT(*) as n, COALESCE(SUM(CASE WHEN event_type IN ($typed) THEN 1 ELSE 0 END), 0) as t",
+                self::CLICK_TYPES,
+            )
             ->groupBy('d')
-            ->pluck('n', 'd');
+            ->get();
 
-        if ($clickRows->isEmpty()) {
-            $clickRows = AttributionEvent::query()
-                ->where('created_at', '>=', $since)
-                ->select(DB::raw('DATE(created_at) as d'), DB::raw('COUNT(*) as n'))
-                ->groupBy('d')
-                ->pluck('n', 'd');
-        }
+        $hasTyped = $rows->contains(fn ($r) => (int) $r->t > 0);
+        $clickRows = $rows->mapWithKeys(fn ($r) => [(string) $r->d => (int) ($hasTyped ? $r->t : $r->n)]);
 
         $convRows = EarningLedger::query()
             ->where('created_at', '>=', $since)
@@ -516,6 +506,18 @@ class AdminDashboardController extends Controller
         }
 
         return $out;
+    }
+
+    /**
+     * Like safeCount() but for a query that returns a row (null if the table/migration is missing).
+     */
+    private function safeRow(callable $fn): mixed
+    {
+        try {
+            return $fn();
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     /**

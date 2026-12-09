@@ -90,6 +90,9 @@ class PublisherRegistrationService
 
             $token = $user->createToken('api')->plainTextToken;
 
+            // Queued until after the response (and the DB commit), so mail trouble never blocks signup.
+            app(AccountApprovalNotifier::class)->welcome($user, 'publisher');
+
             return [
                 'user' => $user->load('roles'),
                 'publisher' => $publisher,

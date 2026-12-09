@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "@/components/ui/Toast";
+import { ApiClientError } from "@/lib/api/client";
 import {
   adminBulkApproveUsers,
+  adminDeleteUser,
   adminListUsers,
   adminUpdateUser,
   type AdminUserRow,
@@ -53,6 +55,10 @@ export default function AdminUsersPage() {
   const [selected, setSelected] = useState<number[]>([]);
   const [perPage, setPerPage] = useState(25);
   const [detail, setDetail] = useState<Detail>(null);
+  // Delete confirmation: blockers is filled when the server says the account has open items.
+  const [deleting, setDeleting] = useState<AdminUserRow | null>(null);
+  const [deleteBlockers, setDeleteBlockers] = useState<string[]>([]);
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const isCreators = mode === "creators";
 
   const pendingOnPage = useMemo(
@@ -217,6 +223,34 @@ export default function AdminUsersPage() {
       );
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const closeDelete = () => {
+    if (deleteBusy) return;
+    setDeleting(null);
+    setDeleteBlockers([]);
+  };
+
+  const confirmDelete = async (force: boolean) => {
+    if (!deleting) return;
+    setDeleteBusy(true);
+    try {
+      await adminDeleteUser(deleting.id, { force });
+      toast.success("Account deleted.");
+      setDeleting(null);
+      setDeleteBlockers([]);
+      setSelected((ids) => ids.filter((id) => id !== deleting.id));
+      load();
+    } catch (err) {
+      if (err instanceof ApiClientError && err.code === "ACCOUNT_HAS_OPEN_ITEMS") {
+        const details = err.details as { blockers?: string[] } | undefined;
+        setDeleteBlockers(details?.blockers?.length ? details.blockers : [err.message]);
+      } else {
+        toast.error(err instanceof Error ? err.message : "Could not delete the account.");
+      }
+    } finally {
+      setDeleteBusy(false);
     }
   };
 
@@ -483,6 +517,18 @@ export default function AdminUsersPage() {
                           Enable
                         </AdminButton>
                       )}
+                      {u.roles?.some((r) => r.name === "admin") ? null : (
+                        <AdminButton
+                          variant="danger"
+                          disabled={busyId === u.id}
+                          onClick={() => {
+                            setDeleteBlockers([]);
+                            setDeleting(u);
+                          }}
+                        >
+                          Delete
+                        </AdminButton>
+                      )}
                       <button
                         type="button"
                         className="self-center text-[#8bb7ec] hover:underline"
@@ -543,6 +589,55 @@ export default function AdminUsersPage() {
           />
         ) : null}
       </AdminDetailDrawer>
+      {deleting ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Delete account"
+        >
+          <button
+            type="button"
+            aria-label="Close"
+            className="absolute inset-0 bg-black/70"
+            onClick={closeDelete}
+          />
+          <div className="relative w-full max-w-md rounded-xl border border-zinc-700 bg-zinc-900 p-5 shadow-2xl">
+            <h2 className="text-lg font-bold text-zinc-100">Delete this account?</h2>
+            <p className="mt-2 text-sm text-zinc-400">
+              <span className="font-semibold text-zinc-200">{deleting.name}</span> ({deleting.email})
+              will be signed out everywhere and their personal data removed. Earnings and payout
+              history are kept. This cannot be undone.
+            </p>
+            {deleteBlockers.length > 0 ? (
+              <div className="mt-4 space-y-2">
+                <AdminAlert tone="warn">This account has open items:</AdminAlert>
+                <ul className="list-disc space-y-1 pl-5 text-sm text-amber-100">
+                  {deleteBlockers.map((b) => (
+                    <li key={b}>{b}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <AdminButton variant="secondary" disabled={deleteBusy} onClick={closeDelete}>
+                Cancel
+              </AdminButton>
+              <AdminButton
+                variant="danger"
+                disabled={deleteBusy}
+                onClick={() => void confirmDelete(deleteBlockers.length > 0)}
+              >
+                {deleteBusy
+                  ? "Deleting…"
+                  : deleteBlockers.length > 0
+                    ? "Delete anyway"
+                    : "Delete account"}
+              </AdminButton>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }

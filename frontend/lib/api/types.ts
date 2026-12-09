@@ -18,6 +18,11 @@ export type User = {
   avatar_url?: string | null;
   /** Cover banner of the public creator profile. */
   cover_url?: string | null;
+  /** Set once the user accepted the Terms & Conditions before onboarding. */
+  terms_accepted_at?: string | null;
+  /** Set for Google / LinkedIn sign-ups (they have no password of their own). */
+  google_id?: string | null;
+  linkedin_id?: string | null;
   creator?: Creator | null;
   employer?: { id: number; company_name?: string } | null;
   publisher_users?: Array<{

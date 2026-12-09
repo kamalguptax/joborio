@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Creator;
 use App\Models\User;
 use App\Support\CoverPresets;
+use App\Services\Auth\AccountDeletionService;
 use App\Services\Auth\PasswordChangeOtpService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -27,6 +28,19 @@ class AccountController extends Controller
     use ApiResponse;
 
     private const DISK = 'public';
+
+    /** Records that the signed-in user accepted the Terms & Conditions (shown before onboarding). */
+    public function acceptTerms(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'terms_accepted_at')
+            && ! $user->terms_accepted_at) {
+            $user->forceFill(['terms_accepted_at' => now()])->save();
+        }
+
+        return $this->success(['terms_accepted_at' => $user->terms_accepted_at]);
+    }
 
     public function updateProfile(Request $request): JsonResponse
     {
@@ -63,6 +77,49 @@ class AccountController extends Controller
             'user' => $this->presentUser($user),
             'message' => 'Profile updated.',
         ]);
+    }
+
+    /**
+     * Lets the signed-in user delete their own account.
+     * Needs the typed word DELETE, plus the password for accounts that have one
+     * (Google / LinkedIn sign-ups never saw their generated password).
+     */
+    public function deleteAccount(Request $request, AccountDeletionService $deletion): JsonResponse
+    {
+        $user = $request->user();
+
+        if ($user->hasRole('admin') || $user->hasRole('sub_admin')) {
+            return $this->error('FORBIDDEN', 'Admin accounts cannot be deleted here.', 403);
+        }
+
+        $social = filled($user->google_id) || filled($user->linkedin_id);
+
+        $data = $request->validate([
+            'confirm' => ['required', 'string', Rule::in(['DELETE'])],
+            'password' => [$social ? 'nullable' : 'required', 'string'],
+            'reason' => ['nullable', 'string', 'max:500'],
+        ], [
+            'confirm.in' => 'Type DELETE in capital letters to confirm.',
+            'password.required' => 'Enter your password to confirm.',
+        ]);
+
+        if (! $social && ! Hash::check((string) ($data['password'] ?? ''), $user->password)) {
+            return $this->error('INVALID_PASSWORD', 'Password is incorrect.', 422);
+        }
+
+        $blockers = $deletion->blockers($user);
+        if ($blockers !== []) {
+            return $this->error(
+                'ACCOUNT_HAS_OPEN_ITEMS',
+                'Settle these before deleting your account: '.implode(' ', $blockers),
+                409,
+                ['blockers' => $blockers],
+            );
+        }
+
+        $deletion->delete($user, $data['reason'] ?? 'Deleted by user');
+
+        return $this->success(['message' => 'Your account has been deleted.']);
     }
 
     public function requestPasswordOtp(Request $request, PasswordChangeOtpService $otp): JsonResponse

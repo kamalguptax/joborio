@@ -299,8 +299,7 @@ class JobrapidoSyndicationController extends Controller
 
     public function refresh(): JsonResponse
     {
-        $this->feed->clearCache();
-        $payload = $this->feed->loadFeed();
+        $payload = $this->feed->warmFeed();
         $sync = $this->communityFeeds->syncAllCommunities();
 
         return $this->success([

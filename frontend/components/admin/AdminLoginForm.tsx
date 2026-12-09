@@ -270,6 +270,15 @@ export default function AdminLoginForm() {
                 </div>
               </div>
 
+              <div className="-mt-1 text-right">
+                <Link
+                  href="/admin/login/forgot-password/"
+                  className="text-[13px] font-medium text-[#8fbff5] hover:text-white"
+                >
+                  Forgot password?
+                </Link>
+              </div>
+
               <div className="rounded-xl">
                 <MathCaptcha onChange={onCaptcha} resetKey={captchaResetKey} />
               </div>

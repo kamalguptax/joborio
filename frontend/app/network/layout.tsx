@@ -102,6 +102,11 @@ export default function NetworkLayout({
     }
     fetchMe()
       .then((u) => {
+        // A session opened on /admin/login is for the admin console only.
+        if (u.admin_session) {
+          router.replace("/login?next=/network/dashboard");
+          return;
+        }
         const isMember = u.roles?.some((r) => r.name === "network_member");
         if (!isMember) {
           navigateTo(router, homePathForUser(u));

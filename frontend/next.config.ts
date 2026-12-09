@@ -13,7 +13,17 @@ const nextConfig: NextConfig = {
         images: { unoptimized: true },
         trailingSlash: true,
       }
-    : {}),
+    : {
+        // `next dev` / `next start` only. Static export has no server, so nginx does this
+        // instead (rewrite ^/@name/slug -> /go/static/). Both land on the GoRedirect page,
+        // which reads the handle and job id from the browser URL.
+        async rewrites() {
+          return [
+            { source: "/@:handle/jobs/:slug", destination: "/go/static" },
+            { source: "/@:handle/:slug", destination: "/go/static" },
+          ];
+        },
+      }),
 };
 
 export default nextConfig;

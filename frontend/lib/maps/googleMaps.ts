@@ -122,23 +122,42 @@ export async function mapsEnabledAsync(): Promise<boolean> {
   }
 }
 
+const MAPS_LIBRARIES = ["maps", "places", "geocoding", "marker"] as const;
+
+type ImportLibrary = (name: string) => Promise<unknown>;
+
+function importLibraryFn(): ImportLibrary | null {
+  const maps = (window.google?.maps ?? null) as unknown as {
+    importLibrary?: ImportLibrary;
+  } | null;
+  return typeof maps?.importLibrary === "function" ? maps.importLibrary : null;
+}
+
+/** Load a single Maps library (e.g. "places") after the script is on the page. */
+export async function importMapsLibrary<T = unknown>(name: string): Promise<T> {
+  await loadGoogleMaps();
+  const importLibrary = importLibraryFn();
+  if (!importLibrary) {
+    throw new Error("Google Maps importLibrary is not available");
+  }
+  return (await importLibrary(name)) as T;
+}
+
+/**
+ * Loads Maps JS with loading=async (Google's recommended pattern) and makes sure
+ * maps, places (new), geocoding and marker are ready before resolving, so
+ * window.google.maps.Map / Marker / Geocoder keep working for older callers.
+ */
 export async function loadGoogleMaps(opts?: {
   libraries?: Array<"places">;
 }): Promise<void> {
+  void opts;
   if (typeof window === "undefined") {
     return Promise.reject(new Error("Maps only load in the browser"));
   }
 
-  const wantPlaces = Boolean(opts?.libraries?.includes("places"));
-  if (window.google?.maps) {
-    if (wantPlaces && !window.google.maps.places) {
-      return Promise.reject(
-        new Error(
-          "Google Maps loaded without Places. Refresh the page so Places can load.",
-        ),
-      );
-    }
-    return Promise.resolve();
+  if (window.__upcliftMapsLoading) {
+    return window.__upcliftMapsLoading;
   }
 
   const key = await resolveGoogleMapsApiKey();
@@ -154,16 +173,43 @@ export async function loadGoogleMaps(opts?: {
     return window.__upcliftMapsLoading;
   }
 
-  // Always include places so autocomplete and maps share one script load.
-  const libraries = "places";
+  const loading = new Promise<void>((resolve, reject) => {
+    // Script may already be on the page (e.g. hot reload).
+    if (importLibraryFn()) {
+      resolve();
+      return;
+    }
 
-  window.__upcliftMapsLoading = new Promise((resolve, reject) => {
+    const callbackName = "__upcliftMapsReady";
+    (window as unknown as Record<string, unknown>)[callbackName] = () => resolve();
+
+    const params = new URLSearchParams({
+      key,
+      v: "weekly",
+      loading: "async",
+      libraries: MAPS_LIBRARIES.join(","),
+      callback: callbackName,
+    });
+
     const script = document.createElement("script");
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&libraries=${libraries}`;
+    script.src = `https://maps.googleapis.com/maps/api/js?${params.toString()}`;
     script.async = true;
-    script.onload = () => resolve();
+    script.defer = true;
     script.onerror = () => reject(new Error("Failed to load Google Maps"));
     document.head.appendChild(script);
+  }).then(async () => {
+    const importLibrary = importLibraryFn();
+    if (importLibrary) {
+      await Promise.all(
+        MAPS_LIBRARIES.map((lib) => importLibrary(lib).catch(() => null)),
+      );
+    }
+  });
+
+  window.__upcliftMapsLoading = loading.catch((err: unknown) => {
+    // Allow a retry on the next call instead of caching the failure forever.
+    window.__upcliftMapsLoading = undefined;
+    throw err;
   });
 
   return window.__upcliftMapsLoading;

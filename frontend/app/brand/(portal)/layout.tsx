@@ -159,6 +159,11 @@ export default function EmployerLayout({
     }
     fetchMe()
       .then((u) => {
+        // A session opened on /admin/login is for the admin console only.
+        if (u.admin_session) {
+          router.replace("/brand/login");
+          return;
+        }
         const f = roleFlags(u);
         if (f.isAdmin || f.isPublisher || f.isNetworkMember) {
           // Another account type: send it to its own dashboard.

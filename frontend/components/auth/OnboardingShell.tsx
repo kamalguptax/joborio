@@ -1,8 +1,11 @@
+"use client";
+
 import Link from "next/link";
 import type { ComponentType, ReactNode } from "react";
 import { Check, Info } from "lucide-react";
 import Logo from "@/components/layout/Logo";
 import { authPrimaryButton } from "@/components/auth/authStyles";
+import TermsAcceptanceModal from "@/components/auth/TermsAcceptanceModal";
 
 export type OnboardingStep = {
   title: string;
@@ -50,6 +53,7 @@ export default function OnboardingShell({
   const step = steps[current];
   return (
     <div className="flex min-h-svh flex-col bg-[#f8f9fb] text-slate-900">
+      <TermsAcceptanceModal />
       <header className="flex shrink-0 items-center justify-between border-b border-slate-200/70 bg-white px-5 py-3.5 sm:px-8">
         <Logo tone="dark" compact />
         <Link

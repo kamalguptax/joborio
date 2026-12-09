@@ -8,6 +8,7 @@ use App\Models\Creator;
 use App\Models\EarningLedger;
 use App\Models\PprRegistration;
 use App\Models\User;
+use App\Services\Auth\AccountDeletionService;
 use App\Services\Earnings\CampaignEarningsService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -41,6 +42,10 @@ class AdminUserController extends Controller
                 'employer:'.implode(',', $employerCols),
             ])
             ->orderByDesc('created_at');
+
+        if (Schema::hasColumn('users', 'deleted_at')) {
+            $query->whereNull('deleted_at');
+        }
 
         if ($search = $request->string('search')->toString()) {
             $query->where(function ($q) use ($search) {
@@ -194,26 +199,92 @@ class AdminUserController extends Controller
             'is_active' => ['sometimes', 'boolean'],
             'name' => ['sometimes', 'string', 'max:120'],
             'creator_approval_status' => ['sometimes', 'string', Rule::in(['pending', 'approved', 'rejected'])],
+            // Optional note shown to the user in the notification / email.
+            'reason' => ['sometimes', 'nullable', 'string', 'max:500'],
         ]);
 
         if ($request->user()->id === $user->id && isset($data['is_active']) && ! $data['is_active']) {
             return $this->error('FORBIDDEN', 'You cannot deactivate your own account.', 403);
         }
 
+        $wasActive = (bool) $user->is_active;
+        $oldName = (string) $user->name;
+        $reason = $data['reason'] ?? null;
+
         $userFields = collect($data)->only(['is_active', 'name'])->all();
         if ($userFields !== []) {
             $user->update($userFields);
         }
 
+        $approvalChanged = false;
         if (
             isset($data['creator_approval_status'])
             && Schema::hasColumn('creators', 'approval_status')
             && $user->creator
         ) {
-            $this->applyCreatorApproval($user->creator, $data['creator_approval_status'], $request->user()->id);
+            $approvalChanged = $this->applyCreatorApproval(
+                $user->creator,
+                $data['creator_approval_status'],
+                $request->user()->id,
+                $reason,
+            );
+        }
+
+        // Tell the user (in-app + email) about every change an admin makes to their account.
+        // An approval / rejection already sends its own message, so no second one for the
+        // activation it causes. Admins editing their own account are not notified.
+        if ($request->user()->id !== $user->id) {
+            $notifier = app(\App\Services\Auth\AccountApprovalNotifier::class);
+            $nowActive = (bool) $user->fresh()->is_active;
+
+            if (! $approvalChanged && $nowActive !== $wasActive) {
+                $notifier->statusChanged($user, $nowActive ? 'activated' : 'disabled', ['reason' => $reason]);
+            }
+            if (isset($data['name']) && trim((string) $data['name']) !== trim($oldName)) {
+                $notifier->statusChanged($user, 'name_changed', [
+                    'old_name' => $oldName,
+                    'new_name' => (string) $data['name'],
+                ]);
+            }
         }
 
         return $this->success($user->fresh()->load('roles:id,name', 'creator', 'employer'));
+    }
+
+    /**
+     * Admin deletes an account (anonymise + sign out; earnings history is kept).
+     * Unpaid balances / active campaigns block it unless force=true.
+     */
+    public function destroy(Request $request, User $user, AccountDeletionService $deletion): JsonResponse
+    {
+        $data = $request->validate([
+            'force' => ['sometimes', 'boolean'],
+            'reason' => ['sometimes', 'nullable', 'string', 'max:500'],
+        ]);
+
+        if ($request->user()->id === $user->id) {
+            return $this->error('FORBIDDEN', 'You cannot delete your own account.', 403);
+        }
+        if ($user->hasRole('admin')) {
+            return $this->error('FORBIDDEN', 'Admin accounts cannot be deleted. Disable it instead.', 403);
+        }
+        if (Schema::hasColumn('users', 'deleted_at') && $user->deleted_at) {
+            return $this->error('ALREADY_DELETED', 'This account is already deleted.', 409);
+        }
+
+        $blockers = $deletion->blockers($user);
+        if ($blockers !== [] && ! $request->boolean('force')) {
+            return $this->error(
+                'ACCOUNT_HAS_OPEN_ITEMS',
+                'This account has open items: '.implode(' ', $blockers),
+                409,
+                ['blockers' => $blockers, 'can_force' => true],
+            );
+        }
+
+        $deletion->delete($user, $data['reason'] ?? 'Deleted by admin #'.$request->user()->id);
+
+        return $this->success(['message' => 'Account deleted.', 'id' => $user->id]);
     }
 
     public function bulkApprove(Request $request): JsonResponse
@@ -257,8 +328,11 @@ class AdminUserController extends Controller
         ]);
     }
 
-    private function applyCreatorApproval(Creator $creator, string $status, int $adminId): void
+    /** @return bool true when the approval status actually changed */
+    private function applyCreatorApproval(Creator $creator, string $status, int $adminId, ?string $reason = null): bool
     {
+        $previous = (string) ($creator->approval_status ?? 'pending');
+        $wasApproved = $previous === 'approved';
         $payload = ['approval_status' => $status];
         if ($status === 'approved') {
             $payload['approved_at'] = now();
@@ -269,6 +343,15 @@ class AdminUserController extends Controller
         }
         $creator->fill($payload)->save();
 
+        if ($creator->user && $status !== $previous) {
+            $notifier = app(\App\Services\Auth\AccountApprovalNotifier::class);
+            if ($status === 'approved') {
+                $notifier->approved($creator->user, 'creator');
+            } else {
+                $notifier->statusChanged($creator->user, $status, ['reason' => $reason]);
+            }
+        }
+
         // Approved creators can sign in; rejected stay out of the portal.
         if ($creator->user) {
             if ($status === 'approved' && ! $creator->user->is_active) {
@@ -278,5 +361,7 @@ class AdminUserController extends Controller
                 $creator->user->update(['is_active' => false]);
             }
         }
+
+        return $status !== $previous;
     }
 }

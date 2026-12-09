@@ -81,27 +81,67 @@ function throwFromBody(json: LooseApiBody, status: number): never {
   );
 }
 
+/** A hung server must never leave a page on a spinner forever. */
+const DEFAULT_TIMEOUT_MS = 45_000;
+const UPLOAD_TIMEOUT_MS = 180_000;
+
+type ApiOptions = RequestInit & {
+  auth?: boolean;
+  /** Override the request timeout (ms). Use a large value for long admin jobs. */
+  timeoutMs?: number;
+};
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<Response> {
+  // A caller-supplied AbortSignal wins; we only add our own when there is none.
+  if (init.signal) return fetch(url, init);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: ctrl.signal });
+  } catch (err) {
+    if (ctrl.signal.aborted) {
+      throw new ApiClientError(
+        "TIMEOUT",
+        "The server took too long to respond. Please try again.",
+        0,
+      );
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function apiFetch<T>(
   path: string,
-  options: RequestInit & { auth?: boolean } = {},
+  options: ApiOptions = {},
 ): Promise<T> {
-  const { auth = false, headers, ...rest } = options;
+  const { auth = false, headers, timeoutMs, ...rest } = options;
   const token = auth ? getAuthToken() : null;
   const isFormData =
     typeof FormData !== "undefined" && rest.body instanceof FormData;
 
   let res: Response;
   try {
-    res = await fetch(`${getApiBaseUrl()}${path}`, {
-      ...rest,
-      headers: {
-        Accept: "application/json",
-        ...(isFormData ? {} : { "Content-Type": "application/json" }),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...headers,
+    res = await fetchWithTimeout(
+      `${getApiBaseUrl()}${path}`,
+      {
+        ...rest,
+        headers: {
+          Accept: "application/json",
+          ...(isFormData ? {} : { "Content-Type": "application/json" }),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...headers,
+        },
       },
-    });
-  } catch {
+      timeoutMs ?? (isFormData ? UPLOAD_TIMEOUT_MS : DEFAULT_TIMEOUT_MS),
+    );
+  } catch (err) {
+    if (err instanceof ApiClientError) throw err;
     throw new ApiClientError(
       "NETWORK_ERROR",
       `Cannot reach API at ${getApiBaseUrl()}. Check backend URL and CORS.`,
@@ -129,23 +169,28 @@ export async function apiFetch<T>(
 
 export async function apiFetchWithMeta<T>(
   path: string,
-  options: RequestInit & { auth?: boolean } = {},
+  options: ApiOptions = {},
 ): Promise<{ data: T; meta: Record<string, unknown> }> {
-  const { auth = false, headers, ...rest } = options;
+  const { auth = false, headers, timeoutMs, ...rest } = options;
   const token = auth ? getAuthToken() : null;
 
   let res: Response;
   try {
-    res = await fetch(`${getApiBaseUrl()}${path}`, {
-      ...rest,
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...headers,
+    res = await fetchWithTimeout(
+      `${getApiBaseUrl()}${path}`,
+      {
+        ...rest,
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...headers,
+        },
       },
-    });
-  } catch {
+      timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    );
+  } catch (err) {
+    if (err instanceof ApiClientError) throw err;
     throw new ApiClientError(
       "NETWORK_ERROR",
       `Cannot reach API at ${getApiBaseUrl()}. Check backend URL and CORS.`,

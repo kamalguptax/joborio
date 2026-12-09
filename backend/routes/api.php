@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\V1\Admin\CampaignEarningsController;
 use App\Http\Controllers\Api\V1\Admin\AdminLedgerController;
 use App\Http\Controllers\Api\V1\Admin\ProgramController as AdminProgramController;
 use App\Http\Controllers\Api\V1\Auth\AccountController;
+use App\Http\Controllers\Api\V1\Auth\AdminPasswordResetController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Auth\BrandAuthController;
 use App\Http\Controllers\Api\V1\Auth\PublisherAuthController;
@@ -157,6 +158,10 @@ Route::prefix('v1')->group(function () {
     Route::post('/auth/login', [AuthController::class, 'login']);
     Route::post('/auth/admin/login', [AuthController::class, 'adminLogin'])
         ->middleware('throttle:10,1');
+    Route::post('/auth/admin/forgot-password/otp', [AdminPasswordResetController::class, 'sendOtp'])
+        ->middleware('throttle:5,1');
+    Route::post('/auth/admin/forgot-password/reset', [AdminPasswordResetController::class, 'reset'])
+        ->middleware('throttle:10,1');
 
     Route::get('/auth/captcha', [BrandAuthController::class, 'captcha']);
     Route::post('/auth/brand/register', [BrandAuthController::class, 'register']);
@@ -180,9 +185,12 @@ Route::prefix('v1')->group(function () {
             ->where('publicKey', '[a-z0-9]{32}');
     });
 
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware(['auth:sanctum', 'no.admin.session'])->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
         Route::get('/auth/me', [AuthController::class, 'me']);
+        Route::post('/auth/terms/accept', [AccountController::class, 'acceptTerms']);
+        Route::delete('/auth/account', [AccountController::class, 'deleteAccount'])
+            ->middleware('throttle:5,1');
         Route::put('/auth/profile', [AccountController::class, 'updateProfile']);
         Route::post('/auth/profile/photo', [AccountController::class, 'uploadPhoto']);
         Route::delete('/auth/profile/photo', [AccountController::class, 'removePhoto']);
@@ -195,40 +203,44 @@ Route::prefix('v1')->group(function () {
 
         Route::post('/creator/onboarding', [OnboardingController::class, 'store']);
         Route::put('/creator/onboarding', [OnboardingController::class, 'update']);
-        Route::get('/creator/dashboard', [DashboardController::class, 'show']);
-        Route::get('/creator/clicks', [DashboardController::class, 'clicks']);
-        Route::get('/creator/earnings', [DashboardController::class, 'earnings']);
-        Route::get('/creator/wallet', [CreatorWalletController::class, 'show']);
-        Route::get('/creator/wallet/statement', [CreatorWithdrawalController::class, 'statement']);
-        Route::get('/creator/withdrawals', [CreatorWithdrawalController::class, 'index']);
-        Route::post('/creator/withdrawals', [CreatorWithdrawalController::class, 'store']);
-        Route::post('/creator/withdrawals/{withdrawal}/cancel', [CreatorWithdrawalController::class, 'cancel']);
-        Route::get('/creator/transactions', [TransactionController::class, 'index']);
-        Route::get('/creator/registrations', [PprRegistrationController::class, 'index']);
-        Route::get('/creator/referrals', [ReferralController::class, 'show']);
-        Route::post('/creator/referrals/claim', [ReferralController::class, 'claim']);
-        Route::post('/creator/referrals/notify', [ReferralController::class, 'notify']);
-        Route::post('/creator/referrals/share', [ReferralController::class, 'share']);
         Route::get('/creator/notifications', [NotificationController::class, 'index']);
         Route::post('/creator/notifications/read-all', [NotificationController::class, 'markAllRead']);
         Route::post('/creator/notifications/{userNotification}/read', [NotificationController::class, 'markRead']);
-        Route::get('/creator/trust-tier', [TrustTierController::class, 'show']);
-        Route::get('/creator/ai-studio/quota', [AiPostStudioController::class, 'quota']);
-        Route::post('/creator/ai-studio/generate', [AiPostStudioController::class, 'generate']);
-        Route::get('/creator/payout-account', [PayoutMethodController::class, 'show']);
-        Route::put('/creator/payout-account', [PayoutMethodController::class, 'update']);
-        Route::put('/creator/payout-method', [PayoutMethodController::class, 'update']);
-        Route::get('/creator/job-preferences', [CreatorJobPreferenceController::class, 'show']);
-        Route::put('/creator/job-preferences', [CreatorJobPreferenceController::class, 'update']);
-        Route::get('/creator/preferred-jobs', [CreatorJobPreferenceController::class, 'preferredJobs']);
-        Route::get('/creator/listings', [CreatorListingController::class, 'index']);
-        Route::patch('/creator/listings/{listing}', [CreatorListingController::class, 'update']);
-        Route::get('/creator/listings/{listing}/track-link', [TrackingLinkController::class, 'show']);
-        Route::post('/creator/job-activity', [JobActivityController::class, 'store']);
-        Route::get('/creator/campaigns', [CreatorProgramController::class, 'index']);
-        Route::post('/creator/campaigns/{program}/opt-in', [CreatorProgramController::class, 'optIn']);
-        Route::post('/creator/campaigns/{program}/opt-out', [CreatorProgramController::class, 'optOut']);
-        Route::post('/creator/campaigns/{program}/post-promote', [PostPromoteController::class, 'store']);
+
+        // Pending (unverified) creators can onboard and read notifications, nothing else.
+        Route::middleware('account.approved:creator')->group(function () {
+            Route::get('/creator/dashboard', [DashboardController::class, 'show']);
+            Route::get('/creator/clicks', [DashboardController::class, 'clicks']);
+            Route::get('/creator/earnings', [DashboardController::class, 'earnings']);
+            Route::get('/creator/wallet', [CreatorWalletController::class, 'show']);
+            Route::get('/creator/wallet/statement', [CreatorWithdrawalController::class, 'statement']);
+            Route::get('/creator/withdrawals', [CreatorWithdrawalController::class, 'index']);
+            Route::post('/creator/withdrawals', [CreatorWithdrawalController::class, 'store']);
+            Route::post('/creator/withdrawals/{withdrawal}/cancel', [CreatorWithdrawalController::class, 'cancel']);
+            Route::get('/creator/transactions', [TransactionController::class, 'index']);
+            Route::get('/creator/registrations', [PprRegistrationController::class, 'index']);
+            Route::get('/creator/referrals', [ReferralController::class, 'show']);
+            Route::post('/creator/referrals/claim', [ReferralController::class, 'claim']);
+            Route::post('/creator/referrals/notify', [ReferralController::class, 'notify']);
+            Route::post('/creator/referrals/share', [ReferralController::class, 'share']);
+            Route::get('/creator/trust-tier', [TrustTierController::class, 'show']);
+            Route::get('/creator/ai-studio/quota', [AiPostStudioController::class, 'quota']);
+            Route::post('/creator/ai-studio/generate', [AiPostStudioController::class, 'generate']);
+            Route::get('/creator/payout-account', [PayoutMethodController::class, 'show']);
+            Route::put('/creator/payout-account', [PayoutMethodController::class, 'update']);
+            Route::put('/creator/payout-method', [PayoutMethodController::class, 'update']);
+            Route::get('/creator/job-preferences', [CreatorJobPreferenceController::class, 'show']);
+            Route::put('/creator/job-preferences', [CreatorJobPreferenceController::class, 'update']);
+            Route::get('/creator/preferred-jobs', [CreatorJobPreferenceController::class, 'preferredJobs']);
+            Route::get('/creator/listings', [CreatorListingController::class, 'index']);
+            Route::patch('/creator/listings/{listing}', [CreatorListingController::class, 'update']);
+            Route::get('/creator/listings/{listing}/track-link', [TrackingLinkController::class, 'show']);
+            Route::post('/creator/job-activity', [JobActivityController::class, 'store']);
+            Route::get('/creator/campaigns', [CreatorProgramController::class, 'index']);
+            Route::post('/creator/campaigns/{program}/opt-in', [CreatorProgramController::class, 'optIn']);
+            Route::post('/creator/campaigns/{program}/opt-out', [CreatorProgramController::class, 'optOut']);
+            Route::post('/creator/campaigns/{program}/post-promote', [PostPromoteController::class, 'store']);
+        });
 
         Route::post('/employer/onboarding', [EmployerOnboardingController::class, 'store']);
 
@@ -298,42 +310,10 @@ Route::prefix('v1')->group(function () {
         });
 
         Route::middleware('role:publisher')->prefix('publisher')->group(function () {
-            Route::get('/dashboard', [PublisherDashboardController::class, 'show']);
             Route::get('/communities', [PublisherCommunityController::class, 'index']);
-            Route::get('/communities/{community}/dashboard', [PublisherCommunityController::class, 'dashboard']);
             Route::post('/communities', [PublisherCommunityController::class, 'store']);
-            Route::put('/communities/{community}', [PublisherCommunityController::class, 'update']);
-            Route::get('/invitations', [PublisherInvitationController::class, 'index']);
-            Route::post('/invitations', [PublisherInvitationController::class, 'store']);
-            Route::post('/invitations/import-csv', [PublisherInvitationController::class, 'importCsv']);
-            Route::get('/members', [PublisherInvitationController::class, 'members']);
-            Route::post('/members/{member}/remove', [PublisherMemberController::class, 'remove']);
-            Route::post('/members/{member}/release', [PublisherMemberController::class, 'release']);
-            Route::get('/members/{member}/activity', [PublisherMemberController::class, 'activity']);
-            Route::get('/commission', [PublisherCommissionController::class, 'show']);
-            Route::put('/commission', [PublisherCommissionController::class, 'update']);
-            Route::get('/marketplace', [PublisherCampaignAssignmentController::class, 'marketplace']);
-            Route::get('/assignments', [PublisherCampaignAssignmentController::class, 'index']);
-            Route::post('/assignments', [PublisherCampaignAssignmentController::class, 'store']);
-            Route::post('/assignments/{assignment}/pause', [PublisherCampaignAssignmentController::class, 'pause']);
-            Route::get('/reports', [PublisherReportController::class, 'show']);
-            Route::get('/earnings', [PublisherEarningsController::class, 'show']);
-            Route::get('/wallet', [PublisherWalletController::class, 'show']);
-            Route::get('/wallet/statement', [PublisherWithdrawalController::class, 'statement']);
-            Route::put('/payout-account', [PublisherWithdrawalController::class, 'saveAccount']);
-            Route::get('/withdrawals', [PublisherWithdrawalController::class, 'index']);
-            Route::post('/withdrawals', [PublisherWithdrawalController::class, 'store']);
-            Route::post('/withdrawals/{withdrawal}/cancel', [PublisherWithdrawalController::class, 'cancel']);
-            Route::get('/payments', [PublisherPaymentHistoryController::class, 'show']);
-            Route::post('/settlements/{settlement}/release', [PublisherSettlementController::class, 'release']);
-            Route::get('/settlements/{settlement}/evidence', [PublisherSettlementController::class, 'evidence']);
             Route::get('/integrations', [PublisherIntegrationController::class, 'show']);
             Route::put('/integrations/preference', [PublisherIntegrationController::class, 'updatePreference']);
-            Route::post('/integrations/credentials', [PublisherIntegrationController::class, 'createCredential']);
-            Route::put('/integrations/credentials/{credential}', [PublisherIntegrationController::class, 'updateCredential']);
-            Route::post('/integrations/credentials/{credential}/rotate', [PublisherIntegrationController::class, 'rotateCredential']);
-            Route::post('/integrations/credentials/{credential}/revoke', [PublisherIntegrationController::class, 'revokeCredential']);
-            Route::post('/integrations/members', [PublisherIntegrationController::class, 'createMemberInvite']);
             Route::get('/settings', [PublisherSettingsController::class, 'show']);
             Route::put('/settings/profile', [PublisherSettingsController::class, 'updateProfile']);
             Route::post('/settings/password/otp', [PublisherSettingsController::class, 'sendPasswordOtp'])
@@ -344,8 +324,45 @@ Route::prefix('v1')->group(function () {
             Route::get('/notifications', [NotificationController::class, 'index']);
             Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead']);
             Route::post('/notifications/{userNotification}/read', [NotificationController::class, 'markRead']);
-            Route::get('/team', [PublisherTeamController::class, 'index']);
-            Route::post('/team/managers', [PublisherTeamController::class, 'inviteManager']);
+
+            // Unverified publishers can finish onboarding (profile, first community, integration
+            // choice) and read notifications; everything else unlocks after admin verification.
+            Route::middleware('account.approved:publisher')->group(function () {
+                Route::get('/dashboard', [PublisherDashboardController::class, 'show']);
+                Route::get('/communities/{community}/dashboard', [PublisherCommunityController::class, 'dashboard']);
+                Route::put('/communities/{community}', [PublisherCommunityController::class, 'update']);
+                Route::get('/invitations', [PublisherInvitationController::class, 'index']);
+                Route::post('/invitations', [PublisherInvitationController::class, 'store']);
+                Route::post('/invitations/import-csv', [PublisherInvitationController::class, 'importCsv']);
+                Route::get('/members', [PublisherInvitationController::class, 'members']);
+                Route::post('/members/{member}/remove', [PublisherMemberController::class, 'remove']);
+                Route::post('/members/{member}/release', [PublisherMemberController::class, 'release']);
+                Route::get('/members/{member}/activity', [PublisherMemberController::class, 'activity']);
+                Route::get('/commission', [PublisherCommissionController::class, 'show']);
+                Route::put('/commission', [PublisherCommissionController::class, 'update']);
+                Route::get('/marketplace', [PublisherCampaignAssignmentController::class, 'marketplace']);
+                Route::get('/assignments', [PublisherCampaignAssignmentController::class, 'index']);
+                Route::post('/assignments', [PublisherCampaignAssignmentController::class, 'store']);
+                Route::post('/assignments/{assignment}/pause', [PublisherCampaignAssignmentController::class, 'pause']);
+                Route::get('/reports', [PublisherReportController::class, 'show']);
+                Route::get('/earnings', [PublisherEarningsController::class, 'show']);
+                Route::get('/wallet', [PublisherWalletController::class, 'show']);
+                Route::get('/wallet/statement', [PublisherWithdrawalController::class, 'statement']);
+                Route::put('/payout-account', [PublisherWithdrawalController::class, 'saveAccount']);
+                Route::get('/withdrawals', [PublisherWithdrawalController::class, 'index']);
+                Route::post('/withdrawals', [PublisherWithdrawalController::class, 'store']);
+                Route::post('/withdrawals/{withdrawal}/cancel', [PublisherWithdrawalController::class, 'cancel']);
+                Route::get('/payments', [PublisherPaymentHistoryController::class, 'show']);
+                Route::post('/settlements/{settlement}/release', [PublisherSettlementController::class, 'release']);
+                Route::get('/settlements/{settlement}/evidence', [PublisherSettlementController::class, 'evidence']);
+                Route::post('/integrations/credentials', [PublisherIntegrationController::class, 'createCredential']);
+                Route::put('/integrations/credentials/{credential}', [PublisherIntegrationController::class, 'updateCredential']);
+                Route::post('/integrations/credentials/{credential}/rotate', [PublisherIntegrationController::class, 'rotateCredential']);
+                Route::post('/integrations/credentials/{credential}/revoke', [PublisherIntegrationController::class, 'revokeCredential']);
+                Route::post('/integrations/members', [PublisherIntegrationController::class, 'createMemberInvite']);
+                Route::get('/team', [PublisherTeamController::class, 'index']);
+                Route::post('/team/managers', [PublisherTeamController::class, 'inviteManager']);
+            });
         });
 
         Route::middleware(['role:admin', 'admin.session'])->prefix('admin')->group(function () {
@@ -355,6 +372,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/users/bulk-approve', [AdminUserController::class, 'bulkApprove']);
             Route::get('/users/{user}', [AdminUserController::class, 'show']);
             Route::patch('/users/{user}', [AdminUserController::class, 'update']);
+            Route::delete('/users/{user}', [AdminUserController::class, 'destroy']);
             Route::get('/brands', [AdminBrandController::class, 'index']);
             Route::post('/brands', [AdminBrandController::class, 'store']);
             Route::get('/brands/{employer}', [AdminBrandController::class, 'show']);

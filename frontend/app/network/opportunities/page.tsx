@@ -282,7 +282,7 @@ export default function NetworkOpportunitiesPage() {
           {filteredJobs.map((job) => {
             const memberRef = publicCode.trim();
             const shareUrl = memberRef
-              ? shareJobUrl(memberRef, job.reference_id)
+              ? shareJobUrl(memberRef, job.reference_id, job)
               : "";
             const key = `j-${job.reference_id}`;
             return (

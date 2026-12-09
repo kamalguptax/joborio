@@ -6,9 +6,9 @@ import { BTN_GHOST_DARK, BTN_PRIMARY } from "@/components/brands/brandUi";
 
 /**
  * Optional photo for the right side of the hero (transparent PNG works best),
- * e.g. "/images/brand-hero.png". Leave null to show the built-in campaign visual.
+ * e.g. "/images/brand-hero.webp". Leave null to show the built-in campaign visual.
  */
-const HERO_IMAGE: string | null = "/images/brand-hero.png";
+const HERO_IMAGE: string | null = "/images/brand-hero.webp";
 
 const bars = [34, 46, 40, 58, 52, 72, 88];
 

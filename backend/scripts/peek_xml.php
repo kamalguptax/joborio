@@ -1,5 +1,5 @@
 <?php
-$url = 'https://feeds.whatjobs.com/vigyapanam/vigyapanam_en_IN.xml';
+$url = 'https://feeds.whatjobs.com/vigyapanam/vigyapanam_en_IN.xml.gz';
 $ctx = stream_context_create([
     'http' => [
         'timeout' => 90,
