@@ -431,7 +431,7 @@ export default function PublisherRegisterForm() {
         disabled={loading}
         className={authPrimaryButton}
       >
-        {loading ? "Submitting…" : "Apply Now"}
+        {loading ? "Submitting…" : "Create Publisher Account"}
       </button>
 
       <p className="text-center text-sm text-slate-500">

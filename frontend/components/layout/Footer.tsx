@@ -20,7 +20,6 @@ const columns = [
       { label: "About us", href: "/about" },
       { label: "Blog", href: "/blog" },
       { label: "Feedback", href: "/feedback" },
-      { label: "Contact", href: "/contact" },
     ],
   },
   {
@@ -102,8 +101,8 @@ function ArrowUpIcon() {
 }
 
 const LEGAL = [
-  { label: "Privacy", href: "/privacy" },
-  { label: "Terms", href: "/terms" },
+  { label: "Privacy Policy", href: "/privacy" },
+  { label: "Terms and Conditions", href: "/terms" },
   { label: "All legal", href: "/legal" },
 ];
 

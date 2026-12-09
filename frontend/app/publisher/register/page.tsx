@@ -13,8 +13,8 @@ export default function PublisherRegisterPage() {
   return (
     <GuestOnly>
     <AuthShell
-      title="Apply Now — Publisher Network"
-      subtitle="Create your account with your name, username, email and password. You will add your country, audience niches and links in the next step. After approval you can create communities and invite creators."
+      title="Join Upclift as a Publisher"
+      subtitle="Create your publisher account, complete your profile, and start building communities with creators."
       topPrompt="Already approved?"
       topLinkLabel="Publisher login"
       topLinkHref="/publisher/login"

@@ -11,6 +11,7 @@ type Props = {
   className?: string;
   placeholder?: string;
   disabled?: boolean;
+  required?: boolean;
 };
 
 /* Minimal types for Places API (New) — google.maps.places.AutocompleteSuggestion */
@@ -52,6 +53,7 @@ export default function GooglePlacesLocationInput({
   className,
   placeholder = "Start typing a city…",
   disabled,
+  required = false,
 }: Props) {
   const placesRef = useRef<PlacesLib | null>(null);
   const tokenRef = useRef<unknown>(null);
@@ -232,6 +234,7 @@ export default function GooglePlacesLocationInput({
         onBlur={() => setTimeout(() => setOpen(false), 120)}
         placeholder={placeholder}
         className={className}
+        required={required}
       />
 
       {open && items.length > 0 ? (

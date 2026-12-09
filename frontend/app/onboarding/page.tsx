@@ -86,17 +86,17 @@ const roles = [
 const goals = [
   {
     icon: "💼",
-    title: "Find jobs",
+    title: "promote jobs",
     description: "Browse open jobs you can share.",
   },
   {
     icon: "🎓",
-    title: "Find courses",
+    title: "promote courses",
     description: "Browse courses you can share.",
   },
   {
     icon: "📣",
-    title: "Find campaigns",
+    title: "promote campaigns",
     description: "Browse campaigns you can share.",
   },
 ];
@@ -265,6 +265,16 @@ export default function OnboardingPage() {
 
   const nextStep = () => {
     setSubmitError(null);
+    if (currentStep === 1) {
+      if (!fullName.trim()) {
+        setSubmitError("Please enter your full name to continue.");
+        return;
+      }
+      if (!location.trim()) {
+        setSubmitError("Please enter your location to continue.");
+        return;
+      }
+    }
     if (currentStep === 2 && !selectedRole) {
       setSubmitError("Please select Creator, Recruiter, or Both to continue.");
       return;
@@ -331,6 +341,7 @@ export default function OnboardingPage() {
               onChange={(event) => setFullName(event.target.value)}
               placeholder="e.g. Aarav Sharma"
               className={authField}
+              required
             />
           </div>
           <div>
@@ -351,6 +362,7 @@ export default function OnboardingPage() {
                 locating ? "Finding your location…" : "Start typing a city…"
               }
               className={authField}
+              required
             />
             {locating ? (
               <p className="mt-1.5 text-xs text-slate-500">

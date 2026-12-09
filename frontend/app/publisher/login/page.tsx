@@ -14,7 +14,7 @@ export default function PublisherLoginPage() {
   return (
     <GuestOnly role="publisher">
     <AuthShell
-      title="Publisher Network sign-in"
+      title="Publisher login"
       subtitle="Publishers manage communities and commissions. Network Members use the member portal after joining via invite."
       topPrompt="Network Member?"
       topLinkLabel="Member sign-in"
