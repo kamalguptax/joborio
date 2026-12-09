@@ -10,6 +10,7 @@ import {
   communityJoinUrl,
   createPublisherCommunity,
   fetchPublisherMarketplace,
+  fetchPublisherSettings,
   fetchPublisherTeam,
   type MarketplaceCampaign,
   type PublisherTeamMember,
@@ -17,6 +18,12 @@ import {
 import { fetchPublicXmlJobs } from "@/lib/syndication/publicXmlFeed";
 import type { SyndicatedJob } from "@/lib/api/syndication";
 import { formatMoney } from "@/lib/money";
+import {
+  matchesCommunityCountry,
+  matchesCommunityJobTypes,
+  matchesNicheNeedles,
+} from "@/lib/publisher/communityJobFilters";
+import CommunityJobPickerFilters from "@/components/publisher/CommunityJobPickerFilters";
 import MultiSelect from "@/components/ui/MultiSelect";
 import SingleSelect from "@/components/ui/SingleSelect";
 import { toast } from "@/components/ui/Toast";
@@ -64,6 +71,9 @@ export default function PublisherCreateCommunityPage() {
   /** Jobs (manual + XML feed) and/or campaigns. */
   const [sourceKind, setSourceKind] = useState<SourceKind>("all");
   const [programSearch, setProgramSearch] = useState("");
+  const [jobTypeFilters, setJobTypeFilters] = useState<string[]>([]);
+  const [jobCountryFilter, setJobCountryFilter] = useState("");
+  const [restrictToNiches, setRestrictToNiches] = useState(true);
   const [role, setRole] = useState<string>("owner");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -105,17 +115,7 @@ export default function PublisherCreateCommunityPage() {
     [selectedCategories],
   );
 
-  const matchesSelectedCategories = (haystack: string) => {
-    if (categoryNeedles.length === 0) return true;
-    const hay = haystack.toLowerCase();
-    return categoryNeedles.some((needle) => {
-      if (hay.includes(needle) || needle.includes(hay)) return true;
-      return needle
-        .split(/[\s/,&-]+/)
-        .filter((t) => t.length >= 3)
-        .some((token) => hay.includes(token));
-    });
-  };
+  const applyNicheFilter = restrictToNiches && categoryNeedles.length > 0;
 
   const pickerItems = useMemo((): PickerItem[] => {
     const items: PickerItem[] = [];
@@ -130,15 +130,22 @@ export default function PublisherCreateCommunityPage() {
           String(c.promotion_type ?? "").toLowerCase() === "job";
         if (sourceKind === "job" && !isJob) continue;
         if (sourceKind === "campaign" && isJob) continue;
-        if (
-          categoryNeedles.length > 0 &&
-          !matchesSelectedCategories(
-            [c.category, c.title, c.listing_title, c.promotion_type]
-              .filter(Boolean)
-              .join(" "),
-          )
-        ) {
+        const hay = [c.category, c.title, c.listing_title, c.promotion_type]
+          .filter(Boolean)
+          .join(" ");
+        if (applyNicheFilter && !matchesNicheNeedles(hay, categoryNeedles)) {
           continue;
+        }
+        if (isJob) {
+          if (!matchesCommunityJobTypes(hay, jobTypeFilters)) continue;
+          if (
+            !matchesCommunityCountry(
+              { country: c.country_code, haystack: hay },
+              jobCountryFilter,
+            )
+          ) {
+            continue;
+          }
         }
         const model = c.pricing_model
           ? String(c.pricing_model).toUpperCase()
@@ -183,12 +190,30 @@ export default function PublisherCreateCommunityPage() {
       for (const job of xmlJobs) {
         const ref = (job.reference_id || "").trim();
         if (!ref) continue;
+        const hay = [
+          job.category,
+          job.title,
+          job.jobtype,
+          job.description_text,
+          job.location,
+          job.location_label,
+          job.country,
+        ]
+          .filter(Boolean)
+          .join(" ");
+        if (applyNicheFilter && !matchesNicheNeedles(hay, categoryNeedles)) {
+          continue;
+        }
+        if (!matchesCommunityJobTypes(hay, jobTypeFilters)) continue;
         if (
-          categoryNeedles.length > 0 &&
-          !matchesSelectedCategories(
-            [job.category, job.title, job.jobtype, job.description_text]
-              .filter(Boolean)
-              .join(" "),
+          !matchesCommunityCountry(
+            {
+              country: job.country,
+              location: job.location,
+              location_label: job.location_label,
+              haystack: hay,
+            },
+            jobCountryFilter,
           )
         ) {
           continue;
@@ -220,7 +245,7 @@ export default function PublisherCreateCommunityPage() {
           company: job.company || undefined,
           location,
           model: "PPC",
-          search: [job.title, job.company, job.category, job.location, job.location_label, job.country, ref]
+          search: [job.title, job.company, job.category, job.location, job.location_label, job.country, job.jobtype, ref]
             .filter(Boolean)
             .join(" ")
             .toLowerCase(),
@@ -229,7 +254,15 @@ export default function PublisherCreateCommunityPage() {
     }
 
     return items;
-  }, [campaigns, xmlJobs, sourceKind, categoryNeedles]);
+  }, [
+    campaigns,
+    xmlJobs,
+    sourceKind,
+    categoryNeedles,
+    applyNicheFilter,
+    jobTypeFilters,
+    jobCountryFilter,
+  ]);
 
   const filteredPrograms = useMemo(() => {
     const q = programSearch.trim().toLowerCase();
@@ -259,7 +292,10 @@ export default function PublisherCreateCommunityPage() {
     setCampaignsLoading(true);
     const marketType =
       type === "all" ? "all" : type === "job" ? "job" : "campaign";
-    fetchPublisherMarketplace({ type: marketType })
+    fetchPublisherMarketplace({
+      type: marketType,
+      match_preferences: false,
+    })
       .then((list) => setCampaigns(list))
       .catch(() => setCampaigns([]))
       .finally(() => setCampaignsLoading(false));
@@ -267,11 +303,13 @@ export default function PublisherCreateCommunityPage() {
 
   const loadXmlJobs = (search = programSearch) => {
     setXmlLoading(true);
+    const promote = jobTypeFilters.filter((t) => t !== "remote").join(",");
     fetchPublicXmlJobs({
       page: 1,
       per_page: 100,
       search: search.trim() || undefined,
       auth: true,
+      promote_types: promote || undefined,
     })
       .then((res) => setXmlJobs(res.jobs ?? []))
       .catch(() => setXmlJobs([]))
@@ -295,17 +333,18 @@ export default function PublisherCreateCommunityPage() {
 
   // When niches change, auto-select matching feed jobs for this community.
   useEffect(() => {
-    if (categoryNeedles.length === 0) return;
+    if (!applyNicheFilter) return;
     const matchingXml = xmlJobs
       .map((job) => (job.reference_id || "").trim())
       .filter(Boolean)
       .filter((ref) => {
         const job = xmlJobs.find((j) => j.reference_id === ref);
         if (!job) return false;
-        return matchesSelectedCategories(
+        return matchesNicheNeedles(
           [job.category, job.title, job.jobtype, job.description_text]
             .filter(Boolean)
             .join(" "),
+          categoryNeedles,
         );
       });
     if (matchingXml.length === 0) return;
@@ -314,27 +353,53 @@ export default function PublisherCreateCommunityPage() {
       return [...next];
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [categoryNeedles.join("|"), xmlJobs]);
+  }, [categoryNeedles.join("|"), xmlJobs, applyNicheFilter]);
+
+  // Reload feed when job-type chips change (server promote_types).
+  useEffect(() => {
+    if (sourceKind === "campaign") return;
+    loadXmlJobs();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jobTypeFilters.join("|")]);
 
   useEffect(() => {
     let cancelled = false;
     setCategoriesLoading(true);
     Promise.all([
       fetchNiches().catch(() => []),
-      fetchJobMasterFilters().catch(() => ({ category: [] as Array<{ name: string }> })),
+      fetchJobMasterFilters().catch(() => ({
+        category: [] as Array<{ name: string }>,
+      })),
+      fetchPublisherSettings().catch(() => null),
     ])
-      .then(([niches, masters]) => {
+      .then(([niches, masters, settings]) => {
         if (cancelled) return;
         const names = new Set<string>();
+        const byId = new Map<number, string>();
         for (const n of niches) {
           const name = (n.name || "").trim();
-          if (name) names.add(name);
+          if (name) {
+            names.add(name);
+            byId.set(Number(n.id), name);
+          }
         }
         for (const row of masters.category ?? []) {
           const name = (row.name || "").trim();
           if (name) names.add(name);
         }
         setCategoryOptions([...names]);
+        // Seed community niches from publisher profile preferences.
+        const prefIds = settings?.publisher?.niche_ids ?? [];
+        if (prefIds.length > 0) {
+          const seeded = prefIds
+            .map((id) => byId.get(Number(id)))
+            .filter((name): name is string => Boolean(name));
+          if (seeded.length > 0) {
+            setSelectedCategories((prev) =>
+              prev.length > 0 ? prev : [...new Set(seeded)],
+            );
+          }
+        }
       })
       .finally(() => {
         if (!cancelled) setCategoriesLoading(false);
@@ -584,48 +649,22 @@ export default function PublisherCreateCommunityPage() {
                 </button>
               </div>
 
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                <label className="block text-xs font-semibold uppercase tracking-wide text-slate-400">
-                  Source type
-                  <select
-                    className={field}
-                    value={sourceKind}
-                    onChange={(e) => setSourceKind(e.target.value as SourceKind)}
-                  >
-                    <option value="all">All (jobs + campaigns)</option>
-                    <option value="job">Jobs</option>
-                    <option value="campaign">Campaigns</option>
-                  </select>
-                </label>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-slate-400">
-                  Filter
-                  <input
-                    className={field}
-                    value={programSearch}
-                    onChange={(e) => setProgramSearch(e.target.value)}
-                    onBlur={() => {
-                      if (sourceKind !== "campaign") {
-                        loadXmlJobs(programSearch);
-                      }
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        if (sourceKind !== "campaign") {
-                          loadXmlJobs(programSearch);
-                        }
-                      }
-                    }}
-                    placeholder={
-                      sourceKind === "job"
-                        ? "Search jobs by title, employer, category…"
-                        : sourceKind === "campaign"
-                          ? "Search campaigns by title, employer…"
-                          : "Search by title, employer, type…"
-                    }
-                  />
-                </label>
-              </div>
+              <CommunityJobPickerFilters
+                sourceKind={sourceKind}
+                onSourceKind={setSourceKind}
+                programSearch={programSearch}
+                onProgramSearch={setProgramSearch}
+                onSearchCommit={() => {
+                  if (sourceKind !== "campaign") loadXmlJobs(programSearch);
+                }}
+                jobTypes={jobTypeFilters}
+                onJobTypes={setJobTypeFilters}
+                countryFilter={jobCountryFilter}
+                onCountryFilter={setJobCountryFilter}
+                restrictToNiches={restrictToNiches}
+                onRestrictToNiches={setRestrictToNiches}
+                nichesSelected={selectedCategories.length > 0}
+              />
 
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button
@@ -668,29 +707,48 @@ export default function PublisherCreateCommunityPage() {
               ) : pickerItems.length === 0 ? (
                 <div className="mt-3 rounded-xl border border-dashed border-violet-200 bg-white px-4 py-5 text-sm text-slate-600">
                   <p className="font-semibold text-[#2a4570]">
-                    No live{" "}
-                    {sourceKind === "job"
-                      ? "jobs"
-                      : sourceKind === "campaign"
-                        ? "campaigns"
-                        : "jobs or campaigns"}{" "}
-                    yet
+                    {applyNicheFilter && xmlJobs.length > 0
+                      ? "No jobs match these niches / filters"
+                      : `No live ${
+                          sourceKind === "job"
+                            ? "jobs"
+                            : sourceKind === "campaign"
+                              ? "campaigns"
+                              : "jobs or campaigns"
+                        } yet`}
                   </p>
                   <p className="mt-1 text-xs leading-5 text-slate-500">
-                    Launch one from Admin → Manual campaigns / Syndication, or
-                    open{" "}
-                    <Link
-                      href="/publisher/marketplace"
-                      className="font-semibold text-violet-700 hover:underline"
-                    >
-                      Campaign Marketplace
-                    </Link>
-                    .
+                    {applyNicheFilter && xmlJobs.length > 0 ? (
+                      <>
+                        Turn off “Only show jobs matching selected niches”, clear
+                        job type chips, or pick different niches.{" "}
+                        <button
+                          type="button"
+                          className="font-semibold text-violet-700 hover:underline"
+                          onClick={() => setRestrictToNiches(false)}
+                        >
+                          Show all feed jobs
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        Launch one from Admin → Manual campaigns / Syndication, or
+                        open{" "}
+                        <Link
+                          href="/publisher/marketplace"
+                          className="font-semibold text-violet-700 hover:underline"
+                        >
+                          Campaign Marketplace
+                        </Link>
+                        .
+                      </>
+                    )}
                   </p>
                 </div>
               ) : filteredPrograms.length === 0 ? (
                 <p className="mt-3 rounded-xl border border-dashed border-slate-200 bg-white px-4 py-4 text-sm text-slate-500">
-                  No matches for this filter. Try another search or source type.
+                  No matches for these filters. Clear job type / country, or try
+                  another search.
                 </p>
               ) : (
                 <div className="mt-3 max-h-[28rem] overflow-y-auto rounded-2xl border border-violet-100 bg-white/70 p-3">

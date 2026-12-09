@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Api\V1\Publisher;
 use App\Http\Controllers\Controller;
 use App\Models\Publisher;
 use App\Services\Auth\PasswordChangeOtpService;
+use App\Services\Listings\JobPreferenceMatchingService;
 use App\Support\ApiResponse;
 use App\Support\PublisherAccess;
+use App\Support\PublisherRelevance;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -94,6 +96,34 @@ class SettingsController extends Controller
                 'email' => $user->email,
             ],
             'message' => 'Profile updated.',
+        ]);
+    }
+
+    /** Platform listings matching this publisher's niches + job preferences. */
+    public function preferredJobs(Request $request, JobPreferenceMatchingService $matching): JsonResponse
+    {
+        $publisher = PublisherAccess::publisher($request->user());
+        [$names, $types, $preferRemote] = PublisherRelevance::criteria($publisher);
+        $nicheIds = array_values(array_unique(array_filter(array_map(
+            'intval',
+            is_array($publisher->niche_ids) ? $publisher->niche_ids : [],
+        ))));
+
+        $jobs = $matching->preferredListings(
+            $nicheIds,
+            [],
+            $preferRemote,
+            24,
+            $types,
+        );
+
+        return $this->success([
+            'jobs' => $jobs,
+            'preference_filter' => [
+                'niche_names' => $names,
+                'job_types' => $types,
+                'prefer_remote' => $preferRemote,
+            ],
         ]);
     }
 

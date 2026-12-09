@@ -747,9 +747,20 @@ export type AdminAlertItem = {
   body: string;
 };
 
+export type AdminAlertFeedItem = {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  href: string;
+  created_at?: string | null;
+};
+
 export type AdminAlerts = {
   items: AdminAlertItem[];
+  feed?: AdminAlertFeedItem[];
   total: number;
+  generated_at?: string;
 };
 
 export function adminAlerts() {

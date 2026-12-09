@@ -316,6 +316,7 @@ Route::prefix('v1')->group(function () {
             Route::put('/integrations/preference', [PublisherIntegrationController::class, 'updatePreference']);
             Route::get('/settings', [PublisherSettingsController::class, 'show']);
             Route::put('/settings/profile', [PublisherSettingsController::class, 'updateProfile']);
+            Route::get('/preferred-jobs', [PublisherSettingsController::class, 'preferredJobs']);
             Route::post('/settings/password/otp', [PublisherSettingsController::class, 'sendPasswordOtp'])
                 ->middleware('throttle:6,1');
             Route::put('/settings/password', [PublisherSettingsController::class, 'updatePassword'])

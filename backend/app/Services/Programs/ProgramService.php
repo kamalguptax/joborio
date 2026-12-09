@@ -148,6 +148,21 @@ class ProgramService
 
             $program = $program->fresh(['listing']);
 
+            // Employer paid creates reserve budget from wallet. Admin / skip paths do not.
+            $reserveBudget = ! $isDraft
+                && ! $isTrial
+                && empty($data['skip_billing_gate'])
+                && empty($data['skip_wallet_reserve'])
+                && (float) $program->budget_total_usd > 0;
+            if ($reserveBudget) {
+                $employer->debitPrepaid(
+                    (float) $program->budget_total_usd,
+                    'Campaign budget reserved',
+                    'program:'.$program->id,
+                    (int) $program->id,
+                );
+            }
+
             if ($autoActive) {
                 return $this->activate($program);
             }

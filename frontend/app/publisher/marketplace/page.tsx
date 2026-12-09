@@ -228,7 +228,8 @@ export default function PublisherMarketplacePage() {
           <CardGridSkeleton count={4} className="mt-4 sm:grid-cols-2" />
         ) : campaigns.length === 0 ? (
           <p className="mt-4 text-sm text-slate-500">
-            No active campaigns available.
+            No active campaigns match your niches / job preferences. Update
+            preferences in Settings, or check back when new jobs go live.
           </p>
         ) : (
           <ul className="mt-4 grid gap-3 sm:grid-cols-2">

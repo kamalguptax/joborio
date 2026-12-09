@@ -30,7 +30,7 @@ class AdminDashboardController extends Controller
     use ApiResponse;
 
     /**
-     * Lightweight queue for the admin header bell: payments, signups, reviews.
+     * Dynamic admin header bell: live counts + individual recent request feed.
      */
     public function alerts(): JsonResponse
     {
@@ -46,70 +46,42 @@ class AdminDashboardController extends Controller
                 ->count();
         }
 
+        $publisherPendingStatuses = [
+            Publisher::STATUS_SUBMITTED,
+            Publisher::STATUS_EMAIL_VERIFIED,
+            Publisher::STATUS_SOCIAL_REVIEWED,
+            Publisher::STATUS_COMMERCIAL_APPROVED,
+        ];
+
+        $counts = [
+            'withdrawals' => $this->safeCount(fn () => WithdrawalRequest::where('status', 'pending')->count()),
+            'creators' => $creatorsPending,
+            'publishers' => Publisher::whereIn('status', $publisherPendingStatuses)->count(),
+            'brands' => Employer::query()
+                ->whereHas('user', fn ($q) => $q->where('is_active', false))
+                ->count(),
+            'campaigns' => Program::whereIn('status', ['pending_review', 'review'])->count(),
+            'fraud' => FraudReview::where('status', 'open')->count(),
+            'contact' => $contactNew,
+        ];
+
         $items = array_values(array_filter([
-            $this->alertItem(
-                'withdrawals',
-                'Payment / payout requests',
-                $this->safeCount(fn () => WithdrawalRequest::where('status', 'pending')->count()),
-                '/admin/withdrawals',
-                'pending withdrawal requests waiting for approval',
-            ),
-            $this->alertItem(
-                'creators',
-                'Creator signup approvals',
-                $creatorsPending,
-                '/admin/users/?approval=pending',
-                'creators waiting for approval',
-            ),
-            $this->alertItem(
-                'publishers',
-                'Publisher signup requests',
-                Publisher::whereIn('status', [
-                    Publisher::STATUS_SUBMITTED,
-                    Publisher::STATUS_EMAIL_VERIFIED,
-                    Publisher::STATUS_SOCIAL_REVIEWED,
-                    Publisher::STATUS_COMMERCIAL_APPROVED,
-                ])->count(),
-                '/admin/publishers',
-                'publishers pending activation',
-            ),
-            $this->alertItem(
-                'brands',
-                'Brand signup / inactive accounts',
-                Employer::query()
-                    ->whereHas('user', fn ($q) => $q->where('is_active', false))
-                    ->count(),
-                '/admin/brands',
-                'brand accounts waiting to be activated',
-            ),
-            $this->alertItem(
-                'campaigns',
-                'Campaigns under review',
-                Program::whereIn('status', ['pending_review', 'review'])->count(),
-                '/admin/campaigns',
-                'campaigns waiting for review',
-            ),
-            $this->alertItem(
-                'fraud',
-                'Open fraud alerts',
-                FraudReview::where('status', 'open')->count(),
-                '/admin/fraud',
-                'fraud cases still open',
-            ),
-            $this->alertItem(
-                'contact',
-                'New contact messages',
-                $contactNew,
-                '/admin/dashboard',
-                'contact form messages marked new',
-            ),
+            $this->alertItem('withdrawals', 'Payment / payout requests', $counts['withdrawals'], '/admin/withdrawals', 'pending withdrawal requests waiting for approval'),
+            $this->alertItem('creators', 'Creator signup approvals', $counts['creators'], '/admin/users/?approval=pending', 'creators waiting for approval'),
+            $this->alertItem('publishers', 'Publisher signup requests', $counts['publishers'], '/admin/publishers', 'publishers pending activation'),
+            $this->alertItem('brands', 'Brand signup / inactive accounts', $counts['brands'], '/admin/brands', 'brand accounts waiting to be activated'),
+            $this->alertItem('campaigns', 'Campaigns under review', $counts['campaigns'], '/admin/campaigns', 'campaigns waiting for review'),
+            $this->alertItem('fraud', 'Open fraud alerts', $counts['fraud'], '/admin/fraud', 'fraud cases still open'),
+            $this->alertItem('contact', 'New contact messages', $counts['contact'], '/admin/dashboard', 'contact form messages marked new'),
         ]));
 
-        $total = array_sum(array_map(fn (array $row) => (int) $row['count'], $items));
+        $feed = $this->alertFeed($publisherPendingStatuses);
 
         return $this->success([
             'items' => $items,
-            'total' => $total,
+            'feed' => $feed,
+            'total' => array_sum(array_values($counts)),
+            'generated_at' => now()->toIso8601String(),
         ]);
     }
 
@@ -129,6 +101,158 @@ class AdminDashboardController extends Controller
             'href' => $href,
             'body' => $count.' '.$bodySuffix,
         ];
+    }
+
+    /**
+     * Individual recent requests for the notification dropdown (newest first).
+     *
+     * @param  list<string>  $publisherPendingStatuses
+     * @return list<array{id: string, type: string, title: string, body: string, href: string, created_at: string|null}>
+     */
+    private function alertFeed(array $publisherPendingStatuses): array
+    {
+        $rows = collect();
+
+        foreach (
+            WithdrawalRequest::query()
+                ->with('user:id,name,email')
+                ->where('status', 'pending')
+                ->orderByDesc('id')
+                ->limit(8)
+                ->get() as $w
+        ) {
+            $who = $w->user?->name ?: ($w->user?->email ?: 'User');
+            $amount = number_format((float) $w->amount_usd, 2);
+            $rows->push([
+                'id' => 'wd-'.$w->id,
+                'type' => 'withdrawal',
+                'title' => 'Payment request',
+                'body' => $who.' requested $'.$amount.($w->role ? ' ('.$w->role.')' : ''),
+                'href' => '/admin/withdrawals',
+                'created_at' => optional($w->created_at)?->toIso8601String(),
+            ]);
+        }
+
+        if (Schema::hasColumn('creators', 'approval_status')) {
+            foreach (
+                Creator::query()
+                    ->with('user:id,name,email')
+                    ->where('approval_status', 'pending')
+                    ->orderByDesc('id')
+                    ->limit(8)
+                    ->get() as $c
+            ) {
+                $who = $c->user?->name ?: ($c->handle ? '@'.$c->handle : 'Creator');
+                $rows->push([
+                    'id' => 'cr-'.$c->id,
+                    'type' => 'creator',
+                    'title' => 'Creator signup',
+                    'body' => $who.' is waiting for approval',
+                    'href' => '/admin/users/?approval=pending',
+                    'created_at' => optional($c->created_at ?? $c->user?->created_at)?->toIso8601String(),
+                ]);
+            }
+        }
+
+        foreach (
+            Publisher::query()
+                ->whereIn('status', $publisherPendingStatuses)
+                ->orderByDesc('id')
+                ->limit(8)
+                ->get() as $p
+        ) {
+            $who = $p->display_name ?: ($p->username ? '@'.$p->username : 'Publisher');
+            $rows->push([
+                'id' => 'pub-'.$p->id,
+                'type' => 'publisher',
+                'title' => 'Publisher signup',
+                'body' => $who.' · '.$p->status,
+                'href' => '/admin/publishers',
+                'created_at' => optional($p->created_at)?->toIso8601String(),
+            ]);
+        }
+
+        foreach (
+            Employer::query()
+                ->with('user:id,name,email,is_active,created_at')
+                ->whereHas('user', fn ($q) => $q->where('is_active', false))
+                ->orderByDesc('id')
+                ->limit(8)
+                ->get() as $e
+        ) {
+            $who = $e->company_name ?: ($e->user?->name ?: 'Brand');
+            $rows->push([
+                'id' => 'br-'.$e->id,
+                'type' => 'brand',
+                'title' => 'Brand account pending',
+                'body' => $who.' needs activation',
+                'href' => '/admin/brands',
+                'created_at' => optional($e->created_at ?? $e->user?->created_at)?->toIso8601String(),
+            ]);
+        }
+
+        foreach (
+            Program::query()
+                ->with('employer:id,company_name')
+                ->whereIn('status', ['pending_review', 'review'])
+                ->orderByDesc('id')
+                ->limit(8)
+                ->get() as $program
+        ) {
+            $brand = $program->employer?->company_name ?: 'Brand';
+            $rows->push([
+                'id' => 'camp-'.$program->id,
+                'type' => 'campaign',
+                'title' => 'Campaign under review',
+                'body' => ($program->title ?: 'Campaign').' · '.$brand,
+                'href' => '/admin/campaigns',
+                'created_at' => optional($program->created_at)?->toIso8601String(),
+            ]);
+        }
+
+        foreach (
+            FraudReview::query()
+                ->with('creator:id,handle')
+                ->where('status', 'open')
+                ->orderByDesc('id')
+                ->limit(8)
+                ->get() as $f
+        ) {
+            $who = $f->creator?->handle ? '@'.$f->creator->handle : 'Creator';
+            $rows->push([
+                'id' => 'fr-'.$f->id,
+                'type' => 'fraud',
+                'title' => 'Fraud alert',
+                'body' => $who.' · '.str_replace('_', ' ', (string) $f->reason),
+                'href' => '/admin/fraud',
+                'created_at' => optional($f->created_at)?->toIso8601String(),
+            ]);
+        }
+
+        if (Schema::hasTable('contact_submissions')) {
+            foreach (
+                ContactSubmission::query()
+                    ->where('status', 'new')
+                    ->orderByDesc('id')
+                    ->limit(8)
+                    ->get() as $msg
+            ) {
+                $rows->push([
+                    'id' => 'ct-'.$msg->id,
+                    'type' => 'contact',
+                    'title' => 'Contact message',
+                    'body' => trim(($msg->name ?: 'Visitor').' · '.($msg->subject ?: 'New message')),
+                    'href' => '/admin/dashboard',
+                    'created_at' => optional($msg->created_at)?->toIso8601String(),
+                ]);
+            }
+        }
+
+        return $rows
+            ->sortByDesc(fn (array $row) => $row['created_at'] ?? '')
+            ->take(25)
+            ->values()
+            ->all();
     }
 
     /** Event types that count as a "click" in the ops KPIs. */

@@ -195,9 +195,12 @@ function DynamicFields({
 export default function BrandCampaignWizard({
   canGoLive,
   billingMissing,
+  walletUsd = 0,
 }: {
   canGoLive: boolean;
   billingMissing: string[];
+  /** Prepaid wallet balance in USD — required to submit a paid campaign. */
+  walletUsd?: number;
 }) {
   const router = useRouter();
   const [step, setStep] = useState(1);
@@ -424,6 +427,25 @@ export default function BrandCampaignWizard({
       setStep(1);
       return;
     }
+
+    const currency = (form.Currency || "INR").toUpperCase();
+    const fx = currency === "USD" ? 1 : 83;
+    const budgetUsdPreview = Math.max(1, (budget || 1) / fx);
+
+    if (!asDraft) {
+      if (walletUsd <= 0) {
+        toast.error("Add funds to your wallet before creating a campaign.");
+        router.push("/brand/billing#brand-add-fund");
+        return;
+      }
+      if (walletUsd < budgetUsdPreview) {
+        toast.error(
+          `Wallet ($${walletUsd.toFixed(2)}) is less than budget ($${budgetUsdPreview.toFixed(2)}). Add funds or lower the budget.`,
+        );
+        return;
+      }
+    }
+
     setBusy(true);
     try {
       const rawDest = pickDestination(form, cat).trim();
@@ -445,10 +467,8 @@ export default function BrandCampaignWizard({
             : form.Country === "UAE"
               ? "AE"
               : "IN";
-      const currency = (form.Currency || "INR").toUpperCase();
-      const fx = currency === "USD" ? 1 : 83;
       const rateUsd = Math.max(0.01, (priceN || 0.01) / fx);
-      const budgetUsd = Math.max(1, (budget || 1) / fx);
+      const budgetUsd = budgetUsdPreview;
       const dailyUsd = Math.max(0, (daily || 0) / fx);
       const requiredFields = String(form["Mandatory lead fields"] || "")
         .split(/[,|/]/)
@@ -560,7 +580,7 @@ export default function BrandCampaignWizard({
         conversion_model_code: model,
         wizard_payload: wizardPayload,
         as_draft: asDraft,
-        trial_without_ip: asDraft || !canGoLive,
+        trial_without_ip: asDraft,
         target_countries: [countryCode],
         country_code: countryCode,
         is_remote: String(form["Work mode"] || "")
@@ -575,9 +595,7 @@ export default function BrandCampaignWizard({
       toast.success(
         asDraft
           ? "Draft saved to database."
-          : canGoLive
-            ? "Campaign submitted for approval."
-            : "Campaign saved. Complete billing to go live.",
+          : "Campaign submitted for approval. Budget reserved from wallet.",
       );
       const id = Number(created.program?.id ?? 0);
       router.push(id ? `/brand/programs/${id}` : "/brand/programs");
@@ -649,10 +667,34 @@ X-Upclift-Timestamp: 2026-11-25T07:30:00Z
           Nine-step setup. Fields change by category. Upclift reviews before
           distribution.
         </p>
-        {!canGoLive && billingMissing.length > 0 ? (
-          <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-            Billing incomplete: {billingMissing.join(", ")}. You can still save a
-            draft.
+        <p className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+          Wallet balance:{" "}
+          <span className="font-bold tabular-nums">
+            ${walletUsd.toFixed(2)}
+          </span>
+          {walletUsd <= 0 ? (
+            <>
+              {" "}
+              —{" "}
+              <a
+                href="/brand/billing#brand-add-fund"
+                className="font-semibold text-violet-700 underline"
+              >
+                Add funds
+              </a>{" "}
+              to submit a campaign. Drafts are still allowed.
+            </>
+          ) : null}
+        </p>
+        {walletUsd <= 0 ? (
+          <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            You need wallet funds before you can create and submit an ad.
+          </p>
+        ) : null}
+        {!canGoLive && billingMissing.length > 0 && walletUsd > 0 ? (
+          <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            Billing incomplete: {billingMissing.join(", ")}. Campaigns stay
+            pending until these are done.
           </p>
         ) : null}
       </div>
@@ -1303,11 +1345,20 @@ X-Upclift-Timestamp: 2026-11-25T07:30:00Z
             {step === 9 ? (
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || walletUsd <= 0}
+                title={
+                  walletUsd <= 0
+                    ? "Add funds to your wallet before submitting"
+                    : undefined
+                }
                 onClick={() => void submit(false)}
-                className="rounded-full bg-violet-600 px-4 py-2 text-sm font-bold text-white"
+                className="rounded-full bg-violet-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-40"
               >
-                {busy ? "Submitting…" : "Submit for approval"}
+                {busy
+                  ? "Submitting…"
+                  : walletUsd <= 0
+                    ? "Add funds to submit"
+                    : "Submit for approval"}
               </button>
             ) : (
               <button

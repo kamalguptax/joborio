@@ -137,4 +137,49 @@ class Employer extends Model
             ]);
         });
     }
+
+    /** Debit prepaid wallet (campaign budget reserve). */
+    public function debitPrepaid(
+        float $amountUsd,
+        string $entryType = 'Campaign budget reserved',
+        ?string $reference = null,
+        ?int $programId = null,
+    ): EmployerLedgerEntry {
+        if ($amountUsd <= 0) {
+            throw ValidationException::withMessages([
+                'amount_usd' => ['Amount must be greater than zero.'],
+            ]);
+        }
+
+        return DB::transaction(function () use ($amountUsd, $entryType, $reference, $programId) {
+            $locked = static::query()->whereKey($this->id)->lockForUpdate()->firstOrFail();
+            $balance = round((float) ($locked->prepaid_balance_usd ?? 0), 4);
+            if ($balance < $amountUsd) {
+                throw ValidationException::withMessages([
+                    'prepaid_balance_usd' => [
+                        sprintf(
+                            'Wallet balance ($%.2f) is less than the required amount ($%.2f).',
+                            $balance,
+                            $amountUsd,
+                        ),
+                    ],
+                ]);
+            }
+
+            $locked->update([
+                'prepaid_balance_usd' => round($balance - $amountUsd, 4),
+            ]);
+
+            return EmployerLedgerEntry::create([
+                'employer_id' => $locked->id,
+                'program_id' => $programId,
+                'code' => 'DEB-'.Str::upper(Str::random(6)),
+                'entry_type' => $entryType,
+                'debit_usd' => $amountUsd,
+                'credit_usd' => 0,
+                'reference' => $reference,
+                'meta' => ['source' => 'campaign_budget'],
+            ]);
+        });
+    }
 }

@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import PostStudioClient from "@/components/post-studio/PostStudioClient";
 import { fetchMe } from "@/lib/api/auth";
+import { fetchNiches } from "@/lib/api/creator";
 import {
   fetchPublisherAssignments,
   fetchPublisherCommunities,
   fetchPublisherMarketplace,
+  fetchPublisherSettings,
   type MarketplaceCampaign,
   type PublisherAssignment,
 } from "@/lib/api/publisher";
@@ -14,16 +16,17 @@ import type { SyndicatedJob } from "@/lib/api/syndication";
 import { rememberPublicCode } from "@/lib/auth/session";
 import { APP_URL } from "@/lib/config";
 import { mapOpportunityCategory } from "@/lib/home/opportunityCards";
+import { jobMatchesPrefTerm } from "@/lib/jobs/prefMatch";
 import { formatMoney } from "@/lib/money";
 import {
   extractSkillsFromText,
   type PostStudioPick,
 } from "@/lib/postStudio/templates";
-import {
-  fetchPublicXmlJob,
-  fetchPublicXmlJobs,
-} from "@/lib/syndication/publicXmlFeed";
+import { fetchPublicXmlJobs } from "@/lib/syndication/publicXmlFeed";
 import { shareDestinationUrl, shareJobUrl } from "@/lib/tracking/subid";
+
+const PAGE_SIZE = 50;
+const INITIAL_PAGES = 3;
 
 function siteBase(): string {
   if (typeof window !== "undefined" && window.location?.origin) {
@@ -40,29 +43,28 @@ function rateWord(model: string): string {
   return "application";
 }
 
+function isJobCampaign(row: {
+  pricing_model?: string | null;
+  promotion_type?: string | null;
+  source_kind?: string | null;
+}): boolean {
+  const kind = String(row.source_kind ?? "").toLowerCase();
+  const promo = String(row.promotion_type ?? "").toLowerCase();
+  return kind === "job" || promo === "job";
+}
+
 function campaignBadge(row: {
   pricing_model?: string | null;
   promotion_type?: string | null;
+  source_kind?: string | null;
 }): string {
   const promo = String(row.promotion_type ?? "").toLowerCase();
   if (promo === "course") return "Course";
   if (promo === "tool") return "Tools";
+  // Job programs must land in the Jobs tab (not PPC/PPR).
+  if (isJobCampaign(row)) return "Job";
   const model = String(row.pricing_model ?? "ppc").toUpperCase();
   return model || "Campaign";
-}
-
-function refKeys(referenceId: string): string[] {
-  const keys = [referenceId];
-  const colon = referenceId.lastIndexOf(":");
-  if (colon >= 0) {
-    const raw = referenceId.slice(colon + 1);
-    if (raw && raw !== referenceId) keys.push(raw);
-  }
-  return keys;
-}
-
-function matchesRef(job: SyndicatedJob, allowed: Set<string>): boolean {
-  return refKeys(job.reference_id).some((k) => allowed.has(k));
 }
 
 /** Publisher / network tracked share — never /creator/ paths. */
@@ -87,43 +89,40 @@ function publisherShareUrl(
   return `${siteBase()}/go/?${params.toString()}`;
 }
 
-async function loadPublisherXmlJobs(
-  communityRefs: string[],
-): Promise<SyndicatedJob[]> {
-  const allowed = new Set(communityRefs.flatMap((r) => refKeys(String(r))));
-  const feed = await fetchPublicXmlJobs({
-    per_page: 100,
-    page: 1,
-    auth: true,
-  }).catch(() => null);
-
-  const feedJobs = feed?.jobs ?? [];
-  if (allowed.size === 0) {
-    // No community XML picks yet — still show live feed so Post Studio is usable.
-    return feedJobs;
-  }
-
-  const matched = feedJobs.filter((j) => matchesRef(j, allowed));
-  const matchedKeys = new Set(
-    matched.flatMap((j) => refKeys(j.reference_id)),
+function mergeJobs(
+  existing: SyndicatedJob[],
+  incoming: SyndicatedJob[],
+): SyndicatedJob[] {
+  const seen = new Set(
+    existing.map((j) => String(j.reference_id ?? "").toLowerCase()),
   );
-  const missing = communityRefs
-    .filter((ref) => !refKeys(ref).some((k) => matchedKeys.has(k)))
-    .slice(0, 24);
-
-  if (missing.length === 0) return matched;
-
-  const extras = (
-    await Promise.all(missing.map((ref) => fetchPublicXmlJob(ref).catch(() => null)))
-  ).filter((j): j is SyndicatedJob => Boolean(j));
-
-  const seen = new Set(matched.map((j) => j.reference_id));
-  for (const job of extras) {
-    if (seen.has(job.reference_id)) continue;
-    seen.add(job.reference_id);
-    matched.push(job);
+  const out = [...existing];
+  for (const job of incoming) {
+    const key = String(job.reference_id ?? "").toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(job);
   }
-  return matched;
+  return out;
+}
+
+function jobMatchesAnyPref(job: SyndicatedJob, terms: string[]): boolean {
+  if (terms.length === 0) return false;
+  return terms.some((term) => jobMatchesPrefTerm(job, term));
+}
+
+function sortPreferredFirst(
+  jobs: SyndicatedJob[],
+  terms: string[],
+): SyndicatedJob[] {
+  if (terms.length === 0) return jobs;
+  const matched: SyndicatedJob[] = [];
+  const rest: SyndicatedJob[] = [];
+  for (const job of jobs) {
+    if (jobMatchesAnyPref(job, terms)) matched.push(job);
+    else rest.push(job);
+  }
+  return [...matched, ...rest];
 }
 
 export default function PublisherPostStudioPage() {
@@ -132,32 +131,99 @@ export default function PublisherPostStudioPage() {
   const [xmlJobs, setXmlJobs] = useState<SyndicatedJob[]>([]);
   const [publicCode, setPublicCode] = useState<string>("");
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [totalJobs, setTotalJobs] = useState<number | null>(null);
+  const [totalInFeed, setTotalInFeed] = useState<number | null>(null);
+  const [preferredCount, setPreferredCount] = useState<number | null>(null);
+  const [searchTerms, setSearchTerms] = useState<string[]>([]);
+
+  const loadFeedPage = useCallback(
+    async (
+      nextPage: number,
+      terms: string[],
+      append: boolean,
+    ): Promise<{ count: number; hasMore: boolean }> => {
+      // Full live feed — preferences only reorder matches to the top.
+      // Hard for_publisher filter was wiping Jobs to 0 when niches were narrow.
+      const res = await fetchPublicXmlJobs({
+        page: nextPage,
+        per_page: PAGE_SIZE,
+        auth: true,
+      });
+
+      const sorted = sortPreferredFirst(res.jobs, terms);
+      setXmlJobs((prev) => {
+        const merged = append
+          ? mergeJobs(prev, sorted)
+          : mergeJobs([], sorted);
+        return sortPreferredFirst(merged, terms);
+      });
+      setPage(nextPage);
+      const more = Boolean(res.meta.has_more);
+      setHasMore(more);
+      const feedTotal =
+        res.meta.total_in_feed != null
+          ? Number(res.meta.total_in_feed)
+          : res.meta.total != null
+            ? Number(res.meta.total)
+            : null;
+      setTotalInFeed(feedTotal);
+      setTotalJobs(
+        feedTotal ??
+          (res.meta.total != null ? Number(res.meta.total) : res.jobs.length),
+      );
+      return { count: res.jobs.length, hasMore: more };
+    },
+    [],
+  );
 
   useEffect(() => {
     setLoading(true);
     Promise.all([
-      fetchPublisherMarketplace().catch(() => [] as MarketplaceCampaign[]),
+      // Show all live marketplace rows here; Marketplace page still preference-filters.
+      fetchPublisherMarketplace({ match_preferences: false }).catch(
+        () => [] as MarketplaceCampaign[],
+      ),
       fetchPublisherAssignments().catch(() => [] as PublisherAssignment[]),
       fetchPublisherCommunities().catch(() => []),
+      fetchPublisherSettings().catch(() => null),
+      fetchNiches().catch(() => []),
       fetchMe()
         .then((u) => rememberPublicCode(u) || "")
         .catch(() => ""),
     ])
-      .then(async ([c, a, communities, code]) => {
+      .then(async ([c, a, _communities, settings, niches, code]) => {
         setCampaigns(c);
         setAssignments(a);
         setPublicCode(code);
 
-        const refs = communities.flatMap((row) =>
-          Array.isArray(row.xml_job_refs) ? row.xml_job_refs : [],
+        const nicheIds = new Set(
+          (settings?.publisher?.niche_ids ?? []).map((id) => Number(id)),
         );
-        const jobs = await loadPublisherXmlJobs(refs).catch(() => []);
-        setXmlJobs(jobs);
+        const nicheNames = niches
+          .filter((n) => nicheIds.has(Number(n.id)))
+          .map((n) => String(n.name ?? "").trim())
+          .filter(Boolean);
+        const terms = nicheNames;
+        setSearchTerms(terms);
+        if (terms.length === 0) setPreferredCount(null);
 
-        if (!c.length && !a.length && !jobs.length) {
+        let loaded = 0;
+        for (let p = 1; p <= INITIAL_PAGES; p += 1) {
+          const batch = await loadFeedPage(p, terms, p > 1).catch(() => ({
+            count: 0,
+            hasMore: false,
+          }));
+          loaded += batch.count;
+          if (!batch.hasMore || batch.count === 0) break;
+        }
+
+        if (!c.length && !a.length && loaded === 0) {
           setError(
-            "No campaigns or XML jobs yet. Assign campaigns in Marketplace, or attach XML jobs on Communities.",
+            "No campaigns or XML jobs yet. Assign campaigns in Marketplace, or check the live jobs feed.",
           );
         } else {
           setError(null);
@@ -165,7 +231,25 @@ export default function PublisherPostStudioPage() {
       })
       .catch(() => setError("Could not load Post Studio data."))
       .finally(() => setLoading(false));
-  }, []);
+  }, [loadFeedPage]);
+
+  useEffect(() => {
+    if (searchTerms.length === 0) {
+      setPreferredCount(null);
+      return;
+    }
+    setPreferredCount(
+      xmlJobs.filter((job) => jobMatchesAnyPref(job, searchTerms)).length,
+    );
+  }, [xmlJobs, searchTerms]);
+
+  const onLoadMore = useCallback(() => {
+    if (loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    void loadFeedPage(page + 1, searchTerms, true)
+      .catch(() => null)
+      .finally(() => setLoadingMore(false));
+  }, [hasMore, loadFeedPage, loadingMore, page, searchTerms]);
 
   const items = useMemo(() => {
     const out: PostStudioPick[] = [];
@@ -202,13 +286,17 @@ export default function PublisherPostStudioPage() {
       ).toLowerCase();
       const title = a.program?.title ?? `Campaign #${programId}`;
       const rate = Number(a.accepted_rate_usd ?? 0);
+      const promo = String(
+        (a.program as { promotion_type?: string } | null | undefined)
+          ?.promotion_type ?? "",
+      ).toLowerCase();
       out.push({
         id: `asn-${a.id}`,
         title,
         subtitle: a.community?.name
           ? `Assigned · ${a.community.name}`
           : "Assigned campaign",
-        badge: model.toUpperCase(),
+        badge: promo === "job" ? "Job" : model.toUpperCase(),
         rateText: rate
           ? `${formatMoney(rate)} / ${rateWord(model)}`
           : undefined,
@@ -220,8 +308,8 @@ export default function PublisherPostStudioPage() {
       });
     }
 
+    const code = publicCode || "PUBLISHER";
     for (const job of xmlJobs) {
-      if (!publicCode) continue;
       const cat = mapOpportunityCategory(
         job.category,
         job.jobtype,
@@ -232,13 +320,22 @@ export default function PublisherPostStudioPage() {
         cat === "course" ? "Course" : cat === "tools" ? "Tools" : "Job";
       const rate = Number(job.ppc_rate_usd ?? 0.01);
       const location = job.location_label || job.location || "";
+      const preferred =
+        searchTerms.length > 0 && jobMatchesAnyPref(job, searchTerms);
       out.push({
         id: `xml-${job.reference_id}`,
         title: job.title,
-        subtitle: [job.company, location, "XML job"].filter(Boolean).join(" · "),
+        subtitle: [
+          preferred ? "Matches preferences" : null,
+          job.company,
+          location,
+          "XML job",
+        ]
+          .filter(Boolean)
+          .join(" · "),
         badge,
         rateText: `${formatMoney(rate)} / click`,
-        shareUrl: shareJobUrl(publicCode, job.reference_id, job),
+        shareUrl: shareJobUrl(code, job.reference_id, job),
         company: job.company || undefined,
         location: location || undefined,
         experience: job.experience || undefined,
@@ -254,7 +351,7 @@ export default function PublisherPostStudioPage() {
     }
 
     return out;
-  }, [campaigns, assignments, xmlJobs, publicCode]);
+  }, [campaigns, assignments, xmlJobs, publicCode, searchTerms]);
 
   return (
     <PostStudioClient
@@ -262,7 +359,13 @@ export default function PublisherPostStudioPage() {
       loading={loading}
       error={error}
       audienceLabel="publishers"
-      emptyHint="Assign campaigns in Marketplace, or attach XML jobs on Communities. Use the Jobs filter to find XML listings. Links use your publisher tracking id (not /creator/)."
+      emptyHint="Assign campaigns in Marketplace, or wait for the live jobs feed. Links use your publisher tracking id (not /creator/)."
+      totalJobs={totalJobs}
+      totalInFeed={totalInFeed}
+      preferredCount={preferredCount}
+      hasMore={hasMore}
+      loadingMore={loadingMore}
+      onLoadMore={onLoadMore}
     />
   );
 }
