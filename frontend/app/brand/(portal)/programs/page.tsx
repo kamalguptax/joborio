@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
+  fetchEmployerBilling,
   fetchEmployerPrograms,
   goLiveEmployerProgram,
   pauseEmployerProgram,
@@ -79,6 +80,7 @@ export default function EmployerProgramsPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [newPrice, setNewPrice] = useState("");
+  const [walletUsd, setWalletUsd] = useState(0);
   const [log, setLog] = useState<Array<{ txt: string; t: string; who: string }>>([
     { txt: "Campaign created", t: "24 Nov 10:12", who: "You" },
     { txt: "Submitted for approval", t: "24 Nov 10:40", who: "You" },
@@ -97,6 +99,9 @@ export default function EmployerProgramsPage() {
 
   useEffect(() => {
     load();
+    fetchEmployerBilling()
+      .then((d) => setWalletUsd(Number(d.prepaid_balance_usd ?? 0)))
+      .catch(() => setWalletUsd(0));
   }, []);
 
   const sel = useMemo(
@@ -160,10 +165,19 @@ export default function EmployerProgramsPage() {
           </p>
         </div>
         <Link
-          href="/brand/programs/new"
+          href={
+            walletUsd > 0
+              ? "/brand/programs/new"
+              : "/brand/billing#brand-add-fund"
+          }
+          onClick={(e) => {
+            if (walletUsd <= 0) {
+              toast.error("Add funds to your wallet before creating a campaign.");
+            }
+          }}
           className="rounded-full bg-violet-600 px-4 py-2 text-sm font-bold text-white"
         >
-          Create campaign
+          {walletUsd > 0 ? "Create campaign" : "Add funds to create"}
         </Link>
       </div>
 

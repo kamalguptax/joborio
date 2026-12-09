@@ -93,12 +93,48 @@ class ProgramController extends Controller
 
         $isDraft = (bool) ($data['as_draft'] ?? false);
         $isTrial = (bool) ($data['trial_without_ip'] ?? false) || $isDraft;
-        $data['trial_without_ip'] = $isTrial;
 
         if (! $isDraft) {
+            // Paid campaign create requires wallet funds covering the budget.
+            $wallet = round((float) ($employer->prepaid_balance_usd ?? 0), 4);
+            $budget = round((float) $data['budget_total_usd'], 4);
+            if ($wallet <= 0) {
+                return $this->error(
+                    'WALLET_REQUIRED',
+                    'Add funds to your wallet before creating a campaign.',
+                    422,
+                    [
+                        'prepaid_balance_usd' => $wallet,
+                        'budget_total_usd' => $budget,
+                    ],
+                );
+            }
+            if ($wallet < $budget) {
+                return $this->error(
+                    'WALLET_INSUFFICIENT',
+                    sprintf(
+                        'Wallet balance ($%.2f) is less than campaign budget ($%.2f). Add funds or lower the budget.',
+                        $wallet,
+                        $budget,
+                    ),
+                    422,
+                    [
+                        'prepaid_balance_usd' => $wallet,
+                        'budget_total_usd' => $budget,
+                        'shortfall_usd' => round($budget - $wallet, 4),
+                    ],
+                );
+            }
+            // Real submit is never a free trial bypass.
+            $isTrial = false;
+            $data['trial_without_ip'] = false;
+
             if ($scheduleError = $this->scheduleValidationError($data['pricing_model'] ?? null, $data)) {
                 return $this->error('VALIDATION', $scheduleError, 422);
             }
+        } else {
+            $data['trial_without_ip'] = true;
+            $isTrial = true;
         }
 
         if (! $isTrial && (float) $data['budget_total_usd'] < 10) {
@@ -108,20 +144,28 @@ class ProgramController extends Controller
             return $this->error('VALIDATION', 'Rate must be at least 0.01 for paid programs.', 422);
         }
 
-        $program = $this->programs->create($employer, $data);
+        try {
+            $program = $this->programs->create($employer, $data);
+        } catch (ValidationException $e) {
+            $msg = collect($e->errors())->flatten()->first() ?: 'Could not create campaign.';
+
+            return $this->error('WALLET_INSUFFICIENT', (string) $msg, 422);
+        }
         $live = $program->status === 'active';
+        $freshEmployer = $employer->fresh();
 
         return $this->success([
             'program' => $program,
             'went_live' => $live,
-            'can_go_live' => $employer->canGoLive(),
-            'billing_missing' => $employer->billingMissing(),
-            'billing_missing_labels' => $employer->billingMissingLabels(),
+            'can_go_live' => $freshEmployer?->canGoLive() ?? false,
+            'billing_missing' => $freshEmployer?->billingMissing() ?? [],
+            'billing_missing_labels' => $freshEmployer?->billingMissingLabels() ?? [],
+            'prepaid_balance_usd' => round((float) ($freshEmployer?->prepaid_balance_usd ?? 0), 4),
             'message' => $live
-                ? 'Campaign is live.'
+                ? 'Campaign is live. Budget reserved from wallet.'
                 : ($isTrial
-                    ? 'Trial campaign created.'
-                    : 'Campaign saved as pending. Complete company details, GST, business email, and first payment before going live.'),
+                    ? 'Draft saved.'
+                    : 'Campaign submitted. Budget reserved from wallet; awaiting approval.'),
         ], 201);
     }
 

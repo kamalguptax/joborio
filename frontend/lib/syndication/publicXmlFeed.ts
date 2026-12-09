@@ -21,6 +21,7 @@ export async function fetchPublicXmlJobs(params?: {
   search?: string;
   promote_types?: string;
   for_creator?: boolean;
+  for_publisher?: boolean;
   auth?: boolean;
 }): Promise<PublicJobsResponse> {
   const q = new URLSearchParams();
@@ -29,6 +30,7 @@ export async function fetchPublicXmlJobs(params?: {
   if (params?.search) q.set("search", params.search);
   if (params?.promote_types) q.set("promote_types", params.promote_types);
   if (params?.for_creator) q.set("for_creator", "1");
+  if (params?.for_publisher) q.set("for_publisher", "1");
 
   const token = params?.auth ? getAuthToken() : null;
   const res = await fetch(
@@ -78,6 +80,7 @@ export async function fetchAllPublicXmlJobs(params?: {
   search?: string;
   promote_types?: string;
   for_creator?: boolean;
+  for_publisher?: boolean;
   auth?: boolean;
   maxPages?: number;
 }): Promise<PublicJobsResponse> {

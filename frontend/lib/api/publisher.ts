@@ -361,10 +361,14 @@ export type PublisherAssignment = {
 export function fetchPublisherMarketplace(opts?: {
   type?: "all" | "job" | "campaign";
   community_id?: number | null;
+  /** Default true on API. Pass false for Post Studio full board. */
+  match_preferences?: boolean;
 }) {
   const q = new URLSearchParams();
   if (opts?.type && opts.type !== "all") q.set("type", opts.type);
   if (opts?.community_id) q.set("community_id", String(opts.community_id));
+  if (opts?.match_preferences === false) q.set("match_preferences", "0");
+  if (opts?.match_preferences === true) q.set("match_preferences", "1");
   const qs = q.toString();
   return apiFetch<{ campaigns: MarketplaceCampaign[] }>(
     `/api/v1/publisher/marketplace${qs ? `?${qs}` : ""}`,
@@ -949,6 +953,18 @@ export type PublisherSettings = {
 
 export function fetchPublisherSettings() {
   return apiFetch<PublisherSettings>("/api/v1/publisher/settings", { auth: true });
+}
+
+/** Platform listings filtered by publisher niche_ids + job_preferences. */
+export function fetchPublisherPreferredJobs() {
+  return apiFetch<{
+    jobs: Array<Record<string, unknown>>;
+    preference_filter: {
+      niche_names: string[];
+      job_types: string[];
+      prefer_remote: boolean;
+    };
+  }>("/api/v1/publisher/preferred-jobs", { auth: true });
 }
 
 export function updatePublisherProfile(input: {

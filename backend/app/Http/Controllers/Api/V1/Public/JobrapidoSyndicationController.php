@@ -12,6 +12,8 @@ use App\Support\ApiResponse;
 use App\Support\CreatorRelevance;
 use App\Support\JobSubid;
 use App\Support\PromoteJobTypes;
+use App\Support\PublisherAccess;
+use App\Support\PublisherRelevance;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -199,6 +201,21 @@ class JobrapidoSyndicationController extends Controller
             $creator = $user instanceof User ? $user->creator : null;
             $filtered = $creator
                 ? CreatorRelevance::filterJobs($filtered, $creator, $promoteTypes)
+                : [];
+        }
+
+        if ($request->boolean('for_publisher')) {
+            $user = auth('sanctum')->user();
+            $publisher = null;
+            if ($user instanceof User) {
+                try {
+                    $publisher = PublisherAccess::publisher($user);
+                } catch (\Throwable) {
+                    $publisher = null;
+                }
+            }
+            $filtered = $publisher
+                ? PublisherRelevance::filterJobs($filtered, $publisher, $promoteTypes)
                 : [];
         }
         $referenceId = trim($request->string('reference_id')->toString());

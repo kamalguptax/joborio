@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Notifications\UserNotificationService;
 use App\Support\ApiResponse;
 use App\Support\PublisherAccess;
+use App\Support\PublisherRelevance;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -36,7 +37,7 @@ class CampaignAssignmentController extends Controller
             ->where('status', 'active')
             ->with([
                 'employer:id,company_name',
-                'listing:id,title,category,country_code,company_name,type',
+                'listing:id,title,category,country_code,company_name,type,description,location_label,is_remote',
             ]);
 
         if ($typeFilter === 'job') {
@@ -48,10 +49,19 @@ class CampaignAssignmentController extends Controller
             });
         }
 
+        $matchPreferences = $request->boolean('match_preferences', true);
+
         $programs = $programsQuery
             ->latest()
-            ->limit(200)
+            ->limit($matchPreferences ? 400 : 200)
             ->get();
+
+        if ($matchPreferences) {
+            $programs = $programs
+                ->filter(fn (Program $p) => PublisherRelevance::programMatches($p, $publisher))
+                ->take(200)
+                ->values();
+        }
 
         $filterCommunityId = $request->filled('community_id')
             ? (int) $request->integer('community_id')
@@ -103,6 +113,8 @@ class CampaignAssignmentController extends Controller
                 ];
             }),
             'type_filter' => $typeFilter,
+            'match_preferences' => $matchPreferences,
+            'preference_filter' => PublisherRelevance::summarize($publisher),
             'rates_visible' => $showRates,
             'membership_role' => $membership->role,
             'shares_allowed' => true,
