@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   adminFraudQueue,
   adminResolveFraud,
   type AdminFraudFlaggedEvent,
   type AdminFraudQueue,
+  type AdminSpamByCreator,
 } from "@/lib/api/admin";
 import {
   AdminAlert,
@@ -23,6 +25,7 @@ export default function AdminFraudPage() {
   const [data, setData] = useState<AdminFraudQueue | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [creatorFilter, setCreatorFilter] = useState<number | null>(null);
 
   const load = () => {
     setError(null);
@@ -38,6 +41,17 @@ export default function AdminFraudPage() {
     load();
   }, []);
 
+  useEffect(() => {
+    if (!data) return;
+    if (typeof window === "undefined") return;
+    if (window.location.hash === "#spam-traffic") {
+      document.getElementById("spam-traffic")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }
+  }, [data]);
+
   if (error && !data) {
     return <AdminAlert tone="error">{error}</AdminAlert>;
   }
@@ -48,26 +62,39 @@ export default function AdminFraudPage() {
 
   const items = data.items ?? [];
   const flagged: AdminFraudFlaggedEvent[] = data.recent_flagged ?? [];
+  const byCreator: AdminSpamByCreator[] = data.by_creator ?? [];
   const stats = data.stats;
+  const spamTotal =
+    stats.spam_traffic_30d ?? stats.flagged_30d ?? flagged.length;
+
+  const filteredFlagged =
+    creatorFilter == null
+      ? flagged
+      : flagged.filter((row) => row.creator?.id === creatorFilter);
 
   return (
     <>
       <AdminPageHeader
-        title="Fraud & complaints"
-        description="Open reviews need a decision. Most bad traffic is blocked automatically and shows under flagged events — it does not always open a review."
+        title="Fraud & spam traffic"
+        description="Open reviews need a decision. Spam traffic is blocked automatically and listed by creator below — click a creator to filter the event log."
         actions={
-          <AdminLinkButton href={adminPath("/admin/activity/?panel=clicks")}>
-            Conversions
+          <AdminLinkButton href={adminPath("/admin/activity/?panel=creator_clicks")}>
+            All click activity
           </AdminLinkButton>
         }
       />
 
-      <div className="mt-6 grid gap-3 sm:grid-cols-3">
+      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <AdminStatCard
+          label="Spam traffic (30d)"
+          value={spamTotal}
+          hint="dedup, self-click, velocity…"
+        />
         <AdminStatCard label="Open reviews" value={stats.open_reviews} />
         <AdminStatCard
           label="Flagged (30d)"
           value={stats.flagged_30d}
-          hint="dedup, self-click, velocity, etc."
+          hint="same as spam total"
         />
         <AdminStatCard
           label="Not counted (30d)"
@@ -97,7 +124,195 @@ export default function AdminFraudPage() {
         </div>
       ) : null}
 
-      <section className="mt-8">
+      <section id="spam-traffic" className="mt-10 scroll-mt-24">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-[#ecf0f5]">
+              Spam traffic by creator
+            </h2>
+            <p className="mt-1 text-xs text-[#7b8899]">
+              Last 30 days — creators with the most blocked / suspicious
+              events. Click a row to filter the event log.
+            </p>
+          </div>
+          {creatorFilter != null ? (
+            <button
+              type="button"
+              onClick={() => setCreatorFilter(null)}
+              className="rounded-full border border-[#24303f] bg-[#0b131d] px-3 py-1.5 text-xs font-semibold text-[#98a6b8] hover:text-[#ecf0f5]"
+            >
+              Clear creator filter
+            </button>
+          ) : null}
+        </div>
+
+        <div className="mt-4">
+          <AdminTableWrap>
+            <thead className="border-b border-[#182433] text-[10.5px] uppercase tracking-[0.06em] text-[#98a6b8]">
+              <tr>
+                <th className="px-3 py-2 text-left font-medium">Creator</th>
+                <th className="px-3 py-2 text-left font-medium">Email</th>
+                <th className="px-3 py-2 text-right font-medium">Spam</th>
+                <th className="px-3 py-2 text-right font-medium">Unique IPs</th>
+                <th className="px-3 py-2 text-left font-medium">Last seen</th>
+                <th className="px-3 py-2 text-left font-medium">Profile</th>
+              </tr>
+            </thead>
+            <tbody>
+              {byCreator.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="px-3 py-8 text-center text-sm text-[#7b8899]"
+                  >
+                    No spam traffic attributed to creators in the last 30 days.
+                  </td>
+                </tr>
+              ) : (
+                byCreator.map((row) => {
+                  const active = creatorFilter === row.creator_id;
+                  return (
+                    <tr
+                      key={row.creator_id}
+                      className={`cursor-pointer border-t border-[#182433] hover:bg-[#0b131d] ${
+                        active ? "bg-[#1a0a0e]" : ""
+                      }`}
+                      onClick={() =>
+                        setCreatorFilter((prev) =>
+                          prev === row.creator_id ? null : row.creator_id,
+                        )
+                      }
+                    >
+                      <td className="px-3 py-2.5 text-[13px] text-[#ecf0f5]">
+                        {row.creator?.handle
+                          ? `@${row.creator.handle}`
+                          : row.creator?.name || `Creator #${row.creator_id}`}
+                        {row.creator?.approval_status ? (
+                          <span className="ml-2 rounded-full bg-[#24303f] px-1.5 py-0.5 text-[10px] uppercase text-[#98a6b8]">
+                            {row.creator.approval_status}
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="px-3 py-2.5 text-[12px] text-[#7b8899]">
+                        {row.creator?.email || "—"}
+                      </td>
+                      <td className="px-3 py-2.5 text-right text-[13px] font-semibold tabular-nums text-[#ff8a96]">
+                        {row.spam_count.toLocaleString()}
+                      </td>
+                      <td className="px-3 py-2.5 text-right text-[13px] tabular-nums text-[#98a6b8]">
+                        {row.unique_ips.toLocaleString()}
+                      </td>
+                      <td className="px-3 py-2.5 font-mono text-[12px] text-[#7b8899]">
+                        {row.last_seen_at
+                          ? String(row.last_seen_at)
+                              .slice(0, 16)
+                              .replace("T", " ")
+                          : "—"}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        {row.creator?.user_id ? (
+                          <Link
+                            href={adminPath(
+                              `/admin/users/${row.creator.user_id}`,
+                            )}
+                            onClick={(e) => e.stopPropagation()}
+                            className="text-[12px] font-semibold text-[#8fbff5] hover:underline"
+                          >
+                            Open
+                          </Link>
+                        ) : (
+                          <span className="text-[12px] text-[#7b8899]">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </AdminTableWrap>
+        </div>
+      </section>
+
+      <section className="mt-10">
+        <h2 className="text-sm font-semibold text-[#ecf0f5]">
+          Spam event log
+          {creatorFilter != null ? " (filtered)" : ""}
+        </h2>
+        <p className="mt-1 text-xs text-[#7b8899]">
+          Recent blocked or suspicious events
+          {creatorFilter != null
+            ? " for the selected creator"
+            : " (including automatic dedup)"}
+          .
+        </p>
+
+        <div className="mt-4">
+          <AdminTableWrap>
+            <thead className="border-b border-[#182433] text-[10.5px] uppercase tracking-[0.06em] text-[#98a6b8]">
+              <tr>
+                <th className="px-3 py-2 text-left font-medium">When</th>
+                <th className="px-3 py-2 text-left font-medium">Creator</th>
+                <th className="px-3 py-2 text-left font-medium">Flag</th>
+                <th className="px-3 py-2 text-left font-medium">Listing</th>
+                <th className="px-3 py-2 text-left font-medium">IP</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredFlagged.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={5}
+                    className="px-3 py-8 text-center text-sm text-[#7b8899]"
+                  >
+                    {creatorFilter != null
+                      ? "No flagged events for this creator in the loaded log."
+                      : "No flagged events in the last 30 days."}
+                  </td>
+                </tr>
+              ) : (
+                filteredFlagged.map((row) => (
+                  <tr
+                    key={row.id}
+                    className="border-t border-[#182433] hover:bg-[#0b131d]"
+                  >
+                    <td className="px-3 py-2.5 font-mono text-[12px] text-[#7b8899]">
+                      {row.created_at?.slice(0, 16).replace("T", " ") || "—"}
+                    </td>
+                    <td className="px-3 py-2.5 text-[13px] text-[#ecf0f5]">
+                      {row.creator?.handle
+                        ? `@${row.creator.handle}`
+                        : row.creator?.name || "—"}
+                      {row.creator?.email ? (
+                        <span className="block text-[11px] text-[#7b8899]">
+                          {row.creator.email}
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <span className="rounded-full bg-[#ff5d6c]/15 px-2 py-0.5 text-[11px] font-semibold uppercase text-[#ff5d6c]">
+                        {row.fraud_status || "flagged"}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2.5 text-[13px] text-[#98a6b8]">
+                      {row.listing?.title || "—"}
+                      {row.listing?.company_name ? (
+                        <span className="block text-[11px] text-[#7b8899]">
+                          {row.listing.company_name}
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className="px-3 py-2.5 font-mono text-[12px] text-[#7b8899]">
+                      {row.ip_address || "—"}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </AdminTableWrap>
+        </div>
+      </section>
+
+      <section className="mt-10">
         <h2 className="text-sm font-semibold text-[#ecf0f5]">Open reviews</h2>
         <p className="mt-1 text-xs text-[#7b8899]">
           Self-clicks, velocity spikes, datacenter IPs, and repeat dedup abuse.
@@ -106,7 +321,7 @@ export default function AdminFraudPage() {
         <ul className="mt-4 space-y-3">
           {items.length === 0 ? (
             <li className="rounded-xl border border-[#182433] bg-[#070d15] px-4 py-6 text-sm text-[#7b8899]">
-              No open reviews right now. Check flagged events below — duplicate
+              No open reviews right now. Check spam traffic above — duplicate
               clicks are blocked automatically and usually do not create a
               review.
             </li>
@@ -133,7 +348,9 @@ export default function AdminFraudPage() {
                         {creator?.email ? ` · ${creator.email}` : ""}
                       </p>
                       <p className="mt-1 font-mono text-[12px] text-[#7b8899]">
-                        {String(row.created_at ?? "").slice(0, 19).replace("T", " ")}
+                        {String(row.created_at ?? "")
+                          .slice(0, 19)
+                          .replace("T", " ")}
                       </p>
                     </div>
                     <div className="flex gap-2">
@@ -184,74 +401,6 @@ export default function AdminFraudPage() {
             })
           )}
         </ul>
-      </section>
-
-      <section className="mt-10">
-        <h2 className="text-sm font-semibold text-[#ecf0f5]">
-          Recent flagged traffic
-        </h2>
-        <p className="mt-1 text-xs text-[#7b8899]">
-          Last 30 days — blocked or suspicious events (including automatic
-          dedup).
-        </p>
-
-        <div className="mt-4">
-          <AdminTableWrap>
-            <thead className="border-b border-[#182433] text-[10.5px] uppercase tracking-[0.06em] text-[#98a6b8]">
-              <tr>
-                <th className="px-3 py-2 text-left font-medium">When</th>
-                <th className="px-3 py-2 text-left font-medium">Creator</th>
-                <th className="px-3 py-2 text-left font-medium">Flag</th>
-                <th className="px-3 py-2 text-left font-medium">Listing</th>
-                <th className="px-3 py-2 text-left font-medium">IP</th>
-              </tr>
-            </thead>
-            <tbody>
-              {flagged.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={5}
-                    className="px-3 py-8 text-center text-sm text-[#7b8899]"
-                  >
-                    No flagged events in the last 30 days.
-                  </td>
-                </tr>
-              ) : (
-                flagged.map((row) => (
-                  <tr
-                    key={row.id}
-                    className="border-t border-[#182433] hover:bg-[#0b131d]"
-                  >
-                    <td className="px-3 py-2.5 font-mono text-[12px] text-[#7b8899]">
-                      {row.created_at?.slice(0, 16).replace("T", " ") || "—"}
-                    </td>
-                    <td className="px-3 py-2.5 text-[13px] text-[#ecf0f5]">
-                      {row.creator?.handle
-                        ? `@${row.creator.handle}`
-                        : row.creator?.name || "—"}
-                      {row.creator?.email ? (
-                        <span className="block text-[11px] text-[#7b8899]">
-                          {row.creator.email}
-                        </span>
-                      ) : null}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <span className="rounded-full bg-[#ff5d6c]/15 px-2 py-0.5 text-[11px] font-semibold uppercase text-[#ff5d6c]">
-                        {row.fraud_status || "flagged"}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2.5 text-[13px] text-[#98a6b8]">
-                      {row.listing?.title || "—"}
-                    </td>
-                    <td className="px-3 py-2.5 font-mono text-[12px] text-[#7b8899]">
-                      {row.ip_address || "—"}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </AdminTableWrap>
-        </div>
       </section>
     </>
   );

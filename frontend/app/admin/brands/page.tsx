@@ -11,6 +11,7 @@ import {
   AdminAlert,
   AdminButton,
   AdminInput,
+  AdminLinkButton,
   AdminPageHeader,
   AdminSelect,
   AdminTableWrap,
@@ -22,11 +23,21 @@ import AdminBrandDetail from "@/components/admin/details/AdminBrandDetail";
 import AdminCampaignDetail from "@/components/admin/details/AdminCampaignDetail";
 import { toast } from "@/components/ui/Toast";
 import { formatMoney } from "@/lib/money";
+import { adminPath } from "@/lib/adminNav";
+import { isValidGstin, isValidPan } from "@/lib/validation";
 
 type Detail =
   | { kind: "brand"; employerId: number }
   | { kind: "campaign"; id: number }
   | null;
+
+const ENTITY_REGIONS = [
+  { value: "IN", label: "India (Domestic)" },
+  { value: "US", label: "United States" },
+  { value: "UK", label: "United Kingdom" },
+  { value: "AE", label: "United Arab Emirates" },
+  { value: "OTHER", label: "Other International" },
+] as const;
 
 const emptyForm = {
   company_name: "",
@@ -37,6 +48,10 @@ const emptyForm = {
   primary_contact: "",
   phone: "",
   entity_region: "IN",
+  gst_number: "",
+  pan_number: "",
+  tax_id: "",
+  billing_address: "",
   initial_wallet_usd: "",
 };
 
@@ -139,24 +154,53 @@ export default function AdminBrandsPage() {
     }
   };
 
+  const india = form.entity_region === "IN";
+
   const submitCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.company_name.trim() || !form.email.trim()) {
       toast.error("Company name and email are required.");
       return;
     }
+    if (!form.trading_name.trim()) {
+      toast.error("Brand / trading name is required.");
+      return;
+    }
+    if (india) {
+      if (!isValidGstin(form.gst_number)) {
+        toast.error("Enter a valid 15-character GSTIN.");
+        return;
+      }
+      if (!isValidPan(form.pan_number)) {
+        toast.error("Enter a valid 10-character company PAN.");
+        return;
+      }
+    } else {
+      if (form.tax_id.trim().length < 4) {
+        toast.error("Tax ID / EIN / VAT is required.");
+        return;
+      }
+      if (form.billing_address.trim().length < 10) {
+        toast.error("Enter the full billing address, including the country.");
+        return;
+      }
+    }
     setCreating(true);
     try {
       const wallet = Number(form.initial_wallet_usd);
       const res = await adminCreateBrand({
         company_name: form.company_name.trim(),
-        trading_name: form.trading_name.trim() || undefined,
+        trading_name: form.trading_name.trim(),
         email: form.email.trim(),
         password: form.password.trim() || undefined,
         website: form.website.trim() || undefined,
         primary_contact: form.primary_contact.trim() || undefined,
         phone: form.phone.trim() || undefined,
         entity_region: form.entity_region || "IN",
+        gst_number: india ? form.gst_number.trim().toUpperCase() : undefined,
+        pan_number: india ? form.pan_number.trim().toUpperCase() : undefined,
+        tax_id: india ? undefined : form.tax_id.trim(),
+        billing_address: form.billing_address.trim() || undefined,
         initial_wallet_usd:
           Number.isFinite(wallet) && wallet > 0 ? wallet : undefined,
       });
@@ -186,91 +230,262 @@ export default function AdminBrandsPage() {
         title="Brands"
         description="Onboard brands, fund wallets, and open each brand dashboard with campaigns and conversions."
         actions={
-          <AdminButton
-            variant="primary"
-            onClick={() => setShowCreate((v) => !v)}
-          >
-            {showCreate ? "Close form" : "Create brand"}
-          </AdminButton>
+          <>
+            <AdminLinkButton
+              href={adminPath("/admin/campaigns/?launch=1")}
+              variant="secondary"
+            >
+              Launch campaign
+            </AdminLinkButton>
+            <AdminButton
+              variant="primary"
+              onClick={() => setShowCreate((v) => !v)}
+            >
+              {showCreate ? "Close form" : "Create brand"}
+            </AdminButton>
+          </>
         }
       />
 
       {showCreate ? (
         <form
           onSubmit={submitCreate}
-          className="mt-4 grid gap-3 rounded-xl border border-[#182433] bg-[#070d15] p-4 sm:grid-cols-2"
+          className="mt-4 space-y-5 rounded-xl border border-[#182433] bg-[#070d15] p-4"
         >
-          <AdminInput
-            required
-            placeholder="Company name *"
-            value={form.company_name}
-            onChange={(e) =>
-              setForm((f) => ({ ...f, company_name: e.target.value }))
-            }
-          />
-          <AdminInput
-            placeholder="Trading name"
-            value={form.trading_name}
-            onChange={(e) =>
-              setForm((f) => ({ ...f, trading_name: e.target.value }))
-            }
-          />
-          <AdminInput
-            required
-            type="email"
-            placeholder="Login email *"
-            value={form.email}
-            onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-          />
-          <AdminInput
-            type="password"
-            placeholder="Password (auto if blank)"
-            value={form.password}
-            onChange={(e) =>
-              setForm((f) => ({ ...f, password: e.target.value }))
-            }
-          />
-          <AdminInput
-            placeholder="Primary contact"
-            value={form.primary_contact}
-            onChange={(e) =>
-              setForm((f) => ({ ...f, primary_contact: e.target.value }))
-            }
-          />
-          <AdminInput
-            placeholder="Phone"
-            value={form.phone}
-            onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-          />
-          <AdminInput
-            placeholder="Website"
-            value={form.website}
-            onChange={(e) =>
-              setForm((f) => ({ ...f, website: e.target.value }))
-            }
-          />
-          <AdminInput
-            type="number"
-            min="0"
-            step="0.01"
-            placeholder="Initial wallet USD"
-            value={form.initial_wallet_usd}
-            onChange={(e) =>
-              setForm((f) => ({ ...f, initial_wallet_usd: e.target.value }))
-            }
-          />
-          <AdminSelect
-            value={form.entity_region}
-            onChange={(e) =>
-              setForm((f) => ({ ...f, entity_region: e.target.value }))
-            }
-          >
-            <option value="IN">India</option>
-            <option value="UK">UK</option>
-            <option value="US">US</option>
-            <option value="OTHER">Other</option>
-          </AdminSelect>
-          <div className="flex items-end gap-2 sm:col-span-2">
+          <section>
+            <h2 className="text-sm font-semibold text-[#ecf0f5]">
+              1. Company & entity
+            </h2>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <label className="block text-xs text-[#98a6b8]">
+                Company full legal name *
+                <AdminInput
+                  required
+                  className="mt-1"
+                  placeholder="e.g. Vigyapanam Media Private Limited"
+                  value={form.company_name}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, company_name: e.target.value }))
+                  }
+                />
+              </label>
+              <label className="block text-xs text-[#98a6b8]">
+                Brand / trading name *
+                <AdminInput
+                  required
+                  className="mt-1"
+                  placeholder="e.g. Vigyapanam"
+                  value={form.trading_name}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, trading_name: e.target.value }))
+                  }
+                />
+              </label>
+              <label className="block text-xs text-[#98a6b8]">
+                Entity / country of incorporation *
+                <AdminSelect
+                  className="mt-1"
+                  value={form.entity_region}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      entity_region: e.target.value,
+                      gst_number: "",
+                      pan_number: "",
+                      tax_id: "",
+                    }))
+                  }
+                >
+                  {ENTITY_REGIONS.map((r) => (
+                    <option key={r.value} value={r.value}>
+                      {r.label}
+                    </option>
+                  ))}
+                </AdminSelect>
+              </label>
+              <label className="block text-xs text-[#98a6b8]">
+                Website
+                <AdminInput
+                  className="mt-1"
+                  placeholder="https://company.com"
+                  value={form.website}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, website: e.target.value }))
+                  }
+                />
+              </label>
+            </div>
+          </section>
+
+          <section>
+            <h2 className="text-sm font-semibold text-[#ecf0f5]">
+              2. Tax & compliance
+            </h2>
+            <p className="mt-1 text-xs text-[#7b8899]">
+              Fields follow the selected country, same as public brand signup.
+            </p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {india ? (
+                <>
+                  <label className="block text-xs text-[#98a6b8]">
+                    GSTIN *
+                    <AdminInput
+                      required
+                      className="mt-1"
+                      placeholder="15-digit GSTIN"
+                      maxLength={15}
+                      value={form.gst_number}
+                      onChange={(e) =>
+                        setForm((f) => ({
+                          ...f,
+                          gst_number: e.target.value.toUpperCase(),
+                        }))
+                      }
+                    />
+                  </label>
+                  <label className="block text-xs text-[#98a6b8]">
+                    PAN *
+                    <AdminInput
+                      required
+                      className="mt-1"
+                      placeholder="Company PAN"
+                      maxLength={10}
+                      value={form.pan_number}
+                      onChange={(e) =>
+                        setForm((f) => ({
+                          ...f,
+                          pan_number: e.target.value.toUpperCase(),
+                        }))
+                      }
+                    />
+                  </label>
+                  <label className="block text-xs text-[#98a6b8] sm:col-span-2">
+                    Billing address
+                    <textarea
+                      value={form.billing_address}
+                      onChange={(e) =>
+                        setForm((f) => ({
+                          ...f,
+                          billing_address: e.target.value,
+                        }))
+                      }
+                      rows={3}
+                      placeholder="Street, city, state, PIN (optional for India)"
+                      className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
+                    />
+                  </label>
+                </>
+              ) : (
+                <>
+                  <label className="block text-xs text-[#98a6b8] sm:col-span-2">
+                    Tax ID / EIN / VAT *
+                    <AdminInput
+                      required
+                      className="mt-1"
+                      placeholder="Local tax identification number"
+                      value={form.tax_id}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, tax_id: e.target.value }))
+                      }
+                    />
+                  </label>
+                  <label className="block text-xs text-[#98a6b8] sm:col-span-2">
+                    Billing address & country *
+                    <textarea
+                      required
+                      value={form.billing_address}
+                      onChange={(e) =>
+                        setForm((f) => ({
+                          ...f,
+                          billing_address: e.target.value,
+                        }))
+                      }
+                      rows={3}
+                      placeholder="Street, city, state/province, postal code, country"
+                      className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
+                    />
+                  </label>
+                </>
+              )}
+            </div>
+          </section>
+
+          <section>
+            <h2 className="text-sm font-semibold text-[#ecf0f5]">
+              3. Contact & login
+            </h2>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <label className="block text-xs text-[#98a6b8]">
+                Login email *
+                <AdminInput
+                  required
+                  className="mt-1"
+                  type="email"
+                  placeholder="finance@company.com"
+                  value={form.email}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, email: e.target.value }))
+                  }
+                />
+              </label>
+              <label className="block text-xs text-[#98a6b8]">
+                Password
+                <AdminInput
+                  className="mt-1"
+                  type="password"
+                  placeholder="Auto-generated if blank"
+                  value={form.password}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, password: e.target.value }))
+                  }
+                />
+              </label>
+              <label className="block text-xs text-[#98a6b8]">
+                Primary contact
+                <AdminInput
+                  className="mt-1"
+                  placeholder="Full name"
+                  value={form.primary_contact}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      primary_contact: e.target.value,
+                    }))
+                  }
+                />
+              </label>
+              <label className="block text-xs text-[#98a6b8]">
+                Phone
+                <AdminInput
+                  className="mt-1"
+                  placeholder="+91…"
+                  value={form.phone}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, phone: e.target.value }))
+                  }
+                />
+              </label>
+              <label className="block text-xs text-[#98a6b8]">
+                Initial wallet USD
+                <AdminInput
+                  className="mt-1"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="0.00"
+                  value={form.initial_wallet_usd}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      initial_wallet_usd: e.target.value,
+                    }))
+                  }
+                />
+              </label>
+            </div>
+          </section>
+
+          <div className="flex flex-wrap items-center gap-2">
             <AdminButton type="submit" disabled={creating}>
               {creating ? "Creating…" : "Create profile"}
             </AdminButton>
@@ -323,6 +538,7 @@ export default function AdminBrandsPage() {
               <th className="px-3 py-2 text-left font-medium">Wallet</th>
               <th className="px-3 py-2 text-left font-medium">Status</th>
               <th className="px-3 py-2 text-left font-medium">Joined</th>
+              <th className="px-3 py-2 text-left font-medium">Campaign</th>
               <th className="px-3 py-2 text-left font-medium">Account</th>
             </tr>
           </thead>
@@ -357,6 +573,23 @@ export default function AdminBrandsPage() {
                 </td>
                 <td className="px-3 py-2.5 font-mono text-[12px] text-[#7b8899]">
                   {brandJoinedAt(u)}
+                </td>
+                <td
+                  className="px-3 py-2.5"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {u.employer?.id ? (
+                    <AdminLinkButton
+                      href={adminPath(
+                        `/admin/campaigns/?launch=1&employer_id=${u.employer.id}`,
+                      )}
+                      variant="secondary"
+                    >
+                      Launch
+                    </AdminLinkButton>
+                  ) : (
+                    <span className="text-[12px] text-[#7b8899]">—</span>
+                  )}
                 </td>
                 <td
                   className="px-3 py-2.5"

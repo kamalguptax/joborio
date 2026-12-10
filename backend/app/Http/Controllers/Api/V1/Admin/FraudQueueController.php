@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AttributionEvent;
+use App\Models\Creator;
 use App\Models\FraudReview;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 
 class FraudQueueController extends Controller
 {
@@ -61,7 +63,7 @@ class FraudQueueController extends Controller
             ->where('created_at', '>=', $since)
             ->whereIn('fraud_status', self::FLAGGED)
             ->orderByDesc('id')
-            ->limit(40)
+            ->limit(100)
             ->get()
             ->map(fn (AttributionEvent $e) => [
                 'id' => $e->id,
@@ -83,6 +85,53 @@ class FraudQueueController extends Controller
                 ] : null,
             ])
             ->values();
+
+        $byCreatorRows = AttributionEvent::query()
+            ->where('created_at', '>=', $since)
+            ->whereIn('fraud_status', self::FLAGGED)
+            ->whereNotNull('creator_id')
+            ->selectRaw(
+                'creator_id,'
+                .' COUNT(*) as spam_count,'
+                .' COUNT(DISTINCT ip_address) as unique_ips,'
+                .' MAX(created_at) as last_seen_at',
+            )
+            ->groupBy('creator_id')
+            ->orderByDesc('spam_count')
+            ->limit(50)
+            ->get();
+
+        $creatorCols = ['id', 'handle', 'user_id'];
+        if (Schema::hasColumn('creators', 'approval_status')) {
+            $creatorCols[] = 'approval_status';
+        }
+        $creatorsById = Creator::query()
+            ->with('user:id,name,email')
+            ->whereIn('id', $byCreatorRows->pluck('creator_id')->all())
+            ->get($creatorCols)
+            ->keyBy('id');
+
+        $byCreator = $byCreatorRows->map(function ($row) use ($creatorsById) {
+            $creator = $creatorsById->get((int) $row->creator_id);
+            $last = $row->last_seen_at
+                ? (string) $row->last_seen_at
+                : null;
+
+            return [
+                'creator_id' => (int) $row->creator_id,
+                'spam_count' => (int) $row->spam_count,
+                'unique_ips' => (int) $row->unique_ips,
+                'last_seen_at' => $last,
+                'creator' => $creator ? [
+                    'id' => $creator->id,
+                    'user_id' => $creator->user_id,
+                    'handle' => $creator->handle,
+                    'name' => $creator->user?->name,
+                    'email' => $creator->user?->email,
+                    'approval_status' => $creator->approval_status ?? null,
+                ] : null,
+            ];
+        })->values();
 
         $items = collect($reviews->items())->map(function (FraudReview $row) {
             return [
@@ -114,12 +163,17 @@ class FraudQueueController extends Controller
                     ->where('created_at', '>=', $since)
                     ->whereIn('fraud_status', self::FLAGGED)
                     ->count(),
+                'spam_traffic_30d' => (int) AttributionEvent::query()
+                    ->where('created_at', '>=', $since)
+                    ->whereIn('fraud_status', self::FLAGGED)
+                    ->count(),
                 'uncounted_30d' => (int) AttributionEvent::query()
                     ->where('created_at', '>=', $since)
                     ->where('is_counted', false)
                     ->count(),
                 'by_reason' => $byReason,
             ],
+            'by_creator' => $byCreator,
             'recent_flagged' => $recentFlagged,
             'note' => 'Duplicate clicks are blocked automatically (dedup) and usually do not open a review. Reviews open for self-clicks, velocity spikes, datacenter IPs, and repeat dedup abuse.',
         ], 200, [

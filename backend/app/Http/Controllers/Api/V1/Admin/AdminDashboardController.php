@@ -19,6 +19,9 @@ use App\Models\SyndicationFeed;
 use App\Models\User;
 use App\Models\WithdrawalRequest;
 use App\Support\ApiResponse;
+use Carbon\Carbon;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -28,6 +31,17 @@ use Illuminate\Support\Facades\Schema;
 class AdminDashboardController extends Controller
 {
     use ApiResponse;
+
+    /** Suspicious / unpaid traffic statuses (spam for ops overview). */
+    private const SPAM_STATUSES = [
+        'dedup',
+        'self_click',
+        'datacenter_ip',
+        'velocity_spike',
+        'ppr_velocity',
+        'dedup_abuse',
+        'program_ineligible',
+    ];
 
     /**
      * Dynamic admin header bell: live counts + individual recent request feed.
@@ -263,7 +277,13 @@ class AdminDashboardController extends Controller
 
     public function overview(Request $request): JsonResponse
     {
-        $key = 'admin:overview:v2';
+        $filters = $this->resolveOverviewFilters($request);
+        $key = 'admin:overview:v3:'.md5(json_encode([
+            $filters['range'],
+            $filters['date_from'],
+            $filters['date_to'],
+            $filters['campaign_type'],
+        ]));
 
         if ($request->boolean('fresh')) {
             Cache::forget($key);
@@ -271,15 +291,110 @@ class AdminDashboardController extends Controller
 
         // The dashboard is a read-only summary over big tables; a 30s cache makes repeat
         // visits / several admins instant without making the numbers meaningfully stale.
-        $data = Cache::remember($key, self::OVERVIEW_CACHE_SECONDS, fn () => $this->buildOverview());
+        $data = Cache::remember(
+            $key,
+            self::OVERVIEW_CACHE_SECONDS,
+            fn () => $this->buildOverview($filters),
+        );
 
         return $this->success($data);
     }
 
     /**
+     * @return array{
+     *   range: string,
+     *   date_from: string,
+     *   date_to: string,
+     *   from: CarbonInterface,
+     *   to: CarbonInterface,
+     *   campaign_type: string,
+     *   label: string,
+     *   period_days: int
+     * }
+     */
+    private function resolveOverviewFilters(Request $request): array
+    {
+        $tz = (string) config('app.timezone', 'UTC');
+        $now = now($tz);
+        $range = strtolower(trim((string) $request->input('range', 'month')));
+        if (! in_array($range, ['today', 'yesterday', 'week', 'month', 'custom'], true)) {
+            $range = 'month';
+        }
+
+        $campaignType = strtolower(trim((string) $request->input('campaign_type', 'all')));
+        if (! in_array($campaignType, ['all', 'ppc', 'ppr', 'job', 'other'], true)) {
+            $campaignType = 'all';
+        }
+
+        if ($range === 'today') {
+            $from = $now->copy()->startOfDay();
+            $to = $now->copy()->endOfDay();
+            $label = 'Today';
+        } elseif ($range === 'yesterday') {
+            $from = $now->copy()->subDay()->startOfDay();
+            $to = $now->copy()->subDay()->endOfDay();
+            $label = 'Yesterday';
+        } elseif ($range === 'week') {
+            $from = $now->copy()->subDays(6)->startOfDay();
+            $to = $now->copy()->endOfDay();
+            $label = 'Last 7 days';
+        } elseif ($range === 'custom') {
+            $fromRaw = trim((string) $request->input('date_from', ''));
+            $toRaw = trim((string) $request->input('date_to', ''));
+            try {
+                $from = $fromRaw !== ''
+                    ? Carbon::parse($fromRaw, $tz)->startOfDay()
+                    : $now->copy()->subDays(29)->startOfDay();
+            } catch (\Throwable) {
+                $from = $now->copy()->subDays(29)->startOfDay();
+            }
+            try {
+                $to = $toRaw !== ''
+                    ? Carbon::parse($toRaw, $tz)->endOfDay()
+                    : $now->copy()->endOfDay();
+            } catch (\Throwable) {
+                $to = $now->copy()->endOfDay();
+            }
+            if ($from->gt($to)) {
+                [$from, $to] = [$to->copy()->startOfDay(), $from->copy()->endOfDay()];
+            }
+            if ($from->diffInDays($to) > 366) {
+                $from = $to->copy()->subDays(365)->startOfDay();
+            }
+            $label = $from->toDateString().' → '.$to->toDateString();
+        } else {
+            $range = 'month';
+            $from = $now->copy()->subDays(29)->startOfDay();
+            $to = $now->copy()->endOfDay();
+            $label = 'Last 30 days';
+        }
+
+        return [
+            'range' => $range,
+            'date_from' => $from->toDateString(),
+            'date_to' => $to->toDateString(),
+            'from' => $from,
+            'to' => $to,
+            'campaign_type' => $campaignType,
+            'label' => $label,
+            'period_days' => max(1, (int) $from->diffInDays($to) + 1),
+        ];
+    }
+
+    /**
+     * @param  array{
+     *   range: string,
+     *   date_from: string,
+     *   date_to: string,
+     *   from: CarbonInterface,
+     *   to: CarbonInterface,
+     *   campaign_type: string,
+     *   label: string,
+     *   period_days: int
+     * }  $filters
      * @return array<string, mixed>
      */
-    private function buildOverview(): array
+    private function buildOverview(array $filters): array
     {
         // NOTE: never call JobrapidoFeedService::loadFeed() here. It can download and parse the
         // remote XML inside this request. The per-feed job counts are already stored on each
@@ -388,7 +503,14 @@ class AdminDashboardController extends Controller
 
         return [
             'counts' => $counts,
-            'ops' => $this->opsSnapshot(30, $counts, $brandsWaiting),
+            'ops' => $this->opsSnapshot($filters, $counts, $brandsWaiting),
+            'filters' => [
+                'range' => $filters['range'],
+                'date_from' => $filters['date_from'],
+                'date_to' => $filters['date_to'],
+                'campaign_type' => $filters['campaign_type'],
+                'label' => $filters['label'],
+            ],
             'syndication_source' => [
                 'storage' => 'feed_row_counts',
                 'feed_count' => $activeFeeds->count(),
@@ -402,28 +524,46 @@ class AdminDashboardController extends Controller
     }
 
     /**
-     * Control Room-style operations metrics for the last N days.
+     * Control Room-style operations metrics for a date range + optional campaign type.
      *
+     * @param  array{
+     *   range: string,
+     *   date_from: string,
+     *   date_to: string,
+     *   from: CarbonInterface,
+     *   to: CarbonInterface,
+     *   campaign_type: string,
+     *   label: string,
+     *   period_days: int
+     * }  $filters
      * @param  array<string, int>  $c  counts already computed by buildOverview()
      * @return array<string, mixed>
      */
-    private function opsSnapshot(int $days, array $c, int $brandsWaiting): array
+    private function opsSnapshot(array $filters, array $c, int $brandsWaiting): array
     {
-        $since = now()->subDays(max(1, $days))->startOfDay();
+        $from = $filters['from'];
+        $to = $filters['to'];
+        $campaignType = $filters['campaign_type'];
+        $days = $filters['period_days'];
         $feePct = (float) config('upclift.platform_fee_percent', 30);
         $commission = max(0, min(1, $feePct / 100));
 
         $typed = implode(',', array_fill(0, count(self::CLICK_TYPES), '?'));
+        $eventId = $campaignType === 'all' ? 'attribution_events.id' : 'attribution_events.id';
+        $eventType = 'attribution_events.event_type';
+        $eventIp = 'attribution_events.ip_address';
+        $eventCounted = 'attribution_events.is_counted';
 
         // All click KPIs in ONE pass over the date range (was up to 6 separate queries).
-        $agg = AttributionEvent::query()
-            ->where('created_at', '>=', $since)
+        $agg = $this->attributionScoped($campaignType)
+            ->where('attribution_events.created_at', '>=', $from)
+            ->where('attribution_events.created_at', '<=', $to)
             ->selectRaw(
-                'COUNT(*) as total,'
-                ." COALESCE(SUM(CASE WHEN event_type IN ($typed) THEN 1 ELSE 0 END), 0) as typed,"
-                ." COUNT(DISTINCT CASE WHEN event_type IN ($typed) THEN ip_address END) as uniq_typed,"
-                .' COUNT(DISTINCT ip_address) as uniq_all,'
-                .' COALESCE(SUM(CASE WHEN is_counted = 1 THEN 1 ELSE 0 END), 0) as counted',
+                "COUNT(DISTINCT {$eventId}) as total,"
+                ." COALESCE(SUM(CASE WHEN {$eventType} IN ($typed) THEN 1 ELSE 0 END), 0) as typed,"
+                ." COUNT(DISTINCT CASE WHEN {$eventType} IN ($typed) THEN {$eventIp} END) as uniq_typed,"
+                ." COUNT(DISTINCT {$eventIp}) as uniq_all,"
+                ." COALESCE(SUM(CASE WHEN {$eventCounted} = 1 THEN 1 ELSE 0 END), 0) as counted",
                 [...self::CLICK_TYPES, ...self::CLICK_TYPES],
             )->first();
 
@@ -436,13 +576,17 @@ class AdminDashboardController extends Controller
             default => $clicks,
         };
 
-        $ledger = EarningLedger::query()
-            ->where('created_at', '>=', $since)
-            ->whereNotIn('earning_type', ['ref_bonus', 'ref_override']);
+        $ledger = $this->ledgerScoped($campaignType, $from, $to);
 
         $byState = (clone $ledger)
-            ->select('state', DB::raw('COUNT(*) as n'), DB::raw('COALESCE(SUM(gross_usd),0) as gross'), DB::raw('COALESCE(SUM(platform_fee_usd),0) as fee'), DB::raw('COALESCE(SUM(net_usd),0) as net'))
-            ->groupBy('state')
+            ->select(
+                'e.state',
+                DB::raw('COUNT(DISTINCT e.id) as n'),
+                DB::raw('COALESCE(SUM(e.gross_usd),0) as gross'),
+                DB::raw('COALESCE(SUM(e.platform_fee_usd),0) as fee'),
+                DB::raw('COALESCE(SUM(e.net_usd),0) as net'),
+            )
+            ->groupBy('e.state')
             ->get()
             ->keyBy('state');
 
@@ -455,8 +599,7 @@ class AdminDashboardController extends Controller
 
         $rawConversions = $pending + $approved + $rejected;
         if ($rawConversions === 0) {
-            $rawConversions = PprRegistration::where('created_at', '>=', $since)->count()
-                + PpaApplication::where('created_at', '>=', $since)->count();
+            $rawConversions = $this->fallbackConversionCount($campaignType, $from, $to);
         }
 
         $sum = fn (string $col, array $states) => round((float) collect($states)
@@ -475,16 +618,25 @@ class AdminDashboardController extends Controller
         $uniquePct = $clicks > 0 ? round(($uniqueClicks / $clicks) * 100) : 0;
         $costPerApproved = $approved > 0 ? round($billable / $approved, 2) : null;
 
-        $daysSeries = $this->dailySeries($since, $days);
+        $spamTraffic = (int) $this->attributionScoped($campaignType)
+            ->where('attribution_events.created_at', '>=', $from)
+            ->where('attribution_events.created_at', '<=', $to)
+            ->whereIn('attribution_events.fraud_status', self::SPAM_STATUSES)
+            ->selectRaw('COUNT(DISTINCT attribution_events.id) as n')
+            ->value('n');
+
+        $daysSeries = $this->dailySeries($from, $to, $campaignType);
 
         // Group by real columns (ONLY_FULL_GROUP_BY), then coalesce labels in PHP.
-        $byCategory = EarningLedger::query()
-            ->from('earning_ledgers as e')
-            ->leftJoin('attribution_events as a', 'a.id', '=', 'e.attribution_event_id')
-            ->leftJoin('listings as l', 'l.id', '=', 'a.listing_id')
-            ->where('e.created_at', '>=', $since)
-            ->whereIn('e.state', ['approved', 'payable', 'paid'])
-            ->whereNotIn('e.earning_type', ['ref_bonus', 'ref_override'])
+        $byCategoryQuery = $this->ledgerScoped($campaignType, $from, $to)
+            ->whereIn('e.state', ['approved', 'payable', 'paid']);
+        if ($campaignType === 'all') {
+            $byCategoryQuery
+                ->leftJoin('attribution_events as a', 'a.id', '=', 'e.attribution_event_id')
+                ->leftJoin('listings as l', 'l.id', '=', 'a.listing_id');
+        }
+
+        $byCategory = $byCategoryQuery
             ->select(
                 'l.category as listing_category',
                 'e.earning_type',
@@ -511,12 +663,9 @@ class AdminDashboardController extends Controller
             ->values()
             ->all();
 
-        $topEarners = EarningLedger::query()
-            ->from('earning_ledgers as e')
+        $topEarners = $this->ledgerScoped($campaignType, $from, $to)
             ->join('creators as c', 'c.id', '=', 'e.creator_id')
-            ->where('e.created_at', '>=', $since)
             ->whereIn('e.state', ['approved', 'payable', 'paid'])
-            ->whereNotIn('e.earning_type', ['ref_bonus', 'ref_override'])
             ->select('c.handle', DB::raw('COALESCE(SUM(e.net_usd),0) as amount'))
             ->groupBy('c.id', 'c.handle')
             ->orderByDesc('amount')
@@ -543,6 +692,11 @@ class AdminDashboardController extends Controller
 
         return [
             'period_days' => $days,
+            'period_label' => $filters['label'],
+            'range' => $filters['range'],
+            'date_from' => $filters['date_from'],
+            'date_to' => $filters['date_to'],
+            'campaign_type' => $campaignType,
             'timezone' => config('app.timezone', 'UTC'),
             'commission_percent' => round($commission * 100),
             'creator_percent' => round((1 - $commission) * 100),
@@ -554,6 +708,7 @@ class AdminDashboardController extends Controller
                 'approved' => $approved,
                 'pending' => $pending,
                 'rejected' => $rejected,
+                'spam_traffic' => $spamTraffic,
                 'quality_pct' => $quality,
                 'advertiser_billable' => $billable,
                 'platform_commission' => $platformFee > 0 ? $platformFee : round($billable * $commission, 2),
@@ -570,17 +725,159 @@ class AdminDashboardController extends Controller
     }
 
     /**
+     * Attribution events scoped to an optional campaign / pricing filter.
+     */
+    private function attributionScoped(string $campaignType): Builder
+    {
+        $q = AttributionEvent::query()->from('attribution_events');
+
+        if ($campaignType === 'all') {
+            return $q;
+        }
+
+        $q->leftJoin('listings', 'listings.id', '=', 'attribution_events.listing_id')
+            ->leftJoin('programs', 'programs.id', '=', 'listings.program_id');
+
+        $this->applyCampaignTypeConstraint($q, $campaignType, 'programs', 'listings', 'attribution_events');
+
+        return $q;
+    }
+
+    /**
+     * Ledger rows in range, optionally filtered by campaign type.
+     * Always aliases the ledger as `e`. Joins listing/program when filtered.
+     */
+    private function ledgerScoped(string $campaignType, CarbonInterface $from, CarbonInterface $to): Builder
+    {
+        $q = EarningLedger::query()
+            ->from('earning_ledgers as e')
+            ->where('e.created_at', '>=', $from)
+            ->where('e.created_at', '<=', $to)
+            ->whereNotIn('e.earning_type', ['ref_bonus', 'ref_override']);
+
+        if ($campaignType === 'all') {
+            return $q;
+        }
+
+        $q->leftJoin('attribution_events as a', 'a.id', '=', 'e.attribution_event_id')
+            ->leftJoin('listings as l', 'l.id', '=', 'a.listing_id')
+            ->leftJoin('programs as p', 'p.id', '=', 'l.program_id');
+
+        $this->applyCampaignTypeConstraint($q, $campaignType, 'p', 'l', 'a', 'e');
+
+        return $q;
+    }
+
+    /**
+     * Constrain a joined query to PPC / PPR / Jobs / Other.
+     */
+    private function applyCampaignTypeConstraint(
+        Builder $q,
+        string $campaignType,
+        string $programAlias,
+        string $listingAlias,
+        string $eventAlias,
+        ?string $ledgerAlias = null,
+    ): void {
+        if ($campaignType === 'ppc') {
+            $q->where(function (Builder $inner) use ($programAlias, $ledgerAlias) {
+                $inner->where("{$programAlias}.pricing_model", 'ppc');
+                if ($ledgerAlias) {
+                    $inner->orWhere("{$ledgerAlias}.earning_type", 'ppc');
+                }
+            });
+
+            return;
+        }
+
+        if ($campaignType === 'ppr') {
+            $q->where(function (Builder $inner) use ($programAlias, $ledgerAlias) {
+                $inner->where("{$programAlias}.pricing_model", 'ppr');
+                if ($ledgerAlias) {
+                    $inner->orWhere("{$ledgerAlias}.earning_type", 'ppr');
+                }
+            });
+
+            return;
+        }
+
+        if ($campaignType === 'job') {
+            $q->where(function (Builder $inner) use ($programAlias, $listingAlias, $eventAlias) {
+                $inner->where("{$programAlias}.promotion_type", 'job')
+                    ->orWhere("{$listingAlias}.type", 'job')
+                    ->orWhereIn("{$eventAlias}.event_type", ['job_apply', 'job_view', 'job_click'])
+                    ->orWhere(function (Builder $organic) use ($programAlias, $listingAlias) {
+                        $organic->whereNull("{$programAlias}.id")
+                            ->where(function (Builder $row) use ($listingAlias) {
+                                $row->whereNull("{$listingAlias}.id")
+                                    ->orWhere("{$listingAlias}.type", 'job')
+                                    ->orWhereNull("{$listingAlias}.program_id");
+                            });
+                    });
+            });
+
+            return;
+        }
+
+        if ($campaignType === 'other') {
+            $q->where(function (Builder $inner) use ($programAlias, $ledgerAlias) {
+                $inner->whereIn("{$programAlias}.pricing_model", ['ppa', 'ppe'])
+                    ->orWhereIn("{$programAlias}.promotion_type", [
+                        'course',
+                        'tool',
+                        'branding',
+                        'post_promote',
+                        'other',
+                    ]);
+                if ($ledgerAlias) {
+                    $inner->orWhereIn("{$ledgerAlias}.earning_type", ['ppa', 'ppe']);
+                }
+            });
+        }
+    }
+
+    private function fallbackConversionCount(
+        string $campaignType,
+        CarbonInterface $from,
+        CarbonInterface $to,
+    ): int {
+        $ppr = fn () => PprRegistration::query()
+            ->where('created_at', '>=', $from)
+            ->where('created_at', '<=', $to)
+            ->count();
+        $ppa = fn () => PpaApplication::query()
+            ->where('created_at', '>=', $from)
+            ->where('created_at', '<=', $to)
+            ->count();
+
+        return match ($campaignType) {
+            'ppc', 'job' => 0,
+            'ppr' => $ppr(),
+            'other' => $ppa(),
+            default => $ppr() + $ppa(),
+        };
+    }
+
+    /**
      * @return list<array{date: string, label: string, clicks: int, conversions: int}>
      */
-    private function dailySeries(\Carbon\CarbonInterface $since, int $days): array
-    {
+    private function dailySeries(
+        CarbonInterface $from,
+        CarbonInterface $to,
+        string $campaignType,
+    ): array {
         $typed = implode(',', array_fill(0, count(self::CLICK_TYPES), '?'));
+        $eventTypeCol = 'attribution_events.event_type';
+        $createdCol = 'attribution_events.created_at';
 
         // One grouped query gives both the typed-click and the any-event series.
-        $rows = AttributionEvent::query()
-            ->where('created_at', '>=', $since)
+        $rows = $this->attributionScoped($campaignType)
+            ->where($createdCol, '>=', $from)
+            ->where($createdCol, '<=', $to)
             ->selectRaw(
-                "DATE(created_at) as d, COUNT(*) as n, COALESCE(SUM(CASE WHEN event_type IN ($typed) THEN 1 ELSE 0 END), 0) as t",
+                "DATE({$createdCol}) as d,"
+                .' COUNT(DISTINCT attribution_events.id) as n,'
+                ." COALESCE(SUM(CASE WHEN {$eventTypeCol} IN ($typed) THEN 1 ELSE 0 END), 0) as t",
                 self::CLICK_TYPES,
             )
             ->groupBy('d')
@@ -589,50 +886,50 @@ class AdminDashboardController extends Controller
         $hasTyped = $rows->contains(fn ($r) => (int) $r->t > 0);
         $clickRows = $rows->mapWithKeys(fn ($r) => [(string) $r->d => (int) ($hasTyped ? $r->t : $r->n)]);
 
-        $convRows = EarningLedger::query()
-            ->where('created_at', '>=', $since)
-            ->whereNotIn('earning_type', ['ref_bonus', 'ref_override'])
-            ->select(DB::raw('DATE(created_at) as d'), DB::raw('COUNT(*) as n'))
-            ->groupBy('d')
-            ->pluck('n', 'd');
+        $convQuery = $this->ledgerScoped($campaignType, $from, $to)
+            ->select(DB::raw('DATE(e.created_at) as d'), DB::raw('COUNT(DISTINCT e.id) as n'))
+            ->groupBy('d');
+        $convRows = $convQuery->pluck('n', 'd');
 
-        if ($convRows->isEmpty()) {
-            $ppr = PprRegistration::query()
-                ->where('created_at', '>=', $since)
-                ->select(DB::raw('DATE(created_at) as d'), DB::raw('COUNT(*) as n'))
-                ->groupBy('d')
-                ->pluck('n', 'd');
-            $ppa = PpaApplication::query()
-                ->where('created_at', '>=', $since)
-                ->select(DB::raw('DATE(created_at) as d'), DB::raw('COUNT(*) as n'))
-                ->groupBy('d')
-                ->pluck('n', 'd');
+        if ($convRows->isEmpty() && in_array($campaignType, ['all', 'ppr', 'other'], true)) {
             $merged = [];
-            foreach ($ppr as $d => $n) {
-                $merged[$d] = (int) $n;
+            if (in_array($campaignType, ['all', 'ppr'], true)) {
+                $ppr = PprRegistration::query()
+                    ->where('created_at', '>=', $from)
+                    ->where('created_at', '<=', $to)
+                    ->select(DB::raw('DATE(created_at) as d'), DB::raw('COUNT(*) as n'))
+                    ->groupBy('d')
+                    ->pluck('n', 'd');
+                foreach ($ppr as $d => $n) {
+                    $merged[$d] = (int) $n;
+                }
             }
-            foreach ($ppa as $d => $n) {
-                $merged[$d] = ((int) ($merged[$d] ?? 0)) + (int) $n;
+            if (in_array($campaignType, ['all', 'other'], true)) {
+                $ppa = PpaApplication::query()
+                    ->where('created_at', '>=', $from)
+                    ->where('created_at', '<=', $to)
+                    ->select(DB::raw('DATE(created_at) as d'), DB::raw('COUNT(*) as n'))
+                    ->groupBy('d')
+                    ->pluck('n', 'd');
+                foreach ($ppa as $d => $n) {
+                    $merged[$d] = ((int) ($merged[$d] ?? 0)) + (int) $n;
+                }
             }
             $convRows = collect($merged);
         }
 
         $out = [];
-        for ($i = $days - 1; $i >= 0; $i--) {
-            $day = now()->subDays($i)->startOfDay();
-            $key = $day->toDateString();
+        $cursor = $from->copy()->startOfDay();
+        $end = $to->copy()->startOfDay();
+        while ($cursor->lte($end)) {
+            $key = $cursor->toDateString();
             $out[] = [
                 'date' => $key,
-                'label' => $day->format('d M'),
+                'label' => $cursor->format('d M'),
                 'clicks' => (int) ($clickRows[$key] ?? 0),
                 'conversions' => (int) ($convRows[$key] ?? 0),
             ];
-        }
-
-        return $out;
-    }
-
-    /**
+            $cursor->addDay();
      * Like safeCount() but for a query that returns a row (null if the table/migration is missing).
      */
     private function safeRow(callable $fn): mixed

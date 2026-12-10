@@ -2,13 +2,20 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { adminActivity, CAMPAIGN_TYPES } from "@/lib/api/admin";
+import {
+  adminActivity,
+  adminJobConversionDetail,
+  CAMPAIGN_TYPES,
+} from "@/lib/api/admin";
 import { formatMoney } from "@/lib/money";
 import { adminUserPath } from "@/lib/staticExport";
 import AdminDetailDrawer from "@/components/admin/AdminDetailDrawer";
 import AdminConversionDetail, {
   type ConversionDetailRow,
 } from "@/components/admin/details/AdminConversionDetail";
+import AdminJobConversionDetail, {
+  type JobConversionDetail,
+} from "@/components/admin/details/AdminJobConversionDetail";
 import AdminPartnerDetail from "@/components/admin/details/AdminPartnerDetail";
 import AdminCampaignDetail from "@/components/admin/details/AdminCampaignDetail";
 
@@ -35,6 +42,17 @@ type ClickRow = {
   created_at?: string;
   geo_country?: string | null;
   source?: string | null;
+  partner_type?: "creator" | "publisher" | string;
+  partner_name?: string | null;
+  partner_email?: string | null;
+  partner_handle?: string | null;
+  partner_code?: string | null;
+  record_kind?: string;
+  campaign_title?: string | null;
+  status?: string;
+  destination?: string | null;
+  publisher_id?: number;
+  tracking_id?: string | null;
   meta?: {
     title?: string;
     clicked_at?: string;
@@ -42,6 +60,7 @@ type ClickRow = {
     reference_id?: string;
     source?: string;
     category?: string;
+    destination?: string;
   };
   creator_id?: number;
   user_id?: number;
@@ -68,42 +87,57 @@ type ClickRow = {
     earning_type: string;
   } | null;
   email?: string;
-  status?: string;
   listing?: { title?: string } | null;
   creator?: {
     handle?: string;
     user?: { id?: number; name?: string; email?: string; public_code?: string } | null;
   } | null;
-};
-
-type UserClickRow = {
-  creator_id: number;
-  user_id?: number;
-  creator_name?: string;
-  creator_email?: string;
-  creator_handle?: string;
-  public_code?: string;
-  clicks: number | string;
-  counted_clicks: number | string;
-  duplicate_clicks: number | string;
-  last_click_at?: string;
-  running_campaign_count?: number;
-  running_campaigns?: Array<{ id: number; title: string }>;
-  creator?: {
-    handle?: string;
-    user?: { id?: number; name?: string; email?: string; public_code?: string } | null;
+  publisher?: {
+    id: number;
+    code?: string | null;
+    display_name?: string | null;
+    username?: string | null;
   } | null;
 };
 
-type Panel = "clicks" | "users" | "signups";
+type JobClickRow = {
+  job_key: string;
+  listing_id?: number | null;
+  program_id?: number | null;
+  job_title: string;
+  company_name?: string | null;
+  campaign_title?: string | null;
+  promotion_type?: string | null;
+  pricing_model?: string | null;
+  work_category?: string | null;
+  clicks: number;
+  counted_clicks: number;
+  duplicate_clicks: number;
+  conversions: number;
+  conversion_rate: number;
+  creators: number;
+  earned_usd: number;
+  gross_usd: number;
+  last_click_at?: string | null;
+};
+
+type Panel =
+  | "conversions"
+  | "jobs"
+  | "creator_clicks"
+  | "publisher_clicks"
+  | "signups";
 type SortKey = "date_desc" | "date_asc" | "earning_desc" | "earning_asc";
+type PartnerFilter = "all" | "creator" | "publisher";
 
 export default function AdminActivityPage() {
-  const [panel, setPanel] = useState<Panel>("clicks");
+  const [panel, setPanel] = useState<Panel>("conversions");
+  const [partnerFilter, setPartnerFilter] = useState<PartnerFilter>("all");
   const [fraudFilter, setFraudFilter] = useState("");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [creatorIdFilter, setCreatorIdFilter] = useState("");
+  const [jobKeyFilter, setJobKeyFilter] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [earning, setEarning] = useState("");
@@ -111,14 +145,17 @@ export default function AdminActivityPage() {
   const [sort, setSort] = useState<SortKey>("date_desc");
   const [userId, setUserId] = useState<number | null>(null);
   const [userName, setUserName] = useState("");
-  const [rows, setRows] = useState<Array<ClickRow | UserClickRow>>([]);
+  const [rows, setRows] = useState<Array<ClickRow | JobClickRow>>([]);
   const [page, setPage] = useState(1);
   const [lastPage, setLastPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const [jobDetail, setJobDetail] = useState<JobConversionDetail | null>(null);
+  const [jobDetailLoading, setJobDetailLoading] = useState(false);
   const [detail, setDetail] = useState<
+    | { kind: "job"; jobKey: string }
     | { kind: "conv"; row: ConversionDetailRow }
     | { kind: "partner"; id: number }
     | { kind: "campaign"; id: number }
@@ -129,14 +166,54 @@ export default function AdminActivityPage() {
     const params = new URLSearchParams(window.location.search);
     const panelParam = params.get("panel");
     const fraud = params.get("fraud");
-    if (panelParam === "clicks" || panelParam === "users" || panelParam === "signups") {
+    const partner = params.get("partner");
+    if (
+      panelParam === "jobs" ||
+      panelParam === "conversions" ||
+      panelParam === "creator_clicks" ||
+      panelParam === "publisher_clicks" ||
+      panelParam === "signups"
+    ) {
       setPanel(panelParam);
+    } else if (panelParam === "clicks") {
+      setPanel("creator_clicks");
+    } else if (panelParam === "users") {
+      setPanel("creator_clicks");
+    }
+    if (partner === "creator" || partner === "publisher" || partner === "all") {
+      setPartnerFilter(partner);
     }
     if (fraud === "dedup" || fraud === "clean" || fraud === "self_click" || fraud === "trial") {
       setFraudFilter(fraud);
-      setPanel("clicks");
+      setPanel("creator_clicks");
     }
   }, []);
+
+  useEffect(() => {
+    if (detail?.kind !== "job") {
+      setJobDetail(null);
+      return;
+    }
+    let cancelled = false;
+    setJobDetailLoading(true);
+    adminJobConversionDetail({
+      job_key: detail.jobKey,
+      date_from: dateFrom || undefined,
+      date_to: dateTo || undefined,
+    })
+      .then((res) => {
+        if (!cancelled) setJobDetail(res);
+      })
+      .catch(() => {
+        if (!cancelled) setJobDetail(null);
+      })
+      .finally(() => {
+        if (!cancelled) setJobDetailLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [detail, dateFrom, dateTo]);
 
   useEffect(() => {
     const handle = window.setTimeout(() => {
@@ -152,26 +229,56 @@ export default function AdminActivityPage() {
     setError("");
     const type = panel === "signups" ? "signups" : "clicks";
     const creatorIdNum = Number(creatorIdFilter);
+    const clickLike =
+      panel === "creator_clicks" || panel === "publisher_clicks";
     adminActivity({
       type,
-      view: panel === "users" ? "users" : undefined,
+      view:
+        panel === "jobs"
+          ? "jobs"
+          : panel === "conversions"
+            ? "conversions"
+            : panel === "publisher_clicks"
+              ? "publisher_clicks"
+              : panel === "creator_clicks"
+                ? "creator_clicks"
+                : undefined,
+      partner: panel === "conversions" ? partnerFilter : undefined,
       page,
-      fraud_status: panel === "clicks" ? fraudFilter || undefined : undefined,
-      user_id: panel === "clicks" && userId ? userId : undefined,
+      fraud_status:
+        panel === "creator_clicks" || panel === "jobs"
+          ? fraudFilter || undefined
+          : undefined,
+      user_id: panel === "creator_clicks" && userId ? userId : undefined,
       creator_id:
-        panel === "clicks" && Number.isFinite(creatorIdNum) && creatorIdNum > 0
+        panel === "creator_clicks" &&
+        Number.isFinite(creatorIdNum) &&
+        creatorIdNum > 0
           ? creatorIdNum
           : undefined,
+      job_key:
+        panel === "creator_clicks" && jobKeyFilter ? jobKeyFilter : undefined,
       search: query || undefined,
       date_from: dateFrom || undefined,
       date_to: dateTo || undefined,
-      earning: panel === "clicks" ? earning || undefined : undefined,
-      category: panel === "clicks" ? category || undefined : undefined,
-      sort: panel === "clicks" ? sort : undefined,
+      earning:
+        panel === "creator_clicks" || panel === "conversions"
+          ? earning || undefined
+          : undefined,
+      category:
+        panel === "creator_clicks" ||
+        panel === "jobs" ||
+        panel === "conversions"
+          ? category || undefined
+          : undefined,
+      sort:
+        panel === "creator_clicks" || panel === "conversions"
+          ? sort
+          : undefined,
     })
       .then(({ data, meta }) => {
         if (cancelled) return;
-        setRows(data as Array<ClickRow | UserClickRow>);
+        setRows(data as Array<ClickRow | JobClickRow>);
         setLastPage(Number(meta.last_page ?? 1));
         setTotal(Number(meta.total ?? 0));
       })
@@ -189,11 +296,13 @@ export default function AdminActivityPage() {
     };
   }, [
     panel,
+    partnerFilter,
     page,
     fraudFilter,
     userId,
     query,
     creatorIdFilter,
+    jobKeyFilter,
     dateFrom,
     dateTo,
     earning,
@@ -205,7 +314,7 @@ export default function AdminActivityPage() {
   const openUser = (id: number, name: string) => {
     setUserId(id);
     setUserName(name);
-    setPanel("clicks");
+    setPanel("creator_clicks");
     setPage(1);
   };
 
@@ -222,11 +331,8 @@ export default function AdminActivityPage() {
         <div>
           <h1 className="text-2xl font-bold">Conversions</h1>
           <p className="mt-1 text-sm text-[#98a6b8]">
-            Click a row for the Control Room detail drawer — path, KPIs, partner and campaign.
-          </p>
-          <p className="mt-1 text-sm text-slate-400">
-            Creator name, IDs, click, running campaign, duplicate status, and earnings — filter by
-            name/id, date, earning, or work category.
+            Full conversion records first. Creator and publisher clicks are
+            separate so you can see whose traffic each row belongs to.
           </p>
         </div>
         <button
@@ -241,8 +347,10 @@ export default function AdminActivityPage() {
       <div className="mt-6 flex flex-wrap gap-2">
         {(
           [
-            ["clicks", "All clicks"],
-            ["users", "By user"],
+            ["conversions", "Conversions"],
+            ["jobs", "By job / campaign"],
+            ["creator_clicks", "Creator clicks"],
+            ["publisher_clicks", "Publisher clicks"],
             ["signups", "PPR signups"],
           ] as const
         ).map(([id, label]) => (
@@ -251,6 +359,8 @@ export default function AdminActivityPage() {
             type="button"
             onClick={() => {
               setPanel(id);
+              setJobKeyFilter("");
+              setUserId(null);
               setPage(1);
             }}
             className={`rounded-lg px-4 py-2 text-sm font-semibold ${
@@ -275,19 +385,37 @@ export default function AdminActivityPage() {
             className="mt-1 w-full rounded-lg border border-white/15 bg-black/20 px-3 py-2 text-sm"
           />
         </label>
-        <label className="block text-xs text-slate-400">
-          Creator ID
-          <input
-            value={creatorIdFilter}
-            onChange={(e) => {
-              setCreatorIdFilter(e.target.value.replace(/[^\d]/g, ""));
-              setPage(1);
-            }}
-            placeholder="e.g. 12"
-            inputMode="numeric"
-            className="mt-1 w-full rounded-lg border border-white/15 bg-black/20 px-3 py-2 text-sm"
-          />
-        </label>
+        {panel === "creator_clicks" ? (
+          <label className="block text-xs text-slate-400">
+            Creator ID
+            <input
+              value={creatorIdFilter}
+              onChange={(e) => {
+                setCreatorIdFilter(e.target.value.replace(/[^\d]/g, ""));
+                setPage(1);
+              }}
+              placeholder="e.g. 12"
+              inputMode="numeric"
+              className="mt-1 w-full rounded-lg border border-white/15 bg-black/20 px-3 py-2 text-sm"
+            />
+          </label>
+        ) : null}
+        {panel === "conversions" ? (
+          <label className="block text-xs text-slate-400">
+            Partner
+            <select
+              value={partnerFilter}
+              onChange={(e) => {
+                setPartnerFilter(e.target.value as PartnerFilter);
+                setPage(1);
+              }}
+              className="mt-1 w-full rounded-lg border border-white/15 bg-black/20 px-3 py-2 text-sm"
+            >
+              <option value="all">Creator conversions</option>
+              <option value="publisher">Publisher conversions</option>
+            </select>
+          </label>
+        ) : null}
         <label className="block text-xs text-slate-400">
           From date
           <input
@@ -312,27 +440,49 @@ export default function AdminActivityPage() {
             className="mt-1 w-full rounded-lg border border-white/15 bg-black/20 px-3 py-2 text-sm"
           />
         </label>
-        {panel === "clicks" ? (
+        {panel === "creator_clicks" ||
+        panel === "jobs" ||
+        panel === "conversions" ? (
           <>
-            <label className="block text-xs text-slate-400">
-              Earnings
-              <select
-                value={earning}
-                onChange={(e) => {
-                  setEarning(e.target.value);
-                  setPage(1);
-                }}
-                className="mt-1 w-full rounded-lg border border-white/15 bg-black/20 px-3 py-2 text-sm"
-              >
-                <option value="">All earnings</option>
-                <option value="with">With earning</option>
-                <option value="without">No earning</option>
-                <option value="pending">Pending</option>
-                <option value="approved">Approved</option>
-                <option value="payable">Payable</option>
-                <option value="paid">Paid</option>
-              </select>
-            </label>
+            {panel === "creator_clicks" || panel === "conversions" ? (
+              <>
+                <label className="block text-xs text-slate-400">
+                  Earnings
+                  <select
+                    value={earning}
+                    onChange={(e) => {
+                      setEarning(e.target.value);
+                      setPage(1);
+                    }}
+                    className="mt-1 w-full rounded-lg border border-white/15 bg-black/20 px-3 py-2 text-sm"
+                  >
+                    <option value="">All earnings</option>
+                    <option value="with">With earning</option>
+                    <option value="without">No earning</option>
+                    <option value="pending">Pending</option>
+                    <option value="approved">Approved</option>
+                    <option value="payable">Payable</option>
+                    <option value="paid">Paid</option>
+                  </select>
+                </label>
+                <label className="block text-xs text-slate-400">
+                  Sort
+                  <select
+                    value={sort}
+                    onChange={(e) => {
+                      setSort(e.target.value as SortKey);
+                      setPage(1);
+                    }}
+                    className="mt-1 w-full rounded-lg border border-white/15 bg-black/20 px-3 py-2 text-sm"
+                  >
+                    <option value="date_desc">Newest first</option>
+                    <option value="date_asc">Oldest first</option>
+                    <option value="earning_desc">Highest earning</option>
+                    <option value="earning_asc">Lowest earning</option>
+                  </select>
+                </label>
+              </>
+            ) : null}
             <label className="block text-xs text-slate-400">
               Work category
               <select
@@ -351,47 +501,33 @@ export default function AdminActivityPage() {
                 ))}
               </select>
             </label>
-            <label className="block text-xs text-slate-400">
-              Sort
-              <select
-                value={sort}
-                onChange={(e) => {
-                  setSort(e.target.value as SortKey);
-                  setPage(1);
-                }}
-                className="mt-1 w-full rounded-lg border border-white/15 bg-black/20 px-3 py-2 text-sm"
-              >
-                <option value="date_desc">Newest first</option>
-                <option value="date_asc">Oldest first</option>
-                <option value="earning_desc">Highest earning</option>
-                <option value="earning_asc">Lowest earning</option>
-              </select>
-            </label>
-            <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-4">
-              {[
-                { id: "", label: "All clicks" },
-                { id: "dedup", label: "Duplicates" },
-                { id: "clean", label: "Clean" },
-                { id: "self_click", label: "Self-click" },
-                { id: "trial", label: "Trial" },
-              ].map((f) => (
-                <button
-                  key={f.id || "all"}
-                  type="button"
-                  onClick={() => {
-                    setFraudFilter(f.id);
-                    setPage(1);
-                  }}
-                  className={`rounded-lg px-3 py-2 text-xs font-semibold ${
-                    fraudFilter === f.id
-                      ? "bg-amber-500 text-zinc-950"
-                      : "border border-white/20 text-slate-300"
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
+            {panel === "creator_clicks" || panel === "jobs" ? (
+              <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-4">
+                {[
+                  { id: "", label: "All clicks" },
+                  { id: "dedup", label: "Duplicates" },
+                  { id: "clean", label: "Clean" },
+                  { id: "self_click", label: "Self-click" },
+                  { id: "trial", label: "Trial" },
+                ].map((f) => (
+                  <button
+                    key={f.id || "all"}
+                    type="button"
+                    onClick={() => {
+                      setFraudFilter(f.id);
+                      setPage(1);
+                    }}
+                    className={`rounded-lg px-3 py-2 text-xs font-semibold ${
+                      fraudFilter === f.id
+                        ? "bg-amber-500 text-zinc-950"
+                        : "border border-white/20 text-slate-300"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </>
         ) : null}
         <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-4">
@@ -414,8 +550,10 @@ export default function AdminActivityPage() {
               setCategory("");
               setSort("date_desc");
               setFraudFilter("");
+              setPartnerFilter("all");
               setUserId(null);
               setUserName("");
+              setJobKeyFilter("");
               setPage(1);
             }}
           >
@@ -424,9 +562,9 @@ export default function AdminActivityPage() {
         </div>
       </form>
 
-      {panel === "clicks" && userId ? (
+      {panel === "creator_clicks" && userId ? (
         <p className="mt-4 text-sm text-amber-200">
-          Clicks for {userName || `user #${userId}`}
+          Creator clicks for {userName || `user #${userId}`}
           <button
             type="button"
             className="ml-3 underline"
@@ -436,88 +574,233 @@ export default function AdminActivityPage() {
               setPage(1);
             }}
           >
-            Show every user
+            Show every creator
+          </button>
+        </p>
+      ) : null}
+
+      {panel === "creator_clicks" && jobKeyFilter ? (
+        <p className="mt-4 text-sm text-amber-200">
+          Raw clicks for job <span className="font-mono">{jobKeyFilter}</span>
+          <button
+            type="button"
+            className="ml-3 underline"
+            onClick={() => {
+              setJobKeyFilter("");
+              setPanel("jobs");
+              setPage(1);
+            }}
+          >
+            Back to jobs
           </button>
         </p>
       ) : null}
 
       <p className="mt-4 text-sm text-slate-400">
-        {loading ? "Loading…" : `${total} ${panel === "users" ? "users with clicks" : "records"}`}
+        {loading
+          ? "Loading…"
+          : `${total} ${
+              panel === "jobs"
+                ? "jobs / campaigns"
+                : panel === "conversions"
+                  ? "conversion records"
+                  : panel === "publisher_clicks"
+                    ? "publisher clicks"
+                    : panel === "creator_clicks"
+                      ? "creator clicks"
+                      : "records"
+            }`}
       </p>
       {error ? <p className="mt-2 text-sm text-rose-300">{error}</p> : null}
 
-      {panel === "users" ? (
+      {panel === "jobs" ? (
         <div className="mt-4 overflow-x-auto rounded-xl border border-white/10">
-          <table className="w-full min-w-[880px] text-left text-sm">
+          <table className="w-full min-w-[1100px] text-left text-sm">
             <thead className="bg-white/5 text-xs uppercase text-slate-400">
               <tr>
-                <th className="px-4 py-3">Creator</th>
-                <th className="px-4 py-3">ID</th>
-                <th className="px-4 py-3">Clicks</th>
-                <th className="px-4 py-3">Counted</th>
-                <th className="px-4 py-3">Duplicates</th>
-                <th className="px-4 py-3">Running campaigns</th>
-                <th className="px-4 py-3">Last click</th>
-                <th className="px-4 py-3" />
+                <th className="px-4 py-3">Job</th>
+                <th className="px-4 py-3">Campaign</th>
+                <th className="px-4 py-3 text-right">Clicks</th>
+                <th className="px-4 py-3 text-right">Counted</th>
+                <th className="px-4 py-3 text-right">Conversions</th>
+                <th className="px-4 py-3 text-right">Conv. %</th>
+                <th className="px-4 py-3 text-right">Earned</th>
+                <th className="px-4 py-3 text-right">Creators</th>
+                <th className="px-4 py-3">Last activity</th>
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-6 text-slate-500">
-                    No clicks yet. Open a share link (`/go/?code=…&ref=…`) or view/apply a job while
-                    logged in as a creator.
+                  <td colSpan={9} className="px-4 py-6 text-slate-500">
+                    No job / campaign traffic yet.
                   </td>
                 </tr>
               ) : (
-                (rows as UserClickRow[]).map((row) => {
-                  const name =
+                (rows as JobClickRow[]).map((row) => (
+                  <tr
+                    key={row.job_key}
+                    className="cursor-pointer border-t border-white/10 align-top hover:bg-[#0b131d]"
+                    onClick={() => setDetail({ kind: "job", jobKey: row.job_key })}
+                  >
+                    <td className="px-4 py-3">
+                      <div className="font-semibold text-[#8bb7ec]">
+                        {row.job_title}
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        {row.company_name || "—"}
+                        {row.work_category ? ` · ${row.work_category}` : ""}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-xs">
+                      <div className="font-semibold text-zinc-200">
+                        {row.campaign_title || "Organic / XML"}
+                      </div>
+                      <div className="text-slate-400">
+                        {[row.pricing_model, row.promotion_type]
+                          .filter(Boolean)
+                          .join(" · ") || "—"}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-right font-semibold tabular-nums">
+                      {row.clicks.toLocaleString()}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-slate-300">
+                      {row.counted_clicks.toLocaleString()}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      {row.conversions.toLocaleString()}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-slate-300">
+                      {row.conversion_rate}%
+                    </td>
+                    <td className="px-4 py-3 text-right font-semibold tabular-nums text-emerald-300">
+                      {formatMoney(row.earned_usd, "USD")}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      {row.creators.toLocaleString()}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-400">
+                      {formatClickTime(row.last_click_at || undefined)}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : panel === "conversions" ? (
+        <div className="mt-4 overflow-x-auto rounded-xl border border-white/10">
+          <table className="w-full min-w-[1100px] text-left text-sm">
+            <thead className="bg-white/5 text-xs uppercase text-slate-400">
+              <tr>
+                <th className="px-4 py-3">Conversion</th>
+                <th className="px-4 py-3">Campaign</th>
+                <th className="px-4 py-3">Type</th>
+                <th className="px-4 py-3">Status / earning</th>
+                <th className="px-4 py-3">Partner</th>
+                <th className="px-4 py-3">When / IP</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-6 text-slate-500">
+                    No conversion records yet. Applies, PPR/PPA, and publisher
+                    conversions appear here — not raw click lists.
+                  </td>
+                </tr>
+              ) : (
+                (rows as ClickRow[]).map((row) => {
+                  const isPublisher = row.partner_type === "publisher";
+                  const partnerName =
+                    row.partner_name ||
                     row.creator_name ||
+                    row.publisher?.display_name ||
                     row.creator?.user?.name ||
-                    row.creator_email ||
-                    (row.creator_handle ? `@${row.creator_handle}` : `Creator #${row.creator_id}`);
-                  const code =
-                    row.public_code || row.creator?.user?.public_code || "—";
+                    (isPublisher ? "Publisher" : "Creator");
                   const uid = row.user_id || row.creator?.user?.id;
                   return (
-                    <tr key={row.creator_id} className="border-t border-white/10 align-top">
+                    <tr
+                      key={`${row.partner_type || "c"}-${row.id}`}
+                      className="cursor-pointer border-t border-white/10 align-top hover:bg-[#0b131d]"
+                      onClick={() => {
+                        if (!isPublisher) setDetail({ kind: "conv", row });
+                      }}
+                    >
                       <td className="px-4 py-3">
-                        <span className="font-semibold">{name}</span>
-                        <span className="block text-xs text-slate-400">
-                          {row.creator_email || row.creator?.user?.email || "—"}
-                          {row.creator_handle ? ` · @${row.creator_handle}` : ""}
-                        </span>
+                        <div className="font-semibold text-zinc-100">
+                          {row.job_title || row.listing?.title || row.meta?.title || "Conversion"}
+                        </div>
+                        <div className="text-xs text-slate-400">
+                          #{row.id}
+                          {row.company_name ? ` · ${row.company_name}` : ""}
+                          {row.work_category ? ` · ${row.work_category}` : ""}
+                        </div>
                       </td>
                       <td className="px-4 py-3 text-xs">
-                        <div>User #{uid ?? "—"}</div>
-                        <div>Creator #{row.creator_id}</div>
-                        <div className="text-amber-200">{code}</div>
+                        <div className="font-semibold text-zinc-200">
+                          {row.campaign_title ||
+                            row.running_campaign?.title ||
+                            (isPublisher ? "Publisher share" : "Organic / XML")}
+                        </div>
+                        {row.running_campaign?.pricing_model ? (
+                          <div className="text-slate-400">
+                            {String(row.running_campaign.pricing_model).toUpperCase()}
+                          </div>
+                        ) : null}
                       </td>
-                      <td className="px-4 py-3 font-semibold">{Number(row.clicks)}</td>
-                      <td className="px-4 py-3">{Number(row.counted_clicks)}</td>
-                      <td className="px-4 py-3 text-amber-300">
-                        {Number(row.duplicate_clicks)}
+                      <td className="px-4 py-3 text-xs uppercase text-slate-300">
+                        {row.event_type || "—"}
                       </td>
-                      <td className="px-4 py-3 text-xs text-slate-300">
-                        {row.running_campaign_count
-                          ? (row.running_campaigns ?? [])
-                              .map((c) => c.title)
-                              .join(", ")
-                          : "—"}
+                      <td className="px-4 py-3 text-xs">
+                        {row.earning ? (
+                          <>
+                            <div className="font-semibold text-emerald-300">
+                              {formatMoney(row.earning.net_usd, "USD")}
+                            </div>
+                            <div className="text-slate-400">
+                              {row.earning.earning_type} · {row.earning.state}
+                            </div>
+                          </>
+                        ) : (
+                          <div className="text-slate-300">
+                            {row.status || row.fraud_status || "—"}
+                          </div>
+                        )}
                       </td>
-                      <td className="px-4 py-3 text-slate-300">
-                        {formatClickTime(row.last_click_at)}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        {uid ? (
+                      <td className="px-4 py-3 text-xs">
+                        <span
+                          className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                            isPublisher
+                              ? "bg-sky-500/20 text-sky-300"
+                              : "bg-violet-500/20 text-violet-300"
+                          }`}
+                        >
+                          {isPublisher ? "Publisher" : "Creator"}
+                        </span>
+                        <div className="mt-1 font-semibold text-[#8bb7ec]">
+                          {partnerName}
+                        </div>
+                        <div className="text-slate-400">
+                          {row.partner_email || row.creator_email || "—"}
+                        </div>
+                        {uid && !isPublisher ? (
                           <button
                             type="button"
-                            onClick={() => openUser(uid, name)}
-                            className="text-xs font-semibold text-purple-300"
+                            className="mt-1 text-purple-300 underline"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDetail({ kind: "partner", id: uid });
+                            }}
                           >
-                            View clicks
+                            Profile
                           </button>
                         ) : null}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-slate-400">
+                        <div>{formatClickTime(row.created_at)}</div>
+                        <div>IP {row.ip_address || "none"}</div>
                       </td>
                     </tr>
                   );
@@ -526,7 +809,7 @@ export default function AdminActivityPage() {
             </tbody>
           </table>
         </div>
-      ) : panel === "clicks" ? (
+      ) : panel === "creator_clicks" ? (
         <div className="mt-4 overflow-x-auto rounded-xl border border-white/10">
           <table className="w-full min-w-[1100px] text-left text-sm">
             <thead className="bg-white/5 text-xs uppercase text-slate-400">
@@ -545,9 +828,8 @@ export default function AdminActivityPage() {
               {rows.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-4 py-6 text-slate-500">
-                    No activity yet. Clicks are stored when someone opens a creator share link, or
-                    when a logged-in creator uses View / Apply / Copy link on Opportunities or
-                    Campaigns.
+                    No creator clicks yet. These are AttributionEvent rows from
+                    creator share / tracking links.
                   </td>
                 </tr>
               ) : (
@@ -569,9 +851,12 @@ export default function AdminActivityPage() {
                       onClick={() => setDetail({ kind: "conv", row })}
                     >
                       <td className="px-4 py-3">
+                        <span className="mb-1 inline-block rounded bg-violet-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-violet-300">
+                          Creator
+                        </span>
                         <button
                           type="button"
-                          className="text-left font-semibold text-[#8bb7ec]"
+                          className="block text-left font-semibold text-[#8bb7ec]"
                           onClick={(e) => {
                             e.stopPropagation();
                             if (uid) setDetail({ kind: "partner", id: uid });
@@ -647,11 +932,6 @@ export default function AdminActivityPage() {
                           )}
                         </div>
                         <div className="text-slate-500">{row.fraud_status || "—"}</div>
-                        {row.meta?.duplicate_of_event_id ? (
-                          <div className="text-amber-200">
-                            of #{row.meta.duplicate_of_event_id}
-                          </div>
-                        ) : null}
                       </td>
                       <td className="px-4 py-3 text-xs">
                         {row.earning ? (
@@ -675,6 +955,84 @@ export default function AdminActivityPage() {
                     </tr>
                   );
                 })
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : panel === "publisher_clicks" ? (
+        <div className="mt-4 overflow-x-auto rounded-xl border border-white/10">
+          <table className="w-full min-w-[1000px] text-left text-sm">
+            <thead className="bg-white/5 text-xs uppercase text-slate-400">
+              <tr>
+                <th className="px-4 py-3">Publisher</th>
+                <th className="px-4 py-3">Click / job</th>
+                <th className="px-4 py-3">Campaign</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">When / IP</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-6 text-slate-500">
+                    No publisher clicks yet. These come from network member /
+                    publisher share links (`member_activity_events`).
+                  </td>
+                </tr>
+              ) : (
+                (rows as ClickRow[]).map((row) => (
+                  <tr
+                    key={`pub-${row.id}`}
+                    className="border-t border-white/10 align-top"
+                  >
+                    <td className="px-4 py-3">
+                      <span className="mb-1 inline-block rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-sky-300">
+                        Publisher
+                      </span>
+                      <div className="font-semibold text-[#8bb7ec]">
+                        {row.partner_name ||
+                          row.publisher?.display_name ||
+                          row.publisher?.username ||
+                          "Publisher"}
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        {row.partner_email || "—"}
+                        {row.publisher_id ? ` · PUB-${row.publisher_id}` : ""}
+                        {row.partner_code ? ` · ${row.partner_code}` : ""}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="font-semibold text-zinc-100">
+                        {row.job_title || row.meta?.title || "Link"}
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        {row.event_type}
+                        {row.tracking_id ? ` · ${row.tracking_id}` : ""}
+                      </div>
+                      {row.destination || row.meta?.destination ? (
+                        <div className="mt-1 max-w-xs truncate text-[11px] text-slate-500">
+                          {row.destination || row.meta?.destination}
+                        </div>
+                      ) : null}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-300">
+                      {row.campaign_title || "Publisher share"}
+                    </td>
+                    <td className="px-4 py-3 text-xs">
+                      <div
+                        className={
+                          row.is_counted ? "text-emerald-400" : "text-slate-400"
+                        }
+                      >
+                        {row.status || row.fraud_status || "—"}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-400">
+                      <div>{formatClickTime(row.created_at)}</div>
+                      <div>IP {row.ip_address || "none"}</div>
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
@@ -723,6 +1081,20 @@ export default function AdminActivityPage() {
       ) : null}
 
       <AdminDetailDrawer open={!!detail} onClose={() => setDetail(null)}>
+        {detail?.kind === "job" ? (
+          <AdminJobConversionDetail
+            data={jobDetail}
+            loading={jobDetailLoading}
+            onOpenPartner={(id) => setDetail({ kind: "partner", id })}
+            onOpenCampaign={(id) => setDetail({ kind: "campaign", id })}
+            onViewClicks={(jobKey) => {
+              setJobKeyFilter(jobKey);
+              setPanel("creator_clicks");
+              setPage(1);
+              setDetail(null);
+            }}
+          />
+        ) : null}
         {detail?.kind === "conv" ? (
           <AdminConversionDetail
             row={detail.row}

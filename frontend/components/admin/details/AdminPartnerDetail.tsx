@@ -249,7 +249,7 @@ export default function AdminPartnerDetail({
           Full detail →
         </Link>
         <Link
-          href={adminPath("/admin/activity/?panel=clicks")}
+          href={adminPath("/admin/activity/?panel=creator_clicks")}
           className="inline-flex items-center rounded-lg border border-[#24303f] bg-[#101925] px-3.5 py-2 text-sm font-semibold text-[#98a6b8] hover:text-[#ecf0f5]"
         >
           Conversions

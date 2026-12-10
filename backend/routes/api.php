@@ -209,9 +209,9 @@ Route::prefix('v1')->group(function () {
 
         // Pending (unverified) creators can onboard and read notifications, nothing else.
         Route::middleware('account.approved:creator')->group(function () {
-            Route::get('/creator/dashboard', [DashboardController::class, 'show']);
+        Route::get('/creator/dashboard', [DashboardController::class, 'show']);
             Route::get('/creator/clicks', [DashboardController::class, 'clicks']);
-            Route::get('/creator/earnings', [DashboardController::class, 'earnings']);
+        Route::get('/creator/earnings', [DashboardController::class, 'earnings']);
             Route::get('/creator/wallet', [CreatorWalletController::class, 'show']);
             Route::get('/creator/wallet/statement', [CreatorWithdrawalController::class, 'statement']);
             Route::get('/creator/withdrawals', [CreatorWithdrawalController::class, 'index']);
@@ -234,7 +234,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/creator/preferred-jobs', [CreatorJobPreferenceController::class, 'preferredJobs']);
             Route::get('/creator/listings', [CreatorListingController::class, 'index']);
             Route::patch('/creator/listings/{listing}', [CreatorListingController::class, 'update']);
-            Route::get('/creator/listings/{listing}/track-link', [TrackingLinkController::class, 'show']);
+        Route::get('/creator/listings/{listing}/track-link', [TrackingLinkController::class, 'show']);
             Route::post('/creator/job-activity', [JobActivityController::class, 'store']);
             Route::get('/creator/campaigns', [CreatorProgramController::class, 'index']);
             Route::post('/creator/campaigns/{program}/opt-in', [CreatorProgramController::class, 'optIn']);
