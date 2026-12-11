@@ -930,6 +930,12 @@ class AdminDashboardController extends Controller
                 'conversions' => (int) ($convRows[$key] ?? 0),
             ];
             $cursor->addDay();
+        }
+
+        return $out;
+    }
+
+    /**
      * Like safeCount() but for a query that returns a row (null if the table/migration is missing).
      */
     private function safeRow(callable $fn): mixed
