@@ -9,6 +9,7 @@ import {
   adminListJobMasters,
   type JobMasterAdminRow,
 } from "@/lib/api/admin";
+import AdminExportButtons from "@/components/admin/AdminExportButtons";
 
 export default function AdminJobMastersPage() {
   const [type, setType] = useState<string>("category");
@@ -56,10 +57,40 @@ export default function AdminJobMastersPage() {
 
   return (
     <>
-      <h1 className="text-2xl font-bold">Job filter masters</h1>
-      <p className="mt-1 text-sm text-slate-400">
-        Manage countries, states, cities, categories, and other filters stored in the database.
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">Job filter masters</h1>
+          <p className="mt-1 text-sm text-slate-400">
+            Manage countries, states, cities, categories, and other filters stored in the database.
+          </p>
+        </div>
+        <AdminExportButtons
+          filename={`job-masters-${type}`}
+          columns={[
+            { key: "id", label: "ID", value: (r) => r.id },
+            { key: "type", label: "Type", value: (r) => r.type },
+            { key: "name", label: "Name", value: (r) => r.name },
+            { key: "slug", label: "Slug", value: (r) => r.slug },
+            { key: "code", label: "Code", value: (r) => r.code ?? "" },
+            {
+              key: "parent",
+              label: "Parent",
+              value: (r) => r.parent?.name ?? "",
+            },
+            {
+              key: "active",
+              label: "Active",
+              value: (r) => r.is_active,
+            },
+            {
+              key: "sort",
+              label: "Sort",
+              value: (r) => r.sort_order,
+            },
+          ]}
+          rows={rows}
+        />
+      </div>
 
       <div className="mt-6 flex flex-wrap gap-2">
         {MASTER_TYPES.map((t) => (

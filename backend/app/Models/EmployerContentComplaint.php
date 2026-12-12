@@ -10,8 +10,11 @@ class EmployerContentComplaint extends Model
     protected $fillable = [
         'employer_id',
         'program_id',
+        'listing_id',
+        'subject_type',
         'code',
         'campaign_ref',
+        'pricing_model',
         'platform',
         'post_url',
         'category',
@@ -22,6 +25,7 @@ class EmployerContentComplaint extends Model
         'seen_on',
         'status',
         'outcome',
+        'admin_note',
         'timeline',
     ];
 
@@ -42,5 +46,10 @@ class EmployerContentComplaint extends Model
     public function program(): BelongsTo
     {
         return $this->belongsTo(Program::class);
+    }
+
+    public function listing(): BelongsTo
+    {
+        return $this->belongsTo(Listing::class);
     }
 }

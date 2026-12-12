@@ -34,6 +34,55 @@ class ProgramController extends Controller
             $query->where('promotion_type', $request->string('promotion_type')->toString());
         }
 
+        // Listing filters: brand, pricing (PPC/PPR/PPE), company, course/other category.
+        if ($request->filled('employer_id')) {
+            $query->where('employer_id', (int) $request->input('employer_id'));
+        }
+
+        if ($request->filled('pricing_model')) {
+            $pricing = strtolower(trim((string) $request->input('pricing_model')));
+            if (in_array($pricing, ['ppc', 'ppr', 'ppa', 'ppe'], true)) {
+                $query->where('pricing_model', $pricing);
+            }
+        }
+
+        if ($company = trim((string) $request->input('company', ''))) {
+            $like = '%'.$company.'%';
+            $query->where(function ($inner) use ($like) {
+                $inner->whereHas('listing', fn ($q) => $q->where('company_name', 'like', $like))
+                    ->orWhereHas('employer', function ($q) use ($like) {
+                        $q->where('company_name', 'like', $like)
+                            ->orWhere('trading_name', 'like', $like);
+                    });
+            });
+        }
+
+        // category=job|course|tool|other (other = branding + post_promote + other)
+        if ($category = strtolower(trim((string) $request->input('category', '')))) {
+            if (Schema::hasColumn('programs', 'promotion_type')) {
+                if ($category === 'other') {
+                    $query->whereIn('promotion_type', ['other', 'branding', 'post_promote']);
+                } elseif (in_array($category, ['job', 'course', 'tool'], true)) {
+                    $query->where('promotion_type', $category);
+                } elseif (CampaignTypes::isValid($category)) {
+                    $query->where('promotion_type', $category);
+                }
+            }
+        }
+
+        if ($search = trim((string) $request->input('search', ''))) {
+            $like = '%'.$search.'%';
+            $query->where(function ($inner) use ($like) {
+                $inner->where('title', 'like', $like)
+                    ->orWhere('description', 'like', $like)
+                    ->orWhereHas('listing', fn ($q) => $q->where('company_name', 'like', $like))
+                    ->orWhereHas('employer', function ($q) use ($like) {
+                        $q->where('company_name', 'like', $like)
+                            ->orWhere('trading_name', 'like', $like);
+                    });
+            });
+        }
+
         $items = $query->paginate(50);
 
         return $this->success($items->items(), 200, [

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { adminDisputes, adminResolveDispute } from "@/lib/api/admin";
 import { toast } from "@/components/ui/Toast";
+import AdminExportButtons from "@/components/admin/AdminExportButtons";
 
 export default function AdminDisputesPage() {
   const [items, setItems] = useState<Array<Record<string, unknown>>>([]);
@@ -19,10 +20,49 @@ export default function AdminDisputesPage() {
 
   return (
     <>
-      <h1 className="text-2xl font-bold">Attribution disputes</h1>
-      <p className="mt-2 text-sm text-zinc-400">
-        Review employer claims about click or conversion attribution.
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">Attribution disputes</h1>
+          <p className="mt-2 text-sm text-zinc-400">
+            Review employer claims about click or conversion attribution.
+          </p>
+        </div>
+        <AdminExportButtons
+          filename="disputes"
+          columns={[
+            { key: "id", label: "ID", value: (r) => Number(r.id ?? 0) },
+            {
+              key: "status",
+              label: "Status",
+              value: (r) => String(r.status ?? ""),
+            },
+            {
+              key: "reason",
+              label: "Reason",
+              value: (r) => String(r.reason ?? ""),
+            },
+            {
+              key: "creator",
+              label: "Creator",
+              value: (r) => {
+                const c = r.creator as { handle?: string } | undefined;
+                return c?.handle ?? "";
+              },
+            },
+            {
+              key: "opener",
+              label: "Opened by",
+              value: (r) => {
+                const o = r.opener as
+                  | { email?: string; name?: string }
+                  | undefined;
+                return o?.email || o?.name || "";
+              },
+            },
+          ]}
+          rows={items}
+        />
+      </div>
       <ul className="mt-8 space-y-3">
         {items.length === 0 ? (
           <p className="text-sm text-zinc-400">No disputes.</p>

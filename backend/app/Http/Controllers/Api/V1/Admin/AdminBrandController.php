@@ -13,11 +13,13 @@ use App\Models\User;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use App\Support\EmployerBilling;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 
 class AdminBrandController extends Controller
 {
@@ -99,6 +101,40 @@ class AdminBrandController extends Controller
         $trading = trim((string) ($data['trading_name'] ?? '')) ?: $data['company_name'];
         $region = strtoupper((string) ($data['entity_region'] ?? 'IN'));
         $country = strtoupper((string) ($data['country_code'] ?? ($region === 'UK' ? 'GB' : ($region === 'OTHER' ? 'XX' : $region))));
+        $isIndia = $region === 'IN';
+
+        // Mirror public brand signup: India needs GSTIN + PAN; others need tax ID + billing address.
+        if ($isIndia) {
+            $gst = strtoupper(trim((string) ($data['gst_number'] ?? '')));
+            $pan = strtoupper(trim((string) ($data['pan_number'] ?? '')));
+            if (! EmployerBilling::validGst($gst)) {
+                throw ValidationException::withMessages([
+                    'gst_number' => ['Enter a valid 15-character GSTIN.'],
+                ]);
+            }
+            if (! preg_match('/^[A-Z]{5}[0-9]{4}[A-Z]$/', $pan)) {
+                throw ValidationException::withMessages([
+                    'pan_number' => ['Enter a valid 10-character company PAN.'],
+                ]);
+            }
+            $data['gst_number'] = $gst;
+            $data['pan_number'] = $pan;
+        } else {
+            $taxId = trim((string) ($data['tax_id'] ?? ''));
+            $billing = trim((string) ($data['billing_address'] ?? ''));
+            if ($taxId === '' || strlen($taxId) < 4) {
+                throw ValidationException::withMessages([
+                    'tax_id' => ['Tax ID / EIN / VAT is required.'],
+                ]);
+            }
+            if ($billing === '' || strlen($billing) < 10) {
+                throw ValidationException::withMessages([
+                    'billing_address' => ['Full billing address (with country) is required.'],
+                ]);
+            }
+            $data['tax_id'] = $taxId;
+            $data['billing_address'] = $billing;
+        }
 
         $result = DB::transaction(function () use ($data, $password, $trading, $region, $country, $request) {
             $user = User::create([

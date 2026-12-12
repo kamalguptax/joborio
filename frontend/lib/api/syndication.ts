@@ -103,10 +103,16 @@ export async function fetchSyndicatedJobs(
 }
 
 export async function refreshSyndicationCache(): Promise<void> {
-  await fetch(`${getApiBaseUrl()}/api/v1/syndication/vigyapanam/refresh`, {
-    method: "POST",
-    headers: { Accept: "application/json" },
-  });
+  const res = await fetch(
+    `${getApiBaseUrl()}/api/v1/syndication/vigyapanam/refresh`,
+    {
+      method: "POST",
+      headers: { Accept: "application/json" },
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`Refresh failed (${res.status})`);
+  }
 }
 
 export async function fetchSyndicatedJob(

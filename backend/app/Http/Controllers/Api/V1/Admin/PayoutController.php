@@ -65,6 +65,43 @@ class PayoutController extends Controller
             })->values();
         }
 
+        $kind = Str::lower(trim($request->string('kind')->toString()));
+        if (in_array($kind, ['credit', 'debit'], true)) {
+            $rows = $rows->filter(fn (array $row) => ($row['kind'] ?? '') === $kind)->values();
+        }
+
+        $status = Str::lower(trim($request->string('status')->toString()));
+        if ($status !== '' && $status !== 'all') {
+            $rows = $rows->filter(fn (array $row) => ($row['status'] ?? '') === $status)->values();
+        }
+
+        $dateFrom = trim($request->string('date_from')->toString());
+        if ($dateFrom !== '') {
+            $rows = $rows->filter(function (array $row) use ($dateFrom) {
+                $when = substr((string) ($row['occurred_at'] ?? ''), 0, 10);
+
+                return $when !== '' && $when >= $dateFrom;
+            })->values();
+        }
+
+        $dateTo = trim($request->string('date_to')->toString());
+        if ($dateTo !== '') {
+            $rows = $rows->filter(function (array $row) use ($dateTo) {
+                $when = substr((string) ($row['occurred_at'] ?? ''), 0, 10);
+
+                return $when !== '' && $when <= $dateTo;
+            })->values();
+        }
+
+        $credits = round((float) $rows->where('kind', 'credit')->sum(fn (array $row) => (float) ($row['amount_usd'] ?? 0)), 4);
+        $debits = round((float) $rows->where('kind', 'debit')->sum(fn (array $row) => (float) ($row['amount_usd'] ?? 0)), 4);
+        $byStatus = [
+            'pending' => round((float) $rows->where('kind', 'credit')->where('status', 'pending')->sum(fn (array $row) => (float) ($row['amount_usd'] ?? 0)), 4),
+            'approved' => round((float) $rows->where('kind', 'credit')->where('status', 'approved')->sum(fn (array $row) => (float) ($row['amount_usd'] ?? 0)), 4),
+            'payable' => round((float) $rows->where('kind', 'credit')->where('status', 'payable')->sum(fn (array $row) => (float) ($row['amount_usd'] ?? 0)), 4),
+            'paid' => round((float) $rows->where('kind', 'credit')->where('status', 'paid')->sum(fn (array $row) => (float) ($row['amount_usd'] ?? 0)), 4),
+        ];
+
         $page = $this->history->paginate(
             $rows,
             (int) $request->input('page', 1),
@@ -76,6 +113,12 @@ class PayoutController extends Controller
             'current_page' => $page['current_page'],
             'last_page' => $page['last_page'],
             'total' => $page['total'],
+            'summary' => [
+                'credits_usd' => $credits,
+                'debits_usd' => $debits,
+                'net_usd' => round($credits - $debits, 4),
+                'by_status' => $byStatus,
+            ],
         ]);
     }
 

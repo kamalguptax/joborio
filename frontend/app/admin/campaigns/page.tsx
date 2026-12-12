@@ -12,7 +12,6 @@ import {
   adminPauseProgram,
   adminUpdateProgram,
   type AdminBrandListItem,
-  type CampaignTypeId,
 } from "@/lib/api/admin";
 import { formatMoney } from "@/lib/money";
 import {
@@ -42,6 +41,7 @@ import CampaignScheduleFields from "@/components/campaigns/CampaignScheduleField
 import AdminDetailDrawer from "@/components/admin/AdminDetailDrawer";
 import AdminCampaignDetail from "@/components/admin/details/AdminCampaignDetail";
 import AdminPartnerDetail from "@/components/admin/details/AdminPartnerDetail";
+import AdminExportButtons from "@/components/admin/AdminExportButtons";
 
 const defaultSchedule = defaultCampaignSchedule();
 
@@ -82,16 +82,23 @@ const emptyForm = {
 };
 
 export default function AdminManualCampaignsPage() {
+  const [view, setView] = useState<"list" | "form">("list");
   const [categoryId, setCategoryId] = useState<LaunchCategoryId>("job");
   const [launchId, setLaunchId] = useState<LaunchOptionId>("job_ppc");
   const [programs, setPrograms] = useState<Array<Record<string, unknown>>>([]);
-  const [allPrograms, setAllPrograms] = useState<Array<Record<string, unknown>>>([]);
+  const [listTotal, setListTotal] = useState(0);
   const [niches, setNiches] = useState<Niche[]>([]);
   const [brands, setBrands] = useState<AdminBrandListItem[]>([]);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [listLoading, setListLoading] = useState(true);
+  const [filterBrand, setFilterBrand] = useState("");
+  const [filterPricing, setFilterPricing] = useState("");
+  const [filterCompany, setFilterCompany] = useState("");
+  const [filterCompanyDraft, setFilterCompanyDraft] = useState("");
+  const [filterCategory, setFilterCategory] = useState("");
   const [detail, setDetail] = useState<
     | { kind: "campaign"; id: number }
     | { kind: "partner"; id: number }
@@ -101,7 +108,6 @@ export default function AdminManualCampaignsPage() {
   const category =
     LAUNCH_CATEGORIES.find((c) => c.id === categoryId) ?? LAUNCH_CATEGORIES[0];
   const selected = launchOptionById(launchId);
-  const type = selected.promotion_type as CampaignTypeId;
   const isTrial = form.trial_without_ip;
   const isPpe = selected.pricing_model === "ppe" || selected.promotion_type === "post_promote";
   const needsSchedule = pricingNeedsSchedule(selected.pricing_model);
@@ -110,39 +116,97 @@ export default function AdminManualCampaignsPage() {
     (b) => String(b.id) === form.employer_id,
   );
 
+  const loadBrands = () =>
+    adminListBrands()
+      .then((brandRes) => setBrands(brandRes.brands ?? []))
+      .catch(() => setBrands([]));
+
   const load = () => {
-    Promise.all([
-      adminListPrograms(1, type),
-      adminListPrograms(1),
-      adminListBrands().catch(() => ({ brands: [] as AdminBrandListItem[] })),
-    ])
-      .then(([typed, all, brandRes]) => {
-        setPrograms(typed.data);
-        setAllPrograms(all.data);
-        setBrands(brandRes.brands ?? []);
+    setListLoading(true);
+    adminListPrograms({
+      page: 1,
+      employer_id: filterBrand || undefined,
+      pricing_model: filterPricing || undefined,
+      company: filterCompany || undefined,
+      category: filterCategory || undefined,
+    })
+      .then(({ data, meta }) => {
+        setPrograms(data);
+        setListTotal(Number(meta.total ?? data.length));
       })
-      .catch(() => setError("Could not load campaigns."));
+      .catch(() => setError("Could not load campaigns."))
+      .finally(() => setListLoading(false));
   };
 
   useEffect(() => {
-    const mode = new URLSearchParams(window.location.search).get("mode");
+    const params = new URLSearchParams(window.location.search);
+    const mode = params.get("mode");
+    const employerFromUrl = params.get("employer_id");
+    const openLaunch =
+      params.get("launch") === "1" ||
+      mode === "trial" ||
+      Boolean(employerFromUrl);
     if (mode === "trial") {
       setForm((current) => ({
         ...current,
         trial_without_ip: true,
         rate_usd: "0",
         budget_total_usd: "0",
+        employer_id: employerFromUrl || current.employer_id,
       }));
+      setView("form");
+    } else if (openLaunch) {
+      setForm((current) => ({
+        ...current,
+        employer_id: employerFromUrl || current.employer_id,
+      }));
+      setView("form");
+    }
+    if (openLaunch) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("launch");
+      url.searchParams.delete("employer_id");
+      url.searchParams.delete("mode");
+      window.history.replaceState({}, "", `${url.pathname}${url.search}`);
     }
     fetchNiches()
       .then(setNiches)
       .catch(() => setNiches([]));
+    loadBrands();
   }, []);
 
   useEffect(() => {
     setError(null);
     load();
-  }, [type]);
+  }, [filterBrand, filterPricing, filterCompany, filterCategory]);
+
+  useEffect(() => {
+    const handle = window.setTimeout(() => {
+      setFilterCompany(filterCompanyDraft.trim());
+    }, 350);
+    return () => window.clearTimeout(handle);
+  }, [filterCompanyDraft]);
+
+  const openLaunchForm = () => {
+    const schedule = defaultCampaignSchedule();
+    setEditingId(null);
+    setForm({
+      ...emptyForm,
+      rate_usd: selected.defaultRate,
+      budget_total_usd: selected.defaultBudget,
+      starts_at: schedule.starts_at,
+      ends_at: schedule.ends_at,
+    });
+    setError(null);
+    setView("form");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const backToList = () => {
+    cancelEdit();
+    setView("list");
+    load();
+  };
 
   const selectCategory = (id: LaunchCategoryId) => {
     const next = LAUNCH_CATEGORIES.find((c) => c.id === id) ?? LAUNCH_CATEGORIES[0];
@@ -236,6 +300,7 @@ export default function AdminManualCampaignsPage() {
         defaultCampaignSchedule().ends_at,
     });
     setError(null);
+    setView("form");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -268,7 +333,7 @@ export default function AdminManualCampaignsPage() {
       ...emptyForm,
       rate_usd: selected.defaultRate,
       budget_total_usd: selected.defaultBudget,
-      trial_without_ip: isTrial,
+      trial_without_ip: false,
       starts_at: schedule.starts_at,
       ends_at: schedule.ends_at,
     });
@@ -368,11 +433,12 @@ export default function AdminManualCampaignsPage() {
           ...emptyForm,
           rate_usd: selected.defaultRate,
           budget_total_usd: selected.defaultBudget,
-          trial_without_ip: isTrial,
+          trial_without_ip: false,
           starts_at: schedule.starts_at,
           ends_at: schedule.ends_at,
         });
       }
+      setView("list");
       load();
     } catch (err) {
       const message =
@@ -388,11 +454,353 @@ export default function AdminManualCampaignsPage() {
     }
   };
 
+  const companyOptions = Array.from(
+    new Set(
+      brands
+        .map((b) => b.company_name?.trim())
+        .filter((name): name is string => Boolean(name)),
+    ),
+  ).sort((a, b) => a.localeCompare(b));
+
+  if (view === "list") {
+    return (
+      <>
+        <AdminPageHeader
+          title="Campaigns"
+          description="All launched campaigns. Filter by brand, pricing model, company, or category — then launch a new one when ready."
+          actions={
+            <>
+              <AdminExportButtons
+                filename="campaigns"
+                columns={[
+                  {
+                    key: "id",
+                    label: "ID",
+                    value: (r) => Number(r.id ?? 0),
+                  },
+                  {
+                    key: "title",
+                    label: "Title",
+                    value: (r) => String(r.title ?? ""),
+                  },
+                  {
+                    key: "pricing",
+                    label: "Pricing",
+                    value: (r) => String(r.pricing_model ?? ""),
+                  },
+                  {
+                    key: "status",
+                    label: "Status",
+                    value: (r) => String(r.status ?? ""),
+                  },
+                  {
+                    key: "employer",
+                    label: "Brand",
+                    value: (r) => {
+                      const emp = r.employer as
+                        | { company_name?: string }
+                        | undefined;
+                      return emp?.company_name ?? "";
+                    },
+                  },
+                  {
+                    key: "budget",
+                    label: "Budget USD",
+                    value: (r) => Number(r.budget_total_usd ?? 0),
+                  },
+                  {
+                    key: "spent",
+                    label: "Spent USD",
+                    value: (r) => Number(r.budget_spent_usd ?? 0),
+                  },
+                ]}
+                rows={programs}
+              />
+              <AdminButton variant="primary" onClick={openLaunchForm}>
+                Launch campaign
+              </AdminButton>
+            </>
+          }
+        />
+
+        {error ? (
+          <div className="mt-4">
+            <AdminAlert tone="error">{error}</AdminAlert>
+          </div>
+        ) : null}
+
+        <section className="mt-6 rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <label className="block text-xs text-zinc-400">
+              Brand
+              <select
+                value={filterBrand}
+                onChange={(e) => setFilterBrand(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
+              >
+                <option value="">All brands</option>
+                {brands.map((b) => (
+                  <option key={b.id} value={String(b.id)}>
+                    {b.company_name}
+                    {b.trading_name ? ` (${b.trading_name})` : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-xs text-zinc-400">
+              Pricing model
+              <select
+                value={filterPricing}
+                onChange={(e) => setFilterPricing(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
+              >
+                <option value="">All (PPC / PPR / PPE)</option>
+                <option value="ppc">PPC</option>
+                <option value="ppr">PPR</option>
+                <option value="ppe">PPE</option>
+                <option value="ppa">PPA</option>
+              </select>
+            </label>
+            <label className="block text-xs text-zinc-400">
+              Company
+              <input
+                list="campaign-company-options"
+                value={filterCompanyDraft}
+                onChange={(e) => setFilterCompanyDraft(e.target.value)}
+                placeholder="Search company…"
+                className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
+              />
+              <datalist id="campaign-company-options">
+                {companyOptions.map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
+            </label>
+            <label className="block text-xs text-zinc-400">
+              Category
+              <select
+                value={filterCategory}
+                onChange={(e) => setFilterCategory(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
+              >
+                <option value="">All categories</option>
+                <option value="job">Jobs</option>
+                <option value="course">Courses</option>
+                <option value="tool">Tools</option>
+                <option value="other">Other (branding / post promote)</option>
+              </select>
+            </label>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="text-xs text-zinc-500">
+              {listLoading
+                ? "Loading…"
+                : `${listTotal} campaign${listTotal === 1 ? "" : "s"}`}
+            </span>
+            {filterBrand || filterPricing || filterCompany || filterCategory ? (
+              <AdminButton
+                variant="secondary"
+                onClick={() => {
+                  setFilterBrand("");
+                  setFilterPricing("");
+                  setFilterCompany("");
+                  setFilterCompanyDraft("");
+                  setFilterCategory("");
+                }}
+              >
+                Clear filters
+              </AdminButton>
+            ) : null}
+          </div>
+        </section>
+
+        <section className="mt-6">
+          <ul className="space-y-3">
+            {programs.map((p) => {
+              const listing = (p.listing ?? {}) as Record<string, unknown>;
+              const employer = (p.employer ?? {}) as Record<string, unknown>;
+              const nicheIds = Array.isArray(p.target_niche_ids)
+                ? (p.target_niche_ids as number[])
+                : [];
+              const nicheLabel = nicheIds
+                .map((id) => niches.find((n) => n.id === Number(id))?.name)
+                .filter(Boolean)
+                .join(", ");
+              const spent = Number(p.budget_spent_usd ?? 0);
+              const total = Number(p.budget_total_usd ?? 0);
+              const remaining = Math.max(0, total - spent);
+              const pct = total > 0 ? Math.min(100, (spent / total) * 100) : 0;
+              const canActivate =
+                p.status === "pending_review" ||
+                p.status === "paused" ||
+                (p.status === "budget_exhausted" && remaining > 0);
+              const brandName = String(
+                employer.company_name ??
+                  employer.trading_name ??
+                  listing.company_name ??
+                  "—",
+              );
+              return (
+                <li
+                  key={String(p.id)}
+                  className="cursor-pointer rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 hover:border-[#5a3217]"
+                  onClick={() =>
+                    setDetail({ kind: "campaign", id: Number(p.id) })
+                  }
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-[#8bb7ec]">
+                        {String(p.title)}
+                      </p>
+                      <p className="text-xs text-zinc-500">
+                        #{String(p.id)} · {brandName} · {String(p.status)} ·{" "}
+                        {String(p.pricing_model).toUpperCase()} ·{" "}
+                        {String(p.promotion_type ?? "—")}
+                        {p.trial_without_ip ? " · Trial (no IP)" : ""}
+                        {nicheLabel ? ` · ${nicheLabel}` : ""}
+                        {listing.category && !nicheLabel
+                          ? ` · ${String(listing.category)}`
+                          : ""}
+                      </p>
+                      <div className="mt-3 max-w-md">
+                        <div className="mb-1 flex justify-between text-[11px] text-zinc-400">
+                          <span>
+                            Budget ${spent.toFixed(2)} / ${total.toFixed(2)}
+                          </span>
+                          <span>Left ${remaining.toFixed(2)}</span>
+                        </div>
+                        <div className="h-2 overflow-hidden rounded-full bg-zinc-800">
+                          <div
+                            className={`h-full rounded-full ${
+                              pct >= 100
+                                ? "bg-red-500"
+                                : pct >= 80
+                                  ? "bg-amber-500"
+                                  : "bg-emerald-500"
+                            }`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                    <div
+                      className="flex flex-wrap gap-2"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <AdminButton
+                        variant="secondary"
+                        onClick={() =>
+                          setDetail({ kind: "campaign", id: Number(p.id) })
+                        }
+                      >
+                        Detail
+                      </AdminButton>
+                      <AdminButton
+                        variant="secondary"
+                        onClick={() => startEdit(p)}
+                      >
+                        Edit
+                      </AdminButton>
+                      {canActivate ? (
+                        <AdminButton
+                          variant="primary"
+                          onClick={async () => {
+                            try {
+                              await adminActivateProgram(Number(p.id));
+                              toast.success("Campaign activated.");
+                              load();
+                            } catch (err) {
+                              toast.error(
+                                err instanceof Error
+                                  ? err.message
+                                  : "Could not activate the campaign.",
+                              );
+                            }
+                          }}
+                        >
+                          Activate
+                        </AdminButton>
+                      ) : null}
+                      {p.status === "active" ? (
+                        <AdminButton
+                          variant="secondary"
+                          onClick={async () => {
+                            try {
+                              await adminPauseProgram(Number(p.id));
+                              toast.success("Campaign paused.");
+                              load();
+                            } catch {
+                              toast.error("Could not pause the campaign.");
+                            }
+                          }}
+                        >
+                          Pause
+                        </AdminButton>
+                      ) : null}
+                      <AdminButton
+                        variant="secondary"
+                        onClick={async () => {
+                          try {
+                            await adminExportProgramLeads(Number(p.id), "csv");
+                            toast.success("Leads CSV downloaded.");
+                          } catch {
+                            toast.error("Could not export leads.");
+                          }
+                        }}
+                      >
+                        Export CSV
+                      </AdminButton>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+            {!listLoading && programs.length === 0 ? (
+              <li className="rounded-xl border border-dashed border-zinc-700 px-4 py-10 text-center text-sm text-zinc-500">
+                No campaigns match these filters.{" "}
+                <button
+                  type="button"
+                  className="font-semibold text-[#8bb7ec] hover:underline"
+                  onClick={openLaunchForm}
+                >
+                  Launch campaign
+                </button>
+              </li>
+            ) : null}
+          </ul>
+        </section>
+
+        <AdminDetailDrawer open={!!detail} onClose={() => setDetail(null)}>
+          {detail?.kind === "campaign" ? (
+            <AdminCampaignDetail
+              programId={detail.id}
+              onOpenBrand={(id) => setDetail({ kind: "partner", id })}
+              onChanged={load}
+            />
+          ) : null}
+          {detail?.kind === "partner" ? (
+            <AdminPartnerDetail
+              userId={detail.id}
+              onOpenCampaign={(id) => setDetail({ kind: "campaign", id })}
+              onChanged={load}
+            />
+          ) : null}
+        </AdminDetailDrawer>
+      </>
+    );
+  }
+
   return (
     <>
       <AdminPageHeader
         title={editingId ? "Edit campaign" : "Launch campaign"}
         description="Admin can launch PPC, PPR, PPA, and PPE for Jobs, Courses, Tools, Branding & post promote. Optional: Trial post (no IP)."
+        actions={
+          <AdminButton variant="secondary" onClick={backToList}>
+            Back to list
+          </AdminButton>
+        }
       />
 
       <section className="mt-6">
@@ -831,347 +1239,12 @@ export default function AdminManualCampaignsPage() {
                     ? `Launch trial · ${category.label}`
                     : `Launch · ${category.label}`}
             </AdminButton>
-            {editingId ? (
-              <AdminButton type="button" variant="secondary" onClick={cancelEdit}>
-                Cancel edit
-              </AdminButton>
-            ) : null}
+            <AdminButton type="button" variant="secondary" onClick={backToList}>
+              {editingId ? "Cancel edit" : "Cancel"}
+            </AdminButton>
           </div>
         </form>
       </AdminPanel>
-
-      <section className="mt-10">
-        <h2 className="text-sm font-semibold text-zinc-200">
-          {category.label} campaigns
-        </h2>
-        <ul className="mt-4 space-y-3">
-          {programs.map((p) => {
-            const listing = (p.listing ?? {}) as Record<string, unknown>;
-            const nicheIds = Array.isArray(p.target_niche_ids)
-              ? (p.target_niche_ids as number[])
-              : [];
-            const nicheLabel = nicheIds
-              .map((id) => niches.find((n) => n.id === Number(id))?.name)
-              .filter(Boolean)
-              .join(", ");
-            const countries = Array.isArray(p.target_countries)
-              ? (p.target_countries as string[]).join(", ")
-              : String(listing.country_code ?? "");
-            const spent = Number(p.budget_spent_usd ?? 0);
-            const total = Number(p.budget_total_usd ?? 0);
-            const remaining = Math.max(0, total - spent);
-            const pct = total > 0 ? Math.min(100, (spent / total) * 100) : 0;
-            const canActivate =
-              p.status === "pending_review" ||
-              p.status === "paused" ||
-              (p.status === "budget_exhausted" && remaining > 0);
-            return (
-              <li
-                key={String(p.id)}
-                className="cursor-pointer rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 hover:border-[#5a3217]"
-                onClick={() =>
-                  setDetail({ kind: "campaign", id: Number(p.id) })
-                }
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-[#8bb7ec]">{String(p.title)}</p>
-                    <p className="text-xs text-zinc-500">
-                      {String(p.status)} · {String(p.pricing_model).toUpperCase()} ·{" "}
-                      {String(p.promotion_type ?? type)}
-                      {p.lead_type ? ` · Lead: ${String(p.lead_type)}` : ""}
-                      {p.trial_without_ip ? " · Trial (no IP)" : ""}
-                      {countries ? ` · ${countries}` : ""}
-                      {nicheLabel
-                        ? ` · ${nicheLabel}`
-                        : listing.category
-                          ? ` · ${String(listing.category)}`
-                          : ""}
-                      {p.starts_at
-                        ? ` · ${new Date(String(p.starts_at)).toLocaleDateString()} → ${
-                            p.ends_at
-                              ? new Date(String(p.ends_at)).toLocaleDateString()
-                              : "—"
-                          }`
-                        : ""}
-                    </p>
-                    {p.qualification_rules ? (
-                      <p className="mt-1 text-xs text-zinc-400">
-                        Rules: {String(p.qualification_rules)}
-                      </p>
-                    ) : null}
-                    <div className="mt-3 max-w-md">
-                      <div className="mb-1 flex justify-between text-[11px] text-zinc-400">
-                        <span>
-                          Budget used ${spent.toFixed(2)} / ${total.toFixed(2)}
-                        </span>
-                        <span>Left ${remaining.toFixed(2)}</span>
-                      </div>
-                      <div className="h-2 overflow-hidden rounded-full bg-zinc-800">
-                        <div
-                          className={`h-full rounded-full ${
-                            pct >= 100
-                              ? "bg-red-500"
-                              : pct >= 80
-                                ? "bg-amber-500"
-                                : "bg-emerald-500"
-                          }`}
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                      {p.status === "budget_exhausted" ? (
-                        <p className="mt-1 text-[11px] text-red-300">
-                          Auto-paused — budget finished
-                        </p>
-                      ) : null}
-                    </div>
-                  </div>
-                  <div
-                    className="flex flex-wrap gap-2"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <AdminButton
-                      variant="secondary"
-                      onClick={() =>
-                        setDetail({ kind: "campaign", id: Number(p.id) })
-                      }
-                    >
-                      Detail
-                    </AdminButton>
-                    <AdminButton
-                      variant="secondary"
-                      onClick={() => startEdit(p)}
-                    >
-                      {editingId === Number(p.id) ? "Editing…" : "Edit"}
-                    </AdminButton>
-                    {canActivate ? (
-                      <AdminButton
-                        variant="primary"
-                        onClick={async () => {
-                          try {
-                            await adminActivateProgram(Number(p.id));
-                            toast.success("Campaign activated.");
-                            load();
-                          } catch (err) {
-                            toast.error(
-                              err instanceof Error
-                                ? err.message
-                                : "Could not activate the campaign.",
-                            );
-                          }
-                        }}
-                      >
-                        Activate
-                      </AdminButton>
-                    ) : null}
-                    {p.status === "active" ? (
-                      <AdminButton
-                        variant="secondary"
-                        onClick={async () => {
-                          try {
-                            await adminPauseProgram(Number(p.id));
-                            toast.success("Campaign paused.");
-                            load();
-                          } catch {
-                            toast.error("Could not pause the campaign.");
-                          }
-                        }}
-                      >
-                        Pause
-                      </AdminButton>
-                    ) : null}
-                    <AdminButton
-                      variant="secondary"
-                      onClick={async () => {
-                        try {
-                          await adminExportProgramLeads(Number(p.id), "csv");
-                          toast.success("Leads CSV downloaded.");
-                        } catch {
-                          toast.error("Could not export leads.");
-                        }
-                      }}
-                    >
-                      Export CSV
-                    </AdminButton>
-                    <AdminButton
-                      variant="secondary"
-                      onClick={async () => {
-                        try {
-                          await adminExportProgramLeads(Number(p.id), "excel");
-                          toast.success("Leads Excel/CSV downloaded.");
-                        } catch {
-                          toast.error("Could not export leads.");
-                        }
-                      }}
-                    >
-                      Export Excel
-                    </AdminButton>
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-          {programs.length === 0 ? (
-            <li className="text-sm text-zinc-500">
-              No {category.label.toLowerCase()} campaigns yet.
-            </li>
-          ) : null}
-        </ul>
-      </section>
-
-      <section className="mt-10">
-        <h2 className="text-sm font-semibold text-zinc-200">All campaigns</h2>
-        <p className="mt-1 text-xs text-zinc-500">
-          Edit any campaign below — country and category control who sees it.
-        </p>
-        <ul className="mt-4 space-y-3">
-          {allPrograms.map((p) => {
-            const listing = (p.listing ?? {}) as Record<string, unknown>;
-            const nicheIds = Array.isArray(p.target_niche_ids)
-              ? (p.target_niche_ids as number[])
-              : [];
-            const nicheLabel = nicheIds
-              .map((id) => niches.find((n) => n.id === Number(id))?.name)
-              .filter(Boolean)
-              .join(", ");
-            const spent = Number(p.budget_spent_usd ?? 0);
-            const total = Number(p.budget_total_usd ?? 0);
-            const remaining = Math.max(0, total - spent);
-            const pct = total > 0 ? Math.min(100, (spent / total) * 100) : 0;
-            const canActivate =
-              p.status === "pending_review" ||
-              p.status === "paused" ||
-              (p.status === "budget_exhausted" && remaining > 0);
-            return (
-              <li
-                key={`all-${String(p.id)}`}
-                className="cursor-pointer rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 hover:border-[#5a3217]"
-                onClick={() =>
-                  setDetail({ kind: "campaign", id: Number(p.id) })
-                }
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-[#8bb7ec]">{String(p.title)}</p>
-                    <p className="text-xs text-zinc-500">
-                      #{String(p.id)} · {String(p.status)} ·{" "}
-                      {String(p.pricing_model).toUpperCase()} ·{" "}
-                      {String(p.promotion_type ?? "—")}
-                      {p.lead_type ? ` · ${String(p.lead_type)}` : ""}
-                      {Array.isArray(p.target_countries) && p.target_countries[0]
-                        ? ` · ${String(p.target_countries[0])}`
-                        : ""}
-                      {nicheLabel ? ` · ${nicheLabel}` : ""}
-                      {listing.category && !nicheLabel
-                        ? ` · ${String(listing.category)}`
-                        : ""}
-                    </p>
-                    <div className="mt-2 max-w-sm">
-                      <div className="mb-1 flex justify-between text-[11px] text-zinc-500">
-                        <span>
-                          ${spent.toFixed(0)} / ${total.toFixed(0)}
-                        </span>
-                        <span>${remaining.toFixed(0)} left</span>
-                      </div>
-                      <div className="h-1.5 overflow-hidden rounded-full bg-zinc-800">
-                        <div
-                          className={`h-full ${pct >= 100 ? "bg-red-500" : "bg-emerald-500"}`}
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                  <div
-                    className="flex flex-wrap gap-2"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <AdminButton
-                      variant="secondary"
-                      onClick={() =>
-                        setDetail({ kind: "campaign", id: Number(p.id) })
-                      }
-                    >
-                      Detail
-                    </AdminButton>
-                    <AdminButton variant="secondary" onClick={() => startEdit(p)}>
-                      {editingId === Number(p.id) ? "Editing…" : "Edit"}
-                    </AdminButton>
-                    {canActivate ? (
-                      <AdminButton
-                        variant="primary"
-                        onClick={async () => {
-                          try {
-                            await adminActivateProgram(Number(p.id));
-                            toast.success("Campaign activated.");
-                            load();
-                          } catch (err) {
-                            toast.error(
-                              err instanceof Error
-                                ? err.message
-                                : "Could not activate.",
-                            );
-                          }
-                        }}
-                      >
-                        Activate
-                      </AdminButton>
-                    ) : null}
-                    {p.status === "active" ? (
-                      <AdminButton
-                        variant="secondary"
-                        onClick={async () => {
-                          try {
-                            await adminPauseProgram(Number(p.id));
-                            toast.success("Campaign paused.");
-                            load();
-                          } catch {
-                            toast.error("Could not pause.");
-                          }
-                        }}
-                      >
-                        Pause
-                      </AdminButton>
-                    ) : null}
-                    <AdminButton
-                      variant="secondary"
-                      onClick={async () => {
-                        try {
-                          await adminExportProgramLeads(Number(p.id), "csv");
-                          toast.success("Leads exported.");
-                        } catch {
-                          toast.error("Export failed.");
-                        }
-                      }}
-                    >
-                      Export leads
-                    </AdminButton>
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-          {allPrograms.length === 0 ? (
-            <li className="text-sm text-zinc-500">No campaigns yet.</li>
-          ) : null}
-        </ul>
-      </section>
-
-      <AdminDetailDrawer open={!!detail} onClose={() => setDetail(null)}>
-        {detail?.kind === "campaign" ? (
-          <AdminCampaignDetail
-            programId={detail.id}
-            onOpenBrand={(id) => setDetail({ kind: "partner", id })}
-            onChanged={load}
-          />
-        ) : null}
-        {detail?.kind === "partner" ? (
-          <AdminPartnerDetail
-            userId={detail.id}
-            onOpenCampaign={(id) => setDetail({ kind: "campaign", id })}
-            onChanged={load}
-          />
-        ) : null}
-      </AdminDetailDrawer>
     </>
   );
 }

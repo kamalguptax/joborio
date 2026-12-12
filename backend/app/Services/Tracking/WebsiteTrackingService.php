@@ -4,17 +4,24 @@ namespace App\Services\Tracking;
 
 use App\Models\TrackedWebsite;
 use App\Models\WebsiteTrackingEvent;
+use App\Services\Geo\IpGeoService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 
 class WebsiteTrackingService
 {
+    public function __construct(private IpGeoService $ipGeo) {}
+
     public function recordHit(TrackedWebsite $site, Request $request, array $payload): WebsiteTrackingEvent
     {
         $pageUrl = (string) ($payload['url'] ?? $payload['page_url'] ?? '');
         $ip = $request->ip() ?? '0.0.0.0';
 
         $coords = $this->clientCoordinates($payload);
+        $located = $this->ipGeo->locateRequest($request, $ip);
+        $geoCountry = $located['country'] ?? $this->geoCountry($request);
+        $lat = $coords['lat'] ?? $located['lat'];
+        $lng = $coords['lng'] ?? $located['lng'];
 
         if ($this->isDuplicatePageview($site, $ip, $pageUrl)) {
             return WebsiteTrackingEvent::create([
@@ -24,9 +31,9 @@ class WebsiteTrackingService
                 'page_title' => $payload['title'] ?? $payload['page_title'] ?? null,
                 'referrer' => $payload['referrer'] ?? $request->headers->get('referer'),
                 'ip_address' => $ip,
-                'geo_country' => $this->geoCountry($request),
-                'latitude' => $coords['lat'],
-                'longitude' => $coords['lng'],
+                'geo_country' => $geoCountry,
+                'latitude' => $lat,
+                'longitude' => $lng,
                 'user_agent' => $request->userAgent(),
                 'meta' => ['deduped' => true],
                 'created_at' => now(),
@@ -42,9 +49,9 @@ class WebsiteTrackingService
             'page_title' => $payload['title'] ?? $payload['page_title'] ?? null,
             'referrer' => $payload['referrer'] ?? $request->headers->get('referer'),
             'ip_address' => $ip,
-            'geo_country' => $this->geoCountry($request),
-            'latitude' => $coords['lat'],
-            'longitude' => $coords['lng'],
+            'geo_country' => $geoCountry,
+            'latitude' => $lat,
+            'longitude' => $lng,
             'user_agent' => $request->userAgent(),
             'meta' => $this->domainMeta($site, $pageUrl),
             'created_at' => now(),

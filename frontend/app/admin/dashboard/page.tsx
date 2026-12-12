@@ -4,13 +4,38 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
   adminOverview,
+  type AdminOpsCampaignType,
+  type AdminOpsRange,
   type AdminOpsSnapshot,
   type AdminOverview,
 } from "@/lib/api/admin";
 import { AdminAlert, AdminLinkButton } from "@/components/admin/admin-ui";
 import { PageSkeleton } from "@/components/ui/Skeleton";
 import { adminPath } from "@/lib/adminNav";
+import { adminUserPath } from "@/lib/staticExport";
 import { formatMoney } from "@/lib/money";
+
+const RANGE_OPTIONS: Array<{ id: AdminOpsRange; label: string }> = [
+  { id: "today", label: "Today" },
+  { id: "yesterday", label: "Yesterday" },
+  { id: "week", label: "1 week" },
+  { id: "month", label: "1 month" },
+  { id: "custom", label: "Custom" },
+];
+
+const CAMPAIGN_OPTIONS: Array<{ id: AdminOpsCampaignType; label: string }> = [
+  { id: "all", label: "All" },
+  { id: "ppc", label: "PPC" },
+  { id: "ppr", label: "PPR" },
+  { id: "job", label: "Jobs" },
+  { id: "other", label: "Other" },
+];
+
+function filterChipClass(active: boolean) {
+  return active
+    ? "border-[#2a7de1] bg-[#122033] text-[#ecf0f5]"
+    : "border-[#24303f] bg-[#070d15] text-[#98a6b8] hover:border-[#2a7de1]/hover:text-[#ecf0f5]";
+}
 
 function fmt(n: number) {
   return Number(n || 0).toLocaleString();
@@ -28,6 +53,7 @@ function Kpi({
   href,
   hero,
   sm,
+  tone,
 }: {
   label: string;
   value: string | number;
@@ -35,21 +61,27 @@ function Kpi({
   href: string;
   hero?: boolean;
   sm?: boolean;
+  tone?: "bad" | "warn";
 }) {
+  const toneClass =
+    tone === "bad"
+      ? "border-[#4a1c24] bg-[linear-gradient(180deg,#1a0a0e,#070d15)] hover:border-[#6b2430]"
+      : tone === "warn"
+        ? "border-[#3a3212] bg-[linear-gradient(180deg,#161206,#070d15)] hover:border-[#5a4a18]"
+        : hero
+          ? "border-[#3a2412] bg-[linear-gradient(180deg,#160d06,#070d15)] hover:border-[#24303f]"
+          : "border-[#182433] bg-[#070d15] hover:border-[#24303f]";
+
   return (
     <Link
       href={adminPath(href)}
-      className={`flex flex-col gap-0.5 rounded-lg border px-3 py-2.5 text-left transition hover:border-[#24303f] hover:bg-[#0b131d] ${
-        hero
-          ? "border-[#3a2412] bg-[linear-gradient(180deg,#160d06,#070d15)]"
-          : "border-[#182433] bg-[#070d15]"
-      }`}
+      className={`flex flex-col gap-0.5 rounded-lg border px-3 py-2.5 text-left transition hover:bg-[#0b131d] ${toneClass}`}
     >
       <span className="text-[11.5px] text-[#98a6b8]">{label}</span>
       <span
-        className={`font-[family-name:var(--font-admin-display)] font-semibold tabular-nums tracking-tight text-[#ecf0f5] ${
-          sm ? "text-[17px]" : "text-[22px]"
-        }`}
+        className={`font-[family-name:var(--font-admin-display)] font-semibold tabular-nums tracking-tight ${
+          tone === "bad" ? "text-[#ff8a96]" : "text-[#ecf0f5]"
+        } ${sm ? "text-[17px]" : "text-[22px]"}`}
       >
         {value}
       </span>
@@ -122,13 +154,17 @@ function tickIndexes(n: number, count = 7): number[] {
   return [...new Set(out)];
 }
 
+const CLICK_COLOR = "#f0b429";
+const CONV_COLOR = "#3dd68c";
+
 function LineChart({ days }: { days: DayPoint[] }) {
+  const [hover, setHover] = useState<number | null>(null);
   const series = days.length > 0 ? days : buildEmptyDays(30);
   const W = 720;
   const H = 240;
   const pl = 48;
   const pr = 44;
-  const pt = 14;
+  const pt = 18;
   const pb = 26;
   const n = series.length;
   const maxC = Math.max(...series.map((d) => d.clicks), 1);
@@ -153,6 +189,11 @@ function LineChart({ days }: { days: DayPoint[] }) {
     .map((d, i) => `${X(i).toFixed(1)},${Yv(d.conversions).toFixed(1)}`)
     .join(" ");
   const hasSignal = series.some((d) => d.clicks > 0 || d.conversions > 0);
+  const active = hover != null && series[hover] ? hover : null;
+  const tip = active != null ? series[active] : null;
+  const tipX = active != null ? X(active) : 0;
+  const tipLeftPct = Math.min(78, Math.max(8, (tipX / W) * 100));
+
   const grid = [0, 1, 2, 3, 4].map((i) => {
     const y = H - pb - (i / 4) * (H - pb - pt);
     return (
@@ -168,7 +209,7 @@ function LineChart({ days }: { days: DayPoint[] }) {
         <text x={pl - 6} y={y + 3} textAnchor="end" fill="#98a6b8" fontSize="10">
           {fmt(Math.round((mc * i) / 4))}
         </text>
-        <text x={W - pr + 6} y={y + 3} fill="#8bb7ec" fontSize="10">
+        <text x={W - pr + 6} y={y + 3} fill={CONV_COLOR} fontSize="10">
           {fmt(Math.round((mv * i) / 4))}
         </text>
       </g>
@@ -190,10 +231,9 @@ function LineChart({ days }: { days: DayPoint[] }) {
         {series[i].label}
       </text>
     ));
-  const last = series[n - 1];
 
   return (
-    <div className="relative w-full">
+    <div className="relative w-full" onMouseLeave={() => setHover(null)}>
       <svg
         className="block h-auto min-h-[200px] w-full"
         viewBox={`0 0 ${W} ${H}`}
@@ -204,39 +244,104 @@ function LineChart({ days }: { days: DayPoint[] }) {
         {n > 1 ? (
           <polygon
             points={`${pl},${H - pb} ${pc} ${X(n - 1)},${H - pb}`}
-            fill="#8bb7ec"
-            opacity={0.13}
+            fill={CLICK_COLOR}
+            opacity={0.1}
           />
         ) : null}
         <polyline
           points={pc}
           fill="none"
-          stroke="#8bb7ec"
-          strokeWidth="1.6"
+          stroke={CLICK_COLOR}
+          strokeWidth="2.2"
           strokeLinejoin="round"
           strokeLinecap="round"
         />
         <polyline
           points={pv}
           fill="none"
-          stroke="#2a7de1"
-          strokeWidth="1.8"
+          stroke={CONV_COLOR}
+          strokeWidth="2.4"
           strokeLinejoin="round"
           strokeLinecap="round"
         />
-        {last ? (
-          <>
+        {series.map((d, i) => (
+          <g key={d.date} opacity={active == null || active === i ? 1 : 0.35}>
             <circle
-              cx={X(n - 1)}
-              cy={Yv(last.conversions)}
-              r="3.5"
-              fill="#2a7de1"
+              cx={X(i)}
+              cy={Yc(d.clicks)}
+              r={active === i ? 5 : 2.5}
+              fill={CLICK_COLOR}
+              stroke="#070d15"
+              strokeWidth={active === i ? 2 : 1}
             />
-            <circle cx={X(n - 1)} cy={Yc(last.clicks)} r="3" fill="#8bb7ec" />
-          </>
+            <circle
+              cx={X(i)}
+              cy={Yv(d.conversions)}
+              r={active === i ? 5 : 2.5}
+              fill={CONV_COLOR}
+              stroke="#070d15"
+              strokeWidth={active === i ? 2 : 1}
+            />
+          </g>
+        ))}
+        {active != null && tip ? (
+          <line
+            x1={X(active)}
+            x2={X(active)}
+            y1={pt}
+            y2={H - pb}
+            stroke="#98a6b8"
+            strokeDasharray="3 3"
+            opacity={0.55}
+          />
         ) : null}
         {labs}
+        {series.map((d, i) => {
+          const left = n > 1 ? X(Math.max(0, i - 0.5)) : pl;
+          const right = n > 1 ? X(Math.min(n - 1, i + 0.5)) : W - pr;
+          return (
+            <rect
+              key={`hit-${d.date}`}
+              x={left}
+              y={pt}
+              width={Math.max(8, right - left)}
+              height={H - pb - pt}
+              fill="transparent"
+              onMouseEnter={() => setHover(i)}
+              onFocus={() => setHover(i)}
+              style={{ cursor: "crosshair" }}
+            />
+          );
+        })}
       </svg>
+      {tip ? (
+        <div
+          className="pointer-events-none absolute top-2 z-10 min-w-[132px] rounded-lg border border-[#24303f] bg-[#0b131d]/95 px-2.5 py-2 shadow-lg backdrop-blur-sm"
+          style={{ left: `${tipLeftPct}%`, transform: "translateX(-50%)" }}
+        >
+          <p className="text-[11px] font-medium text-[#98a6b8]">{tip.label}</p>
+          <p className="mt-1 flex items-center justify-between gap-3 text-[12.5px] tabular-nums text-[#ecf0f5]">
+            <span className="inline-flex items-center gap-1.5">
+              <i
+                className="inline-block h-2 w-2 rounded-full"
+                style={{ background: CLICK_COLOR }}
+              />
+              Clicks
+            </span>
+            <strong>{fmt(tip.clicks)}</strong>
+          </p>
+          <p className="mt-0.5 flex items-center justify-between gap-3 text-[12.5px] tabular-nums text-[#ecf0f5]">
+            <span className="inline-flex items-center gap-1.5">
+              <i
+                className="inline-block h-2 w-2 rounded-full"
+                style={{ background: CONV_COLOR }}
+              />
+              Conv.
+            </span>
+            <strong>{fmt(tip.conversions)}</strong>
+          </p>
+        </div>
+      ) : null}
       {!hasSignal ? (
         <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-[13px] text-[#7b8899]">
           No click / conversion activity in this range yet
@@ -256,20 +361,49 @@ function toneDot(tone: string) {
 export default function AdminDashboardPage() {
   const [data, setData] = useState<AdminOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [range, setRange] = useState<AdminOpsRange>("month");
+  const [campaignType, setCampaignType] = useState<AdminOpsCampaignType>("all");
+  const [customFrom, setCustomFrom] = useState("");
+  const [customTo, setCustomTo] = useState("");
 
   useEffect(() => {
-    adminOverview()
-      .then(setData)
-      .catch(() => setError("Failed to load overview"));
-  }, []);
+    if (range === "custom" && (!customFrom || !customTo)) {
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    adminOverview({
+      range,
+      campaign_type: campaignType,
+      date_from: range === "custom" ? customFrom : undefined,
+      date_to: range === "custom" ? customTo : undefined,
+    })
+      .then((res) => {
+        if (!cancelled) setData(res);
+      })
+      .catch(() => {
+        if (!cancelled) setError("Failed to load overview");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [range, campaignType, customFrom, customTo]);
 
   const ops: AdminOpsSnapshot | null = data?.ops ?? null;
   const c = data?.counts ?? {};
+  const periodLabel =
+    ops?.period_label ??
+    data?.filters?.label ??
+    (ops?.period_days ? `Last ${ops.period_days} days` : "Last 30 days");
 
   const chartDays = useMemo(() => {
     const fromOps = ops?.days ?? [];
-    const opsHasSignal = fromOps.some((d) => d.clicks > 0 || d.conversions > 0);
-    if (fromOps.length > 0 && opsHasSignal) return fromOps;
+    if (fromOps.length > 0) return fromOps;
 
     const base = buildEmptyDays(ops?.period_days ?? 30);
     const byDate = new Map(base.map((d) => [d.date, { ...d }]));
@@ -286,87 +420,84 @@ export default function AdminDashboardPage() {
       if (!bucket) continue;
       bucket.conversions += 1;
     }
-    // Prefer ops.days shape even when empty so axes stay stable when no recent rows.
-    if (fromOps.length > 0 && (data?.recent_clicks?.length ?? 0) === 0) {
-      return fromOps;
-    }
     return Array.from(byDate.values());
   }, [ops, data]);
 
   const k = useMemo(() => {
     const o = ops?.kpis;
+    if (o) {
+      return {
+        clicks: o.clicks ?? 0,
+        unique_clicks: o.unique_clicks ?? 0,
+        unique_pct: o.unique_pct ?? 0,
+        raw_conversions: o.raw_conversions ?? 0,
+        approved: o.approved ?? 0,
+        pending: o.pending ?? 0,
+        pending_amount: o.pending_amount ?? 0,
+        rejected: o.rejected ?? 0,
+        spam_traffic: o.spam_traffic ?? 0,
+        quality_pct: o.quality_pct ?? 0,
+        advertiser_billable: o.advertiser_billable ?? 0,
+        platform_commission: o.platform_commission ?? 0,
+        creator_pool: o.creator_pool ?? 0,
+        pending_payouts: o.pending_payouts ?? 0,
+        completed_payouts: o.completed_payouts ?? 0,
+        cost_per_approved: o.cost_per_approved ?? null,
+      };
+    }
+
     const dayClicks = chartDays.reduce((s, d) => s + d.clicks, 0);
     const dayConv = chartDays.reduce((s, d) => s + d.conversions, 0);
     const counted = Number(c.clicks_counted ?? 0);
     const events = Number(c.attribution_events ?? 0);
     const ppr = Number(c.ppr_registrations ?? 0);
     const ppa = Number(c.ppa_applications ?? 0);
-
-    // Prefer live ops KPIs; if API ops is missing/empty, use chart + overview counts.
-    const clicksResolved =
-      (o?.clicks ?? 0) > 0
-        ? o!.clicks
-        : dayClicks > 0
-          ? dayClicks
-          : counted > 0
-            ? counted
-            : events;
-
-    const unique =
-      (o?.unique_clicks ?? 0) > 0 ? o!.unique_clicks : clicksResolved;
-
-    const raw =
-      (o?.raw_conversions ?? 0) > 0
-        ? o!.raw_conversions
-        : dayConv > 0
-          ? dayConv
-          : ppr + ppa;
-
-    const approved = o?.approved ?? 0;
-    const pending = o?.pending ?? 0;
-    const rejected = o?.rejected ?? 0;
-    const quality =
-      o?.quality_pct ??
-      (raw > 0 ? Math.round((approved / Math.max(1, raw)) * 100) : 0);
-    const uniquePct =
-      o?.unique_pct ??
-      (clicksResolved > 0
-        ? Math.round((unique / clicksResolved) * 100)
-        : 0);
+    const clicksResolved = dayClicks > 0 ? dayClicks : counted > 0 ? counted : events;
+    const unique = clicksResolved;
+    const raw = dayConv > 0 ? dayConv : ppr + ppa;
 
     return {
       clicks: clicksResolved,
       unique_clicks: unique,
-      unique_pct: uniquePct,
+      unique_pct:
+        clicksResolved > 0 ? Math.round((unique / clicksResolved) * 100) : 0,
       raw_conversions: raw,
-      approved,
-      pending,
-      rejected,
-      quality_pct: quality,
-      advertiser_billable: o?.advertiser_billable ?? 0,
-      platform_commission: o?.platform_commission ?? 0,
-      creator_pool: o?.creator_pool ?? 0,
-      pending_payouts: o?.pending_payouts ?? 0,
-      completed_payouts: o?.completed_payouts ?? 0,
-      cost_per_approved: o?.cost_per_approved ?? null,
+      approved: 0,
+      pending: 0,
+      pending_amount: 0,
+      rejected: 0,
+      spam_traffic: Number(c.fraud_open ?? 0),
+      quality_pct: 0,
+      advertiser_billable: 0,
+      platform_commission: 0,
+      creator_pool: 0,
+      pending_payouts: 0,
+      completed_payouts: 0,
+      cost_per_approved: null,
     };
   }, [ops, chartDays, c]);
 
-  const statusTotal = useMemo(() => {
-    return Math.max(1, k.approved + k.pending + k.rejected);
-  }, [k]);
+  const statusTotal = useMemo(
+    () => Math.max(1, k.approved + k.pending + k.rejected),
+    [k],
+  );
 
-  if (error) {
+  if (error && !data) {
     return <AdminAlert tone="error">{error}</AdminAlert>;
+  }
+
+  if (!data && loading) {
+    return <PageSkeleton />;
   }
 
   if (!data) {
     return <PageSkeleton />;
   }
 
-  const period = ops?.period_days ?? 30;
   const tz = ops?.timezone?.replace("_", " ") ?? "UTC";
   const feeds = data.syndication_feeds ?? [];
+  const campaignLabel =
+    CAMPAIGN_OPTIONS.find((o) => o.id === campaignType)?.label ?? "All";
 
   return (
     <>
@@ -376,13 +507,13 @@ export default function AdminDashboardPage() {
             Operations overview
           </h1>
           <p className="mt-1 text-[13px] text-[#98a6b8]">
-            Last {period} days · reporting timezone {tz}
+            {periodLabel}
+            {campaignType !== "all" ? ` · ${campaignLabel}` : ""}
+            {" · "}reporting timezone {tz}
+            {loading ? " · updating…" : ""}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <AdminLinkButton href={adminPath("/admin/import")}>
-            Match a client report
-          </AdminLinkButton>
           <AdminLinkButton href={adminPath("/admin/client-api")}>
             Add client API link
           </AdminLinkButton>
@@ -395,25 +526,97 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
+      <div className="mb-4 flex flex-col gap-3 rounded-[10px] border border-[#182433] bg-[#070d15] p-3.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="mr-1 text-[11.5px] font-medium uppercase tracking-wide text-[#7b8899]">
+            Date
+          </span>
+          {RANGE_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => {
+                if (opt.id === "custom" && (!customFrom || !customTo)) {
+                  const to = new Date();
+                  const from = new Date();
+                  from.setDate(from.getDate() - 29);
+                  const iso = (d: Date) => d.toISOString().slice(0, 10);
+                  setCustomFrom(iso(from));
+                  setCustomTo(iso(to));
+                }
+                setRange(opt.id);
+              }}
+              className={`rounded-md border px-2.5 py-1 text-[12.5px] font-medium transition ${filterChipClass(
+                range === opt.id,
+              )}`}
+            >
+              {opt.label}
+            </button>
+          ))}
+          {range === "custom" ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-1.5 text-[12px] text-[#98a6b8]">
+                From
+                <input
+                  type="date"
+                  value={customFrom}
+                  onChange={(e) => setCustomFrom(e.target.value)}
+                  className="rounded-md border border-[#24303f] bg-[#0b131d] px-2 py-1 text-[12.5px] text-[#ecf0f5]"
+                />
+              </label>
+              <label className="flex items-center gap-1.5 text-[12px] text-[#98a6b8]">
+                To
+                <input
+                  type="date"
+                  value={customTo}
+                  onChange={(e) => setCustomTo(e.target.value)}
+                  className="rounded-md border border-[#24303f] bg-[#0b131d] px-2 py-1 text-[12.5px] text-[#ecf0f5]"
+                />
+              </label>
+            </div>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="mr-1 text-[11.5px] font-medium uppercase tracking-wide text-[#7b8899]">
+            Campaign
+          </span>
+          {CAMPAIGN_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setCampaignType(opt.id)}
+              className={`rounded-md border px-2.5 py-1 text-[12.5px] font-medium transition ${filterChipClass(
+                campaignType === opt.id,
+              )}`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+        {error ? (
+          <p className="text-[12.5px] text-[#ff8a96]">{error}</p>
+        ) : null}
+      </div>
+
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <Kpi
           label="Clicks"
           value={fmt(k.clicks)}
           hint="all tracked links"
-          href="/admin/activity/?panel=clicks"
+          href="/admin/activity/?panel=creator_clicks"
           hero
         />
         <Kpi
           label="Unique clicks"
           value={fmt(k.unique_clicks)}
           hint={`${k.unique_pct}% of clicks`}
-          href="/admin/activity/?panel=clicks"
+          href="/admin/activity/?panel=creator_clicks"
         />
         <Kpi
           label="Raw conversions"
           value={fmt(k.raw_conversions)}
           hint="before validation"
-          href="/admin/activity/?panel=clicks"
+          href="/admin/activity/?panel=conversions"
         />
         <Kpi
           label="Approved"
@@ -438,11 +641,20 @@ export default function AdminDashboardPage() {
 
       <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <Kpi
-          label="Pending"
-          value={fmt(k.pending)}
-          hint="awaiting decision"
-          href="/admin/activity"
+          label="Spam traffic"
+          value={fmt(k.spam_traffic)}
+          hint="dedup, self-click, velocity…"
+          href="/admin/fraud#spam-traffic"
           sm
+          tone="bad"
+        />
+        <Kpi
+          label="Pending amount"
+          value={money(k.pending_amount)}
+          hint={`${fmt(k.pending)} awaiting decision`}
+          href="/admin/activity/?panel=conversions"
+          sm
+          tone="warn"
         />
         <Kpi
           label="Rejected"
@@ -489,11 +701,17 @@ export default function AdminDashboardPage() {
             Clicks and conversions
             <span className="flex flex-wrap gap-3 text-[12px] font-normal text-[#98a6b8]">
               <span className="inline-flex items-center gap-1.5">
-                <b className="inline-block h-2 w-2 rounded-sm bg-[#8bb7ec]" />
+                <b
+                  className="inline-block h-2 w-2 rounded-full"
+                  style={{ background: CLICK_COLOR }}
+                />
                 Clicks (left)
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <b className="inline-block h-2 w-2 rounded-sm bg-[#2a7de1]" />
+                <b
+                  className="inline-block h-2 w-2 rounded-full"
+                  style={{ background: CONV_COLOR }}
+                />
                 Conversions (right)
               </span>
             </span>
@@ -625,22 +843,63 @@ export default function AdminDashboardPage() {
         <section className="rounded-[10px] border border-[#182433] bg-[#070d15] p-3.5">
           <div className="mb-2.5 flex items-center justify-between gap-2">
             <h3 className="font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecf0f5]">
-              Top earners in range
+              Top 10 creators by earning
             </h3>
             <Link
-              href={adminPath("/admin/payouts")}
+              href={adminPath("/admin/users/?role=creator")}
               className="text-[12px] font-medium text-[#8bb7ec] hover:underline"
             >
               All
             </Link>
           </div>
-          <HBar
-            rows={(ops?.top_earners ?? []).map((r) => [
-              `@${r.handle}`,
-              r.amount,
-            ])}
-            format={(v) => money(v)}
-          />
+          {(ops?.top_earners ?? []).length === 0 ? (
+            <p className="text-[13px] text-[#7b8899]">No data in this range.</p>
+          ) : (
+            <ol className="flex flex-col gap-1.5">
+              {(ops?.top_earners ?? []).slice(0, 10).map((r, i) => {
+                const rank = r.rank ?? i + 1;
+                const label = r.handle
+                  ? `@${r.handle}`
+                  : r.name || (r.user_id ? `User #${r.user_id}` : "Creator");
+                const href = r.user_id
+                  ? adminUserPath(r.user_id, "payouts")
+                  : adminPath("/admin/users/?role=creator");
+                return (
+                  <li key={`${r.creator_id ?? r.handle}-${rank}`}>
+                    <Link
+                      href={href}
+                      className="flex items-center gap-2 rounded-md px-1 py-1 hover:bg-[#0b131d]"
+                    >
+                      <span
+                        className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold tabular-nums ${
+                          rank === 1
+                            ? "bg-amber-500/20 text-amber-200"
+                            : rank === 2
+                              ? "bg-slate-300/15 text-slate-200"
+                              : rank === 3
+                                ? "bg-orange-500/15 text-orange-200"
+                                : "bg-white/5 text-[#98a6b8]"
+                        }`}
+                      >
+                        {rank}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-[13px] text-[#ecf0f5]">
+                        {label}
+                        {r.name && r.handle ? (
+                          <span className="ml-1 text-[11px] text-[#7b8899]">
+                            {r.name}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="shrink-0 text-right text-[12px] font-semibold tabular-nums text-emerald-300">
+                        {money(r.amount)}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
           <h3 className="mb-2.5 mt-3.5 font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecf0f5]">
             Who gets what
           </h3>
@@ -741,14 +1000,8 @@ export default function AdminDashboardPage() {
             Latest client report
           </h3>
           <p className="m-0 text-[13px] text-[#7b8899]">
-            No client report matched yet. Upload one on{" "}
-            <Link
-              href={adminPath("/admin/import")}
-              className="text-[#8bb7ec] hover:underline"
-            >
-              Data Import
-            </Link>
-            .
+            No client report matched yet. Use Client API links or Conversions to
+            review tracked traffic.
           </p>
         </section>
       </div>

@@ -41,21 +41,41 @@ export async function fetchListingMapPoints(params?: {
   return json.data as ListingMapPoint[];
 }
 
+export type TrafficMapMarker = {
+  lat: number;
+  lng: number;
+  count: number;
+  source?: string;
+  kind?: string;
+  country_code?: string | null;
+  label?: string;
+};
+
+export type TrafficCountryRow = {
+  country_code: string;
+  country_name: string;
+  lat: number;
+  lng: number;
+  clicks: number;
+  website: number;
+  publishers: number;
+  brands: number;
+  total: number;
+};
+
 export type TrafficMapResponse = {
   days: number;
-  click_markers: Array<{
-    lat: number;
-    lng: number;
-    count: number;
-    source?: string;
-    country_code?: string;
-  }>;
-  website_markers: Array<{
-    lat: number;
-    lng: number;
-    count: number;
-    source?: string;
-  }>;
+  totals?: {
+    clicks: number;
+    website_events: number;
+    publishers: number;
+    brands: number;
+    mapped_countries: number;
+  };
+  by_country?: TrafficCountryRow[];
+  click_markers: TrafficMapMarker[];
+  website_markers: TrafficMapMarker[];
+  user_markers?: TrafficMapMarker[];
 };
 
 export function adminTrafficMap(days = 30) {

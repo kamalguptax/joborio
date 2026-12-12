@@ -19,6 +19,8 @@ import {
   type AdminPublisherPayoutRow,
   type AdminWithdrawalRow,
 } from "@/lib/api/admin";
+import AdminExportButtons from "@/components/admin/AdminExportButtons";
+import AdminCampaignPayoutPanel from "@/components/admin/AdminCampaignPayoutPanel";
 
 type PreviewCreator = {
   creator_id: number;
@@ -40,7 +42,12 @@ export default function AdminPayoutsPage() {
   const [mode, setMode] = useState<"manual" | "auto">("manual");
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<
-    "history" | "users" | "batches" | "publishers" | "withdrawals"
+    | "history"
+    | "users"
+    | "campaigns"
+    | "batches"
+    | "publishers"
+    | "withdrawals"
   >("history");
   const [withdrawals, setWithdrawals] = useState<AdminWithdrawalRow[]>([]);
   const [wdStatus, setWdStatus] = useState("all");
@@ -138,7 +145,14 @@ export default function AdminPayoutsPage() {
   };
 
   useEffect(() => {
-    if (tab === "batches" || tab === "publishers" || tab === "withdrawals") return;
+    if (
+      tab === "batches" ||
+      tab === "publishers" ||
+      tab === "withdrawals" ||
+      tab === "campaigns"
+    ) {
+      return;
+    }
     adminPayoutTransactions({
       view: tab === "users" ? "users" : undefined,
       page: txPage,
@@ -289,17 +303,119 @@ export default function AdminPayoutsPage() {
 
   return (
     <>
-      <h1 className="text-2xl font-bold">Payouts</h1>
-      <p className="mt-2 max-w-2xl text-sm text-slate-400">
-        Release payments to creators (batches) and publishers (payable commission),
-        and pay user withdrawal requests. Evidence is required for every release.
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">Payouts</h1>
+          <p className="mt-2 max-w-2xl text-sm text-slate-400">
+            Release payments to creators (batches) and publishers (payable commission),
+            and pay user withdrawal requests. Evidence is required for every release.
+          </p>
+        </div>
+        {tab === "campaigns" ? null : tab === "withdrawals" ? (
+          <AdminExportButtons
+            filename="payout-withdrawals"
+            columns={[
+              { key: "id", label: "ID", value: (r) => r.id },
+              {
+                key: "name",
+                label: "Name",
+                value: (r) => r.user?.name ?? "",
+              },
+              {
+                key: "email",
+                label: "Email",
+                value: (r) => r.user?.email ?? "",
+              },
+              { key: "role", label: "Role", value: (r) => r.role ?? "" },
+              {
+                key: "amount",
+                label: "Amount USD",
+                value: (r) => Number(r.amount_usd ?? 0),
+              },
+              { key: "status", label: "Status", value: (r) => r.status },
+            ]}
+            rows={withdrawals}
+          />
+        ) : tab === "publishers" ? (
+          <AdminExportButtons
+            filename="publisher-payouts"
+            columns={[
+              {
+                key: "id",
+                label: "Publisher ID",
+                value: (r) => r.publisher_id,
+              },
+              {
+                key: "name",
+                label: "Name",
+                value: (r) => r.display_name,
+              },
+              {
+                key: "payable",
+                label: "Payable USD",
+                value: (r) => Number(r.payable_usd ?? 0),
+              },
+            ]}
+            rows={publisherPreview?.publishers ?? []}
+          />
+        ) : tab === "users" ? (
+          <AdminExportButtons
+            filename="payout-by-creator"
+            columns={[
+              {
+                key: "user",
+                label: "Creator",
+                value: (r) =>
+                  String(r.handle ?? r.name ?? r.user_name ?? ""),
+              },
+              {
+                key: "email",
+                label: "Email",
+                value: (r) => String(r.email ?? ""),
+              },
+              {
+                key: "net",
+                label: "Net USD",
+                value: (r) => Number(r.net_usd ?? r.amount_usd ?? 0),
+              },
+            ]}
+            rows={userRows}
+          />
+        ) : tab === "history" ? (
+          <AdminExportButtons
+            filename="payout-transactions"
+            columns={[
+              { key: "id", label: "ID", value: (r) => r.id },
+              { key: "title", label: "Title", value: (r) => r.title },
+              { key: "kind", label: "Kind", value: (r) => r.kind },
+              {
+                key: "amount",
+                label: "Amount USD",
+                value: (r) => Number(r.amount_usd ?? 0),
+              },
+              { key: "status", label: "Status", value: (r) => r.status },
+              {
+                key: "user",
+                label: "User",
+                value: (r) => r.user?.name || r.user?.handle || "",
+              },
+              {
+                key: "when",
+                label: "When",
+                value: (r) => r.occurred_at ?? "",
+              },
+            ]}
+            rows={tx}
+          />
+        ) : null}
+      </div>
 
       <div className="mt-6 flex flex-wrap gap-2">
         {(
           [
             ["history", "All transactions"],
             ["users", "By creator"],
+            ["campaigns", "By campaign"],
             ["batches", "Creator batches"],
             ["publishers", "Publishers"],
             ["withdrawals", "Withdrawals"],
@@ -319,7 +435,10 @@ export default function AdminPayoutsPage() {
             {label}
           </button>
         ))}
-        {tab !== "batches" && tab !== "publishers" && tab !== "withdrawals" ? (
+        {tab !== "batches" &&
+        tab !== "publishers" &&
+        tab !== "withdrawals" &&
+        tab !== "campaigns" ? (
           <button
             type="button"
             disabled={downloadBusy}
@@ -330,6 +449,8 @@ export default function AdminPayoutsPage() {
           </button>
         ) : null}
       </div>
+
+      {tab === "campaigns" ? <AdminCampaignPayoutPanel /> : null}
 
       {tab === "withdrawals" ? (
         <>

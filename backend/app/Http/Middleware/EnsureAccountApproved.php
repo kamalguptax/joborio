@@ -35,8 +35,12 @@ class EnsureAccountApproved
                 && $creator->onboarding_completed_at
                 && Schema::hasColumn('creators', 'approval_status')
             ) {
-                $current = $creator->approval_status ?? 'pending';
-                $status = $current === 'approved' ? null : $current;
+                $current = $creator->approval_status ?? 'incomplete';
+                // Incomplete profiles stay unlocked so creators can finish bio /
+                // socials / niches. Only pending + rejected are gated.
+                $status = in_array($current, ['pending', 'rejected'], true)
+                    ? $current
+                    : null;
             }
         } elseif ($kind === 'publisher') {
             $membership = $user->publisherUsers()

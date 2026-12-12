@@ -36,6 +36,14 @@ class CreatorSocialLinks
 
     /**
      * @param  array<string, mixed>|null  $links
+     */
+    public static function hasAtLeastOne(?array $links): bool
+    {
+        return self::clean($links) !== [];
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $links
      * @return array<string, string>
      */
     public static function requireAtLeastOne(?array $links): array

@@ -16,6 +16,7 @@ import {
   AdminSelect,
   AdminTableWrap,
 } from "@/components/admin/admin-ui";
+import AdminExportButtons from "@/components/admin/AdminExportButtons";
 import { TableSkeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
 
@@ -123,6 +124,37 @@ export default function AdminWithdrawalsPage() {
       <AdminPageHeader
         title="Withdrawals"
         description="Creator, publisher, and network member withdrawal requests with status."
+        actions={
+          <AdminExportButtons
+            filename="withdrawals"
+            columns={[
+              { key: "id", label: "ID", value: (r) => r.id },
+              {
+                key: "who",
+                label: "Name",
+                value: (r) => r.user?.name || "",
+              },
+              {
+                key: "email",
+                label: "Email",
+                value: (r) => r.user?.email || "",
+              },
+              { key: "role", label: "Role", value: (r) => r.role ?? "" },
+              {
+                key: "amount",
+                label: "Amount USD",
+                value: (r) => Number(r.amount_usd ?? 0),
+              },
+              { key: "status", label: "Status", value: (r) => r.status ?? "" },
+              {
+                key: "created",
+                label: "Created",
+                value: (r) => r.created_at ?? "",
+              },
+            ]}
+            rows={rows}
+          />
+        }
       />
 
       <div className="mt-4 flex flex-wrap items-center gap-2">

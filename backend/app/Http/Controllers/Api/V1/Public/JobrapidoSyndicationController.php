@@ -69,12 +69,18 @@ class JobrapidoSyndicationController extends Controller
         $filtered = $built['filtered'];
         $payload = $built['payload'];
         $masterFilters = $this->masters->publicFilters();
+        $feedSlug = trim($request->string('feed')->toString());
+        $facetJobs = $feedSlug === ''
+            ? $allJobs
+            : $this->feed->applyFilters($allJobs, ['feed' => $feedSlug]);
+        $filterOptions = $this->feed->buildFilterOptions($facetJobs);
 
         if ($request->boolean('group_by_category')) {
             return $this->success([
                 'jobs' => $filtered,
                 'grouped_by_category' => $this->feed->groupByCategory($filtered),
                 'filters' => $masterFilters,
+                'filter_options' => $filterOptions,
                 'source' => $payload['source'],
             ], 200, [
                 'total' => count($filtered),
@@ -91,6 +97,7 @@ class JobrapidoSyndicationController extends Controller
                 'jobs' => $items,
                 'grouped_by_category' => null,
                 'filters' => $masterFilters,
+                'filter_options' => $filterOptions,
                 'source' => $payload['source'],
             ], 200, [
                 'current_page' => 1,
@@ -116,6 +123,7 @@ class JobrapidoSyndicationController extends Controller
             'jobs' => $pageItems,
             'grouped_by_category' => null,
             'filters' => $masterFilters,
+            'filter_options' => $filterOptions,
             'source' => $payload['source'],
         ], 200, [
             'current_page' => $page,

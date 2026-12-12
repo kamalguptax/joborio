@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Support\CreatorSocialLinks;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Schema;
 
 class Creator extends Model
 {
@@ -65,11 +67,65 @@ class Creator extends Model
 
     public function isApproved(): bool
     {
-        if (! \Illuminate\Support\Facades\Schema::hasColumn('creators', 'approval_status')) {
+        if (! Schema::hasColumn('creators', 'approval_status')) {
             return true;
         }
 
-        return ($this->approval_status ?? 'pending') === 'approved';
+        return ($this->approval_status ?? 'incomplete') === 'approved';
+    }
+
+    /**
+     * Full creator profile required before the account enters the admin
+     * approval queue. Incomplete drafts stay off Pending approval.
+     */
+    public function isProfileCompleteForApproval(): bool
+    {
+        if (! $this->onboarding_completed_at) {
+            return false;
+        }
+
+        if (strlen(trim((string) $this->handle)) < 3) {
+            return false;
+        }
+
+        if (trim((string) ($this->bio ?? '')) === '') {
+            return false;
+        }
+
+        if (! CreatorSocialLinks::hasAtLeastOne(
+            is_array($this->social_links) ? $this->social_links : null,
+        )) {
+            return false;
+        }
+
+        $nicheCount = $this->relationLoaded('niches')
+            ? $this->niches->count()
+            : $this->niches()->count();
+
+        return $nicheCount >= 1;
+    }
+
+    /**
+     * Move incomplete ↔ pending based on profile completeness.
+     * Never overrides an admin approved / rejected decision.
+     */
+    public function syncApprovalQueueStatus(): void
+    {
+        if (! Schema::hasColumn('creators', 'approval_status')) {
+            return;
+        }
+
+        $current = (string) ($this->approval_status ?? 'incomplete');
+        if (in_array($current, ['approved', 'rejected'], true)) {
+            return;
+        }
+
+        $next = $this->isProfileCompleteForApproval() ? 'pending' : 'incomplete';
+        if ($current === $next) {
+            return;
+        }
+
+        $this->forceFill(['approval_status' => $next])->save();
     }
 
     public function user(): BelongsTo

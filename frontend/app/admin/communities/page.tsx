@@ -17,6 +17,7 @@ import {
 } from "@/components/admin/admin-ui";
 import { TableSkeleton } from "@/components/ui/Skeleton";
 import { adminPath } from "@/lib/adminNav";
+import AdminExportButtons from "@/components/admin/AdminExportButtons";
 
 export default function AdminCommunitiesPage() {
   const [rows, setRows] = useState<AdminCommunityRow[]>([]);
@@ -56,12 +57,43 @@ export default function AdminCommunitiesPage() {
         title="Communities"
         description="All publisher communities across the network."
         actions={
-          <Link
-            href={adminPath("/admin/publishers")}
-            className="rounded-lg border border-zinc-700 bg-zinc-800 px-3.5 py-2 text-sm font-semibold text-zinc-100 hover:bg-zinc-700"
-          >
-            Publishers
-          </Link>
+          <>
+            <AdminExportButtons
+              filename="communities"
+              columns={[
+                { key: "id", label: "ID", value: (r) => r.id },
+                { key: "code", label: "Code", value: (r) => r.code },
+                { key: "name", label: "Name", value: (r) => r.name },
+                {
+                  key: "status",
+                  label: "Status",
+                  value: (r) => r.status,
+                },
+                {
+                  key: "publisher",
+                  label: "Publisher",
+                  value: (r) => r.publisher?.display_name ?? "",
+                },
+                {
+                  key: "members",
+                  label: "Members",
+                  value: (r) => r.members_total,
+                },
+                {
+                  key: "jobs",
+                  label: "XML jobs",
+                  value: (r) => r.xml_jobs_count,
+                },
+              ]}
+              rows={rows}
+            />
+            <Link
+              href={adminPath("/admin/publishers")}
+              className="rounded-lg border border-zinc-700 bg-zinc-800 px-3.5 py-2 text-sm font-semibold text-zinc-100 hover:bg-zinc-700"
+            >
+              Publishers
+            </Link>
+          </>
         }
       />
 

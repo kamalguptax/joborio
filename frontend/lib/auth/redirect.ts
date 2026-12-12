@@ -29,6 +29,20 @@ export function hasNoRole(me: User): boolean {
 }
 
 /**
+ * Whether the marketing site header should treat this user as signed in.
+ * Admin-console sessions (`admin_session`) and admin-only accounts stay off
+ * the public chrome — they use /admin only.
+ */
+export function isPublicMarketingUser(me: User): boolean {
+  if (me.admin_session) return false;
+  const f = roleFlags(me);
+  if (f.isAdmin && !(f.isPublisher || f.isNetworkMember || f.isEmployer || f.isCreator)) {
+    return false;
+  }
+  return true;
+}
+
+/**
  * Where a signed-in user lands, based on their account type:
  *   admin          -> /admin/dashboard
  *   publisher      -> /publisher/dashboard   (/publisher/onboarding until finished)
