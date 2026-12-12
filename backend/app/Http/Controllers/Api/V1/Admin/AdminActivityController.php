@@ -91,6 +91,10 @@ class AdminActivityController extends Controller
             $query->where('listing_id', $listingId);
         }
 
+        if ($request->filled('program_id')) {
+            $this->applyProgramIdFilter($query, $request->string('program_id')->toString());
+        }
+
         if ($jobKey = trim($request->string('job_key')->toString())) {
             $this->applyJobKeyFilter($query, $jobKey);
         }
@@ -417,6 +421,28 @@ class AdminActivityController extends Controller
             });
         }
 
+        if ($creatorId = $request->integer('creator_id')) {
+            $inner->where('attribution_events.creator_id', $creatorId);
+        }
+
+        if ($userId = $request->integer('user_id')) {
+            $inner->whereExists(function ($q) use ($userId) {
+                $q->selectRaw('1')
+                    ->from('creators')
+                    ->whereColumn('creators.id', 'attribution_events.creator_id')
+                    ->where('creators.user_id', $userId);
+            });
+        }
+
+        if ($request->filled('program_id')) {
+            $programId = trim($request->string('program_id')->toString());
+            if ($programId === 'organic') {
+                $inner->whereNull('listings.program_id');
+            } elseif ((int) $programId > 0) {
+                $inner->where('listings.program_id', (int) $programId);
+            }
+        }
+
         $inner
             ->selectRaw("{$jobKeySql} as job_key")
             ->selectRaw('attribution_events.id as event_id')
@@ -461,7 +487,7 @@ class AdminActivityController extends Controller
 
         $total = $all->count();
         $page = max(1, (int) $request->input('page', 1));
-        $perPage = min(max(1, (int) $request->input('per_page', 40)), 100);
+        $perPage = min(max(1, (int) $request->input('per_page', 40)), 2000);
         $slice = $all->slice(($page - 1) * $perPage, $perPage)->values()->map(function ($row) {
             $clicks = (int) $row->clicks;
             $conversions = (int) $row->conversions;
@@ -683,6 +709,31 @@ class AdminActivityController extends Controller
             ." CONCAT('r:', JSON_UNQUOTE(JSON_EXTRACT({$alias}.meta, '$.reference_id'))), NULL),"
             ."CONCAT('t:', LOWER({$title}))"
             .')';
+    }
+
+    /**
+     * @param  \Illuminate\Database\Eloquent\Builder<\App\Models\AttributionEvent>  $query
+     */
+    private function applyProgramIdFilter($query, string $programId): void
+    {
+        $programId = trim($programId);
+        if ($programId === '' || $programId === 'all') {
+            return;
+        }
+
+        if ($programId === 'organic') {
+            $query->where(function ($inner) {
+                $inner->whereDoesntHave('listing')
+                    ->orWhereHas('listing', fn ($listing) => $listing->whereNull('program_id'));
+            });
+
+            return;
+        }
+
+        $id = (int) $programId;
+        if ($id > 0) {
+            $query->whereHas('listing', fn ($listing) => $listing->where('program_id', $id));
+        }
     }
 
     /**

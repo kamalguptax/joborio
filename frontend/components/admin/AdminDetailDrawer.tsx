@@ -9,12 +9,15 @@ export default function AdminDetailDrawer({
   onClose,
   children,
   wide = false,
+  xl = false,
 }: {
   open: boolean;
   onClose: () => void;
   children: ReactNode;
   /** Wider panel for forms / editors. */
   wide?: boolean;
+  /** Extra-wide panel for HTML editors. */
+  xl?: boolean;
 }) {
   useEffect(() => {
     if (!open) return;
@@ -38,7 +41,7 @@ export default function AdminDetailDrawer({
       <aside
         aria-live="polite"
         className={`fixed bottom-0 right-0 top-0 z-[55] w-full overflow-y-auto border-l border-[#24303f] bg-[#070d15] px-[18px] pb-10 pt-4 transition-transform duration-[180ms] ${
-          wide ? "max-w-[760px]" : "max-w-[580px]"
+          xl ? "max-w-[980px]" : wide ? "max-w-[760px]" : "max-w-[580px]"
         } ${open ? "translate-x-0" : "translate-x-full"}`}
       >
         <div className="mb-3 flex justify-end">

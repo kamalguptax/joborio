@@ -9,18 +9,10 @@ import {
   type BlogPost,
 } from "@/lib/blog";
 
-function mergePosts(api: BlogPost[], fallback: BlogPost[]): BlogPost[] {
-  const bySlug = new Map<string, BlogPost>();
-  for (const p of fallback) bySlug.set(p.slug, p);
-  for (const p of api) bySlug.set(p.slug, p);
-  return [...bySlug.values()].sort((a, b) => (a.date < b.date ? 1 : -1));
-}
-
 export default function BlogIndexLoader() {
-  const fallbackPosts = getAllPosts();
-  const fallbackFeatured = getFeaturedPost();
-  const [posts, setPosts] = useState<BlogPost[]>(fallbackPosts);
-  const [featured, setFeatured] = useState<BlogPost>(fallbackFeatured);
+  const [posts, setPosts] = useState<BlogPost[] | null>(null);
+  const [featured, setFeatured] = useState<BlogPost | null>(null);
+  const [categories, setCategories] = useState<string[]>([]);
   const [note, setNote] = useState<string | null>(null);
 
   useEffect(() => {
@@ -28,26 +20,67 @@ export default function BlogIndexLoader() {
     fetchBlogPosts()
       .then((res) => {
         if (cancelled) return;
-        const merged = mergePosts(res.posts ?? [], fallbackPosts);
-        if (merged.length === 0) return;
-        setPosts(merged);
+        const apiPosts = [...(res.posts ?? [])].sort((a, b) =>
+          a.date < b.date ? 1 : -1,
+        );
+        setPosts(apiPosts);
         const feat =
-          res.featured && merged.some((p) => p.slug === res.featured?.slug)
+          (res.featured &&
+          apiPosts.some((p) => p.slug === res.featured?.slug)
             ? res.featured
-            : merged.find((p) => p.featured) ?? merged[0];
+            : null) ??
+          apiPosts.find((p) => p.featured) ??
+          apiPosts[0] ??
+          null;
         setFeatured(feat);
+        const fromApi = (res.categories ?? []).map((c) => c.name).filter(Boolean);
+        const fromPosts = [
+          ...new Set(apiPosts.map((p) => p.category).filter(Boolean)),
+        ];
+        setCategories(fromApi.length ? fromApi : fromPosts);
         setNote(null);
       })
       .catch(() => {
-        if (!cancelled) {
-          setNote("Showing cached guides while the live blog catches up.");
-        }
+        if (cancelled) return;
+        // Offline / API down only — never merge hardcoded posts over admin data.
+        const fallback = getAllPosts();
+        setPosts(fallback);
+        setFeatured(fallback.length ? getFeaturedPost() : null);
+        setCategories([
+          ...new Set(fallback.map((p) => p.category).filter(Boolean)),
+        ]);
+        setNote("Showing cached guides while the live blog catches up.");
       });
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  if (posts === null) {
+    return (
+      <section className="mx-auto w-full max-w-[1600px] px-4 py-14 sm:px-8 md:py-20 lg:px-10">
+        <div className="h-[380px] animate-pulse rounded-[28px] bg-slate-100" />
+        <div className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="aspect-[4/5] animate-pulse rounded-3xl bg-slate-100" />
+          ))}
+        </div>
+      </section>
+    );
+  }
+
+  if (posts.length === 0) {
+    return (
+      <section className="mx-auto w-full max-w-[1600px] px-4 py-14 sm:px-8 md:py-20 lg:px-10">
+        <div className="rounded-3xl border border-dashed border-slate-300 bg-slate-50/60 px-6 py-16 text-center">
+          <p className="text-lg font-semibold text-[#041b55]">No articles published yet</p>
+          <p className="mx-auto mt-2 max-w-md text-slate-500">
+            Publish a post from Admin → Blog and it will show here automatically.
+          </p>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <>
@@ -56,7 +89,11 @@ export default function BlogIndexLoader() {
           {note}
         </p>
       ) : null}
-      <BlogIndex posts={posts} featured={featured} />
+      <BlogIndex
+        posts={posts}
+        featured={featured ?? posts[0]}
+        categories={categories}
+      />
     </>
   );
 }

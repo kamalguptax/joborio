@@ -29,6 +29,7 @@ import { ApiClientError } from "@/lib/api/client";
 import { getReferralCode, saveReferralCode } from "@/lib/auth/referralStorage";
 import { rememberPublicCode, setAuthToken } from "@/lib/auth/session";
 import { markOnboardingPending } from "@/lib/auth/onboardingFlag";
+import { useEmailAvailability } from "@/components/auth/useEmailAvailability";
 
 const roles = [
   { value: "creator", label: "Creator", hint: "I have an audience" },
@@ -90,6 +91,22 @@ export default function SignupForm() {
   const [loading, setLoading] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const { errors, setErrors, clear, setOne } = useFieldErrors<FieldKey>();
+  const [emailTaken, setEmailTaken] = useState(false);
+
+  const onEmailTaken = useCallback(
+    (message: string | undefined) => {
+      if (message) {
+        setEmailTaken(true);
+        setOne("email", message);
+        return;
+      }
+      setEmailTaken(false);
+      setOne("email", undefined);
+    },
+    [setOne],
+  );
+  const { status: emailStatus, hint: emailHint, checkNow: checkEmailNow } =
+    useEmailAvailability(email, onEmailTaken);
 
   const onCaptcha = useCallback(
     (v: { captcha_id: string; captcha_answer: string }) => {
@@ -101,7 +118,14 @@ export default function SignupForm() {
 
   const rules: Record<FieldKey, () => string | null> = {
     name: () => nameProblem(name),
-    email: () => emailProblem(email),
+    email: () => {
+      const format = emailProblem(email);
+      if (format) return format;
+      if (emailTaken || emailStatus === "taken") {
+        return "This email is already registered. Sign in or use a different email.";
+      }
+      return null;
+    },
     referral: () => null,
     password: () => newPasswordProblem(password),
     confirm: () => confirmPasswordProblem(password, confirmPassword),
@@ -109,7 +133,18 @@ export default function SignupForm() {
     captcha: () =>
       captcha.captcha_id && captcha.captcha_answer.trim() ? null : "Complete the captcha.",
   };
-  const blur = (key: FieldKey) => setOne(key, rules[key]() ?? undefined);
+  const blur = (key: FieldKey) => {
+    if (key === "email") {
+      const format = emailProblem(email);
+      if (format) {
+        setOne("email", format);
+        return;
+      }
+      checkEmailNow();
+      return;
+    }
+    setOne(key, rules[key]() ?? undefined);
+  };
   const aria = (key: FieldKey) => ({
     "aria-invalid": Boolean(errors[key]),
     "aria-describedby": errors[key] ? `signup-${key}-error` : undefined,
@@ -144,6 +179,10 @@ export default function SignupForm() {
     if (Object.keys(found).length > 0) {
       setError("Please fix the highlighted fields.");
       focusFirstInvalid(formRef.current);
+      return;
+    }
+    if (emailStatus === "checking") {
+      setError("Please wait while we verify your email.");
       return;
     }
 
@@ -241,6 +280,7 @@ export default function SignupForm() {
           value={email}
           onChange={(e) => {
             setEmail(e.target.value);
+            setEmailTaken(false);
             clear("email");
           }}
           onBlur={() => blur("email")}
@@ -248,6 +288,19 @@ export default function SignupForm() {
           {...aria("email")}
         />
         <FieldError id="signup-email-error" message={errors.email} />
+        {!errors.email && emailHint && emailStatus !== "idle" ? (
+          <p
+            className={`mt-1.5 text-xs font-medium ${
+              emailStatus === "available"
+                ? "text-emerald-600"
+                : emailStatus === "checking"
+                  ? "text-slate-500"
+                  : "text-red-600"
+            }`}
+          >
+            {emailHint}
+          </p>
+        ) : null}
       </div>
 
       <div>

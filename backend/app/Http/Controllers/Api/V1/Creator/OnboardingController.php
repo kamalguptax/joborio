@@ -3,18 +3,56 @@
 namespace App\Http\Controllers\Api\V1\Creator;
 
 use App\Http\Controllers\Controller;
+use App\Models\Creator;
 use App\Services\Creators\CreatorOnboardingService;
 use App\Support\ApiResponse;
 use App\Support\PromoteJobTypes;
 use Illuminate\Validation\Rule;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class OnboardingController extends Controller
 {
     use ApiResponse;
 
     public function __construct(private CreatorOnboardingService $onboarding) {}
+
+    /** Live uniqueness check while the user types / leaves the handle field. */
+    public function checkHandle(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'handle' => ['required', 'string', 'max:30'],
+        ]);
+
+        $handle = Str::lower(trim($data['handle']));
+        $handle = preg_replace('/[^a-z0-9_]/', '', $handle) ?? '';
+
+        if (strlen($handle) < 3 || ! preg_match('/^[a-z0-9_]+$/', $handle)) {
+            return $this->success([
+                'handle' => $handle,
+                'available' => false,
+                'valid' => false,
+                'message' => 'Use 3–30 characters: lowercase letters, numbers, underscore.',
+            ]);
+        }
+
+        $ownId = $request->user()?->creator?->id;
+
+        $taken = Creator::query()
+            ->where('handle', $handle)
+            ->when($ownId, fn ($q) => $q->where('id', '!=', $ownId))
+            ->exists();
+
+        return $this->success([
+            'handle' => $handle,
+            'available' => ! $taken,
+            'valid' => true,
+            'message' => $taken
+                ? 'This handle is already taken. Choose another.'
+                : 'Handle is available.',
+        ]);
+    }
 
     public function store(Request $request): JsonResponse
     {
@@ -30,7 +68,7 @@ class OnboardingController extends Controller
             'social_links.whatsapp' => ['nullable', 'string', 'max:500'],
             'social_links.community' => ['nullable', 'string', 'max:500'],
             'social_links.website' => ['nullable', 'string', 'max:500'],
-            'niche_ids' => ['required', 'array', 'min:1'],
+            'niche_ids' => ['nullable', 'array'],
             'niche_ids.*' => ['integer', 'exists:niches,id'],
             'audience_countries' => ['array'],
             'audience_countries.*' => ['string', 'size:2'],

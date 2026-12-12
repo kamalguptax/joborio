@@ -21,6 +21,7 @@ import {
 import SocialAuthButtons from "@/components/auth/SocialAuthButtons";
 import { registerBrand } from "@/lib/api/brandAuth";
 import { ApiClientError } from "@/lib/api/client";
+import { useEmailAvailability } from "@/components/auth/useEmailAvailability";
 import {
   apiFieldErrors,
   confirmPasswordProblem,
@@ -97,6 +98,22 @@ export default function BrandRegisterForm() {
   const { errors, setErrors, clear, setOne } = useFieldErrors<FieldKey>();
   const [formError, setFormError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [emailTaken, setEmailTaken] = useState(false);
+
+  const onEmailTaken = useCallback(
+    (message: string | undefined) => {
+      if (message) {
+        setEmailTaken(true);
+        setOne("email", message);
+        return;
+      }
+      setEmailTaken(false);
+      setOne("email", undefined);
+    },
+    [setOne],
+  );
+  const { status: emailStatus, hint: emailHint, checkNow: checkEmailNow } =
+    useEmailAvailability(email, onEmailTaken);
 
   const onCaptcha = useCallback(
     (v: { captcha_id: string; captcha_answer: string }) => {
@@ -141,7 +158,14 @@ export default function BrandRegisterForm() {
       if (!v) return "Billing address is required.";
       return v.length < 10 ? "Enter the full billing address, including the country." : null;
     },
-    email: () => emailProblem(email),
+    email: () => {
+      const format = emailProblem(email);
+      if (format) return format;
+      if (emailTaken || emailStatus === "taken") {
+        return "This email is already registered. Sign in or use a different email.";
+      }
+      return null;
+    },
     password: () => newPasswordProblem(password),
     confirm: () => confirmPasswordProblem(password, confirm),
     accepted: () => (accepted ? null : "You must accept the Terms & Conditions."),
@@ -149,7 +173,18 @@ export default function BrandRegisterForm() {
       captcha.captcha_id && captcha.captcha_answer.trim() ? null : "Complete the captcha.",
   };
 
-  const blur = (key: FieldKey) => setOne(key, rules[key]() ?? undefined);
+  const blur = (key: FieldKey) => {
+    if (key === "email") {
+      const format = emailProblem(email);
+      if (format) {
+        setOne("email", format);
+        return;
+      }
+      checkEmailNow();
+      return;
+    }
+    setOne(key, rules[key]() ?? undefined);
+  };
 
   function validateAll() {
     const next: Partial<Record<FieldKey, string>> = {};
@@ -180,6 +215,10 @@ export default function BrandRegisterForm() {
     if (Object.keys(found).length > 0) {
       setFormError("Please fix the highlighted fields.");
       focusFirstInvalid(formRef.current);
+      return;
+    }
+    if (emailStatus === "checking") {
+      setFormError("Please wait while we verify your email.");
       return;
     }
 
@@ -457,6 +496,7 @@ export default function BrandRegisterForm() {
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
+                  setEmailTaken(false);
                   clear("email");
                 }}
                 onBlur={() => blur("email")}
@@ -466,6 +506,19 @@ export default function BrandRegisterForm() {
                 {...input("email")}
               />
               <FieldError id="brand-email-error" message={errors.email} />
+              {!errors.email && emailHint && emailStatus !== "idle" ? (
+                <p
+                  className={`mt-1.5 text-xs font-medium ${
+                    emailStatus === "available"
+                      ? "text-emerald-600"
+                      : emailStatus === "checking"
+                        ? "text-slate-500"
+                        : "text-red-600"
+                  }`}
+                >
+                  {emailHint}
+                </p>
+              ) : null}
             </div>
             <div>
               <label htmlFor="brand-password" className={authLabel}>

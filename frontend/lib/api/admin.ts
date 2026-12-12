@@ -1087,6 +1087,7 @@ export type AdminUserRow = {
   earnings_week_usd?: number | null;
   earnings_today_usd?: number | null;
   earnings_yesterday_usd?: number | null;
+  clicks_today?: number | null;
   clicks_total?: number | null;
   roles?: Array<{ name: string }>;
   creator?: {
@@ -1251,12 +1252,14 @@ export function adminActivity(params?: {
     | "creator_clicks"
     | "publisher_clicks";
   page?: number;
+  per_page?: number;
   partner?: "all" | "creator" | "publisher";
   event_type?: string;
   fraud_status?: string;
   user_id?: number;
   creator_id?: number;
   listing_id?: number;
+  program_id?: number | "organic" | "all";
   job_key?: string;
   search?: string;
   date_from?: string;
@@ -1270,12 +1273,16 @@ export function adminActivity(params?: {
   if (params?.type) q.set("type", params.type);
   if (params?.view) q.set("view", params.view);
   if (params?.page) q.set("page", String(params.page));
+  if (params?.per_page) q.set("per_page", String(params.per_page));
   if (params?.partner) q.set("partner", params.partner);
   if (params?.event_type) q.set("event_type", params.event_type);
   if (params?.fraud_status) q.set("fraud_status", params.fraud_status);
   if (params?.user_id) q.set("user_id", String(params.user_id));
   if (params?.creator_id) q.set("creator_id", String(params.creator_id));
   if (params?.listing_id) q.set("listing_id", String(params.listing_id));
+  if (params?.program_id != null && params.program_id !== "all") {
+    q.set("program_id", String(params.program_id));
+  }
   if (params?.job_key) q.set("job_key", params.job_key);
   if (params?.search) q.set("search", params.search);
   if (params?.date_from) q.set("date_from", params.date_from);

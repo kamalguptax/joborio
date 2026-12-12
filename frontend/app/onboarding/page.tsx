@@ -3,7 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { fetchMe } from "@/lib/api/auth";
-import { createCreatorOnboarding, fetchNiches } from "@/lib/api/creator";
+import {
+  createCreatorOnboarding,
+  fetchNiches,
+  updateCreatorJobPreferences,
+} from "@/lib/api/creator";
 import { hasNoRole, homePathForUser, navigateTo } from "@/lib/auth/redirect";
 import { getReferralCode, clearReferralCode } from "@/lib/auth/referralStorage";
 import { ApiClientError } from "@/lib/api/client";
@@ -11,14 +15,55 @@ import { getAuthToken } from "@/lib/auth/session";
 import { clearOnboardingPending, isOnboardingPending } from "@/lib/auth/onboardingFlag";
 import { detectCurrentPlace } from "@/lib/maps/detectPlace";
 import GooglePlacesLocationInput from "@/components/maps/GooglePlacesLocationInput";
-import NicheSearch from "@/components/jobs/NicheSearch";
-import PromoteJobTypes from "@/components/jobs/PromoteJobTypes";
-import { readPromoteJobTypes, savePromoteJobTypes } from "@/lib/jobs/promoteTypes";
+import JobPreferencesForm, {
+  type JobPreferencesValues,
+} from "@/components/job-preferences/JobPreferencesForm";
 import { clearSignupRoleIntent, getSignupRoleIntent } from "@/components/auth/SignupForm";
+import { useHandleAvailability } from "@/components/auth/useHandleAvailability";
 import type { Niche } from "@/lib/api/types";
 import { ClipboardCheck, Rocket, Sparkles, Target, UserRound } from "lucide-react";
 import OnboardingShell, { type OnboardingStep } from "@/components/auth/OnboardingShell";
 import { authField, authLabel, authTextarea } from "@/components/auth/authStyles";
+
+const emptyPrefsValues = (): JobPreferencesValues => ({
+  niche_ids: [],
+  countries: [],
+  remoteOnly: false,
+  job_types: [],
+  opportunity_categories: [],
+  opportunity_targeting: {
+    keywords: [],
+    industry: [],
+    brands: [],
+    audience_type: [],
+    work_mode: [],
+    currency: "USD",
+  },
+  opportunity_preferences: {
+    salary_min: null,
+    salary_max: null,
+    experience: [],
+    duration: null,
+    education: [],
+    skills: [],
+  },
+});
+
+function nicheIdsFromIndustries(niches: Niche[], industries: string[]): number[] {
+  const ids: number[] = [];
+  for (const industry of industries) {
+    const key = industry.trim().toLowerCase();
+    if (!key) continue;
+    for (const niche of niches) {
+      const name = niche.name.toLowerCase();
+      const group = (niche.group_name || "").toLowerCase();
+      if (name.includes(key) || key.includes(name) || group.includes(key)) {
+        ids.push(niche.id);
+      }
+    }
+  }
+  return [...new Set(ids)];
+}
 
 type StepDef = OnboardingStep & { number: number };
 
@@ -40,9 +85,9 @@ const steps: StepDef[] = [
   {
     number: 3,
     icon: Sparkles,
-    title: "Pick your skills",
+    title: "Set your preferences",
     description:
-      "Select the skills and content categories that represent you.",
+      "Choose location, industry, and experience — the same preferences used in your creator profile.",
   },
   {
     number: 4,
@@ -107,7 +152,7 @@ export default function OnboardingPage() {
   const [handle, setHandle] = useState("");
   const [bio, setBio] = useState("");
   const [niches, setNiches] = useState<Niche[]>([]);
-  const [selectedNicheIds, setSelectedNicheIds] = useState<number[]>([]);
+  const [jobPrefs, setJobPrefs] = useState<JobPreferencesValues>(emptyPrefsValues);
   const [selectedRole, setSelectedRole] = useState<
     "creator" | "recruiter" | "both" | null
   >(null);
@@ -119,13 +164,21 @@ export default function OnboardingPage() {
   const [countryCode, setCountryCode] = useState("");
   const [locating, setLocating] = useState(false);
   const [locationFromGoogle, setLocationFromGoogle] = useState(false);
-  const [jobTypes, setJobTypes] = useState<string[]>([]);
   const [skipRoleStep, setSkipRoleStep] = useState(false);
   const userIdRef = useRef<number | null>(null);
   const [linkedin, setLinkedin] = useState("");
   const [instagram, setInstagram] = useState("");
   const [community, setCommunity] = useState("");
   const [website, setWebsite] = useState("");
+
+  const onHandleTaken = (message: string | undefined) => {
+    if (message) setSubmitError(message);
+    else setSubmitError((prev) =>
+      prev && prev.toLowerCase().includes("handle") ? null : prev,
+    );
+  };
+  const { status: handleStatus, hint: handleHint, checkNow: checkHandleNow } =
+    useHandleAvailability(handle, onHandleTaken);
 
   useEffect(() => {
     if (!getAuthToken()) {
@@ -135,7 +188,6 @@ export default function OnboardingPage() {
     fetchNiches()
       .then(setNiches)
       .catch(() => setNiches([]));
-    setJobTypes(readPromoteJobTypes());
     const signupRole = getSignupRoleIntent();
     if (signupRole === "creator" || signupRole === "partner") {
       setSelectedRole("creator");
@@ -150,6 +202,37 @@ export default function OnboardingPage() {
       .then((me) => {
         if (cancelled) return;
         userIdRef.current = me.id;
+        // Prefill from signup / account so step 1 is not blank.
+        const existingName = (me.name || "").trim();
+        if (existingName) {
+          setFullName((current) => (current.trim() ? current : existingName));
+        }
+        const creator = me.creator;
+        if (creator?.handle) {
+          setHandle((current) => (current.trim() ? current : creator.handle));
+        }
+        if (creator?.bio) {
+          setBio((current) => (current.trim() ? current : String(creator.bio)));
+        }
+        const links = creator?.social_links ?? null;
+        if (links && typeof links === "object") {
+          if (links.linkedin) {
+            setLinkedin((current) => (current.trim() ? current : String(links.linkedin)));
+          }
+          if (links.instagram) {
+            setInstagram((current) => (current.trim() ? current : String(links.instagram)));
+          }
+          if (links.website) {
+            setWebsite((current) => (current.trim() ? current : String(links.website)));
+          }
+          if (links.community || links.telegram) {
+            setCommunity((current) =>
+              current.trim()
+                ? current
+                : String(links.community || links.telegram || ""),
+            );
+          }
+        }
         // A brand-new account can already have a creator profile (the API may
         // create it at sign-up), so the pending flag, not "no role", decides.
         if (!hasNoRole(me) && !isOnboardingPending(me.id, "creator")) {
@@ -164,7 +247,15 @@ export default function OnboardingPage() {
         if (cancelled || !place) return;
         setLocation((current) => (current.trim() ? current : place.label));
         setLocationFromGoogle(true);
-        if (place.countryCode) setCountryCode(place.countryCode);
+        if (place.countryCode) {
+          setCountryCode(place.countryCode);
+          setJobPrefs((prev) => ({
+            ...prev,
+            countries: prev.countries.length
+              ? prev.countries
+              : [place.countryCode!],
+          }));
+        }
       })
       .catch(() => undefined)
       .finally(() => {
@@ -175,12 +266,6 @@ export default function OnboardingPage() {
       cancelled = true;
     };
   }, [router]);
-
-  const toggleNiche = (id: number) => {
-    setSelectedNicheIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
-  };
 
   const toggleGoal = (title: string) => {
     setSelectedGoals((prev) =>
@@ -206,16 +291,38 @@ export default function OnboardingPage() {
       setSubmitError("Choose a handle with at least 3 characters (a-z, 0-9, _).");
       return;
     }
+    if (handleStatus === "checking") {
+      setSubmitError("Please wait while we verify your handle.");
+      return;
+    }
+    if (handleStatus === "taken" || handleStatus === "invalid") {
+      setSubmitError(
+        handleHint ||
+          "This handle is already taken. Choose another.",
+      );
+      checkHandleNow();
+      return;
+    }
 
     if (bio.trim().length < 20) {
       setSubmitError("Add a short bio (at least 20 characters) so admins can review your profile.");
       return;
     }
 
-    if (selectedNicheIds.length < 1) {
-      setSubmitError("Select at least one niche. Full profiles go to admin for approval.");
+    const industries = jobPrefs.opportunity_targeting?.industry ?? [];
+    const experience = jobPrefs.opportunity_preferences?.experience ?? [];
+    if (
+      jobPrefs.countries.length < 1 &&
+      industries.length < 1 &&
+      experience.length < 1
+    ) {
+      setSubmitError(
+        "Set at least a country, industry, or experience level in preferences.",
+      );
       return;
     }
+
+    const matchedNicheIds = nicheIdsFromIndustries(niches, industries);
 
     const social_links = {
       linkedin: linkedin.trim() || undefined,
@@ -237,13 +344,19 @@ export default function OnboardingPage() {
 
     setSubmitting(true);
     try {
+      const audienceCountries =
+        jobPrefs.countries.length > 0
+          ? jobPrefs.countries
+          : countryCode
+            ? [countryCode]
+            : undefined;
+
       await createCreatorOnboarding({
         handle: cleanHandle,
         bio: bio.trim(),
         social_links,
-        niche_ids: selectedNicheIds,
-        audience_countries: countryCode ? [countryCode] : undefined,
-        promote_job_types: jobTypes,
+        niche_ids: matchedNicheIds,
+        audience_countries: audienceCountries,
         referral_code:
           getReferralCode() ??
           (typeof window !== "undefined"
@@ -251,7 +364,17 @@ export default function OnboardingPage() {
             : undefined) ??
           undefined,
       });
-      savePromoteJobTypes(jobTypes);
+
+      await updateCreatorJobPreferences({
+        niche_ids: matchedNicheIds,
+        countries: jobPrefs.countries,
+        prefer_remote: jobPrefs.remoteOnly,
+        job_types: jobPrefs.job_types,
+        opportunity_categories: jobPrefs.opportunity_categories,
+        opportunity_targeting: jobPrefs.opportunity_targeting,
+        opportunity_preferences: jobPrefs.opportunity_preferences,
+      });
+
       clearReferralCode();
       clearSignupRoleIntent();
       finishOnboarding();
@@ -288,6 +411,20 @@ export default function OnboardingPage() {
     if (currentStep === 2 && !selectedRole) {
       setSubmitError("Please select Creator, Recruiter, or Both to continue.");
       return;
+    }
+    if (currentStep === 3) {
+      const industries = jobPrefs.opportunity_targeting?.industry ?? [];
+      const experience = jobPrefs.opportunity_preferences?.experience ?? [];
+      if (
+        jobPrefs.countries.length < 1 &&
+        industries.length < 1 &&
+        experience.length < 1
+      ) {
+        setSubmitError(
+          "Set at least a country, industry, or experience level to continue.",
+        );
+        return;
+      }
     }
     if (skipRoleStep && currentStep === 1) {
       setCurrentStep(3);
@@ -336,7 +473,13 @@ export default function OnboardingPage() {
       onExit={finishOnboarding}
       onBack={currentStep === 1 ? undefined : previousStep}
       onNext={isLast ? completeOnboarding : nextStep}
-      nextDisabled={submitting}
+      nextDisabled={
+        submitting ||
+        (isLast &&
+          (handleStatus === "taken" ||
+            handleStatus === "checking" ||
+            handleStatus === "invalid"))
+      }
       nextLabel={submitting ? "Saving…" : "Save and continue"}
     >
       {currentStep === 1 && (
@@ -428,20 +571,16 @@ export default function OnboardingPage() {
       )}
 
       {currentStep === 3 && (
-        <div className="space-y-7">
-          <NicheSearch
-            niches={niches}
-            selectedIds={selectedNicheIds}
-            onToggle={toggleNiche}
-            onChange={setSelectedNicheIds}
-          />
-          <PromoteJobTypes
-            selected={jobTypes}
-            onToggle={(id) =>
-              setJobTypes((prev) =>
-                prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-              )
-            }
+        <div className="space-y-4">
+          <p className="text-sm text-slate-500">
+            These preferences are saved to your creator profile and used for
+            campaigns and job matching. You can edit them anytime under Profile →
+            Preferences.
+          </p>
+          <JobPreferencesForm
+            embedded
+            initial={jobPrefs}
+            onChange={setJobPrefs}
           />
         </div>
       )}
@@ -491,11 +630,38 @@ export default function OnboardingPage() {
               id="ob-handle"
               type="text"
               value={handle}
-              onChange={(e) => setHandle(e.target.value.toLowerCase())}
+              onChange={(e) => {
+                setHandle(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""));
+                setSubmitError((prev) =>
+                  prev && prev.toLowerCase().includes("handle") ? null : prev,
+                );
+              }}
+              onBlur={() => checkHandleNow()}
               placeholder="yourname"
-              className={authField}
+              autoComplete="username"
+              aria-invalid={handleStatus === "taken" || handleStatus === "invalid"}
+              className={
+                handleStatus === "taken" || handleStatus === "invalid"
+                  ? `${authField} border-red-400 focus:border-red-400 focus:ring-red-500/10`
+                  : authField
+              }
             />
-            <p className="mt-1.5 text-xs text-slate-500">Your page: /p/{handle || "yourname"}</p>
+            <p className="mt-1.5 text-xs text-slate-500">
+              Your page: /p/{handle || "yourname"}
+            </p>
+            {handleHint && handleStatus !== "idle" ? (
+              <p
+                className={`mt-1 text-xs font-medium ${
+                  handleStatus === "available"
+                    ? "text-emerald-600"
+                    : handleStatus === "checking"
+                      ? "text-slate-500"
+                      : "text-red-600"
+                }`}
+              >
+                {handleHint}
+              </p>
+            ) : null}
           </div>
 
           <div>

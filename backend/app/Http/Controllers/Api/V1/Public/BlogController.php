@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Public;
 
 use App\Http\Controllers\Controller;
+use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -11,6 +12,23 @@ use Illuminate\Http\Request;
 class BlogController extends Controller
 {
     use ApiResponse;
+
+    public function categories(): JsonResponse
+    {
+        $categories = BlogCategory::query()
+            ->active()
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (BlogCategory $c) => [
+                'id' => $c->id,
+                'name' => $c->name,
+                'slug' => $c->slug,
+            ])
+            ->values();
+
+        return $this->success(['categories' => $categories]);
+    }
 
     public function index(Request $request): JsonResponse
     {
@@ -37,9 +55,22 @@ class BlogController extends Controller
 
         $posts = $query->get()->map(fn (BlogPost $p) => $this->present($p))->values();
 
+        $categories = BlogCategory::query()
+            ->active()
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (BlogCategory $c) => [
+                'id' => $c->id,
+                'name' => $c->name,
+                'slug' => $c->slug,
+            ])
+            ->values();
+
         return $this->success([
             'posts' => $posts,
             'featured' => $posts->first(fn ($p) => ! empty($p['featured'])) ?? $posts->first(),
+            'categories' => $categories,
         ]);
     }
 

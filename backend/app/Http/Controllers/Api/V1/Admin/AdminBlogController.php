@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -41,6 +42,7 @@ class AdminBlogController extends Controller
         $data['slug'] = $this->uniqueSlug(
             (string) ($data['slug'] ?? Str::slug($data['title'])),
         );
+        $this->ensureCategoryExists((string) $data['category']);
 
         $post = BlogPost::create($data);
 
@@ -52,6 +54,9 @@ class AdminBlogController extends Controller
         $data = $this->validated($request, $blogPost->id, false);
         if (isset($data['slug'])) {
             $data['slug'] = $this->uniqueSlug((string) $data['slug'], $blogPost->id);
+        }
+        if (isset($data['category'])) {
+            $this->ensureCategoryExists((string) $data['category']);
         }
         $blogPost->update($data);
 
@@ -164,18 +169,31 @@ class AdminBlogController extends Controller
             ],
             'title' => [$req, 'string', 'max:255'],
             'excerpt' => [$req, 'string', 'max:500'],
-            'category' => [$req, 'string', 'max:40'],
+            'category' => [$req, 'string', 'max:80'],
             'published_on' => [$req, 'date'],
             'author_name' => ['nullable', 'string', 'max:120'],
             'author_role' => ['nullable', 'string', 'max:120'],
             'image' => ['nullable', 'string', 'max:1000'],
             'tags' => ['nullable', 'array'],
             'tags.*' => ['string', 'max:40'],
-            'body' => [$req, 'array', 'min:1'],
-            'body.*.t' => ['required_with:body', 'string', Rule::in(['p', 'h2', 'h3', 'ul', 'ol', 'quote', 'tip', 'image'])],
+            'content_html' => ['nullable', 'string', 'max:200000'],
+            'body' => ['nullable', 'array'],
+            'body.*.t' => [
+                'required_with:body',
+                'string',
+                Rule::in(['p', 'h2', 'h3', 'ul', 'ol', 'quote', 'tip', 'image', 'html']),
+            ],
             'featured' => ['nullable', 'boolean'],
             'is_published' => ['nullable', 'boolean'],
         ]);
+
+        $html = isset($data['content_html']) ? trim((string) $data['content_html']) : null;
+        if ($html !== null) {
+            $data['content_html'] = $this->sanitizeHtml($html);
+            if ($data['content_html'] !== '') {
+                $data['body'] = [['t' => 'html', 'html' => $data['content_html']]];
+            }
+        }
 
         if ($creating) {
             $data['author_name'] = $data['author_name'] ?? 'Upclift Editorial';
@@ -184,6 +202,14 @@ class AdminBlogController extends Controller
             $data['is_published'] = array_key_exists('is_published', $data)
                 ? (bool) $data['is_published']
                 : true;
+            if (empty($data['body']) && empty($data['content_html'])) {
+                throw ValidationException::withMessages([
+                    'content_html' => ['Add article content before saving.'],
+                ]);
+            }
+            if (empty($data['body'])) {
+                $data['body'] = [['t' => 'html', 'html' => (string) ($data['content_html'] ?? '')]];
+            }
         } else {
             if (array_key_exists('featured', $data)) {
                 $data['featured'] = (bool) $data['featured'];
@@ -191,8 +217,42 @@ class AdminBlogController extends Controller
             if (array_key_exists('is_published', $data)) {
                 $data['is_published'] = (bool) $data['is_published'];
             }
+            if ($html !== null && $html === '') {
+                $data['content_html'] = null;
+            }
         }
 
         return $data;
+    }
+
+    private function ensureCategoryExists(string $name): void
+    {
+        $name = trim($name);
+        if ($name === '') {
+            return;
+        }
+
+        $exists = BlogCategory::query()->where('name', $name)->exists();
+        if ($exists) {
+            return;
+        }
+
+        $max = (int) BlogCategory::query()->max('sort_order');
+        BlogCategory::query()->create([
+            'name' => $name,
+            'slug' => Str::slug($name) ?: 'category-'.($max + 1),
+            'sort_order' => $max + 1,
+            'is_active' => true,
+        ]);
+    }
+
+    private function sanitizeHtml(string $html): string
+    {
+        $html = preg_replace('#<(script|iframe|object|embed|form)[^>]*>.*?</\1>#is', '', $html) ?? $html;
+        $html = preg_replace('#<(script|iframe|object|embed|form)[^>]*/?>#is', '', $html) ?? $html;
+        $html = preg_replace('/\son\w+\s*=\s*(".*?"|\'.*?\'|[^\s>]+)/i', '', $html) ?? $html;
+        $html = preg_replace('/javascript:/i', '', $html) ?? $html;
+
+        return trim($html);
     }
 }

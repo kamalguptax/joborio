@@ -10,6 +10,12 @@ import {
   adminUpdateUser,
   type AdminPayoutTxSummary,
 } from "@/lib/api/admin";
+import AdminExportButtons from "@/components/admin/AdminExportButtons";
+import type { ExportColumn } from "@/lib/admin/tableExport";
+import {
+  exportRowsToCsv,
+  exportRowsToExcel,
+} from "@/lib/admin/tableExport";
 import { useResolvedParam } from "@/lib/hooks/useResolvedParam";
 import { creatorProfilePath, STATIC_EXPORT_PLACEHOLDER } from "@/lib/staticExport";
 import { SITE_URL } from "@/lib/site";
@@ -17,6 +23,96 @@ import { formatMoney } from "@/lib/money";
 import { PageSkeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
 import { ApiClientError } from "@/lib/api/client";
+
+type UserJobRow = Record<string, unknown>;
+
+const USER_JOB_EXPORT_COLUMNS: ExportColumn<UserJobRow>[] = [
+  {
+    key: "job",
+    label: "Job",
+    value: (r) => String(r.job_title ?? "Job"),
+  },
+  {
+    key: "company",
+    label: "Company",
+    value: (r) => String(r.company_name ?? ""),
+  },
+  {
+    key: "campaign",
+    label: "Campaign",
+    value: (r) => String(r.campaign_title ?? "Organic / XML"),
+  },
+  {
+    key: "clicks",
+    label: "Clicks",
+    value: (r) => Number(r.clicks ?? 0),
+  },
+  {
+    key: "counted",
+    label: "Counted",
+    value: (r) => Number(r.counted_clicks ?? 0),
+  },
+  {
+    key: "earnings",
+    label: "Earnings USD",
+    value: (r) => Number(r.earned_usd ?? 0),
+  },
+  {
+    key: "last_click",
+    label: "Last click",
+    value: (r) => String(r.last_click_at ?? ""),
+  },
+];
+
+const USER_CLICK_EXPORT_COLUMNS: ExportColumn<Record<string, unknown>>[] = [
+  {
+    key: "job",
+    label: "Job",
+    value: (r) =>
+      String(
+        (r.listing as { title?: string } | undefined)?.title ||
+          (r.meta as { title?: string } | undefined)?.title ||
+          "Job",
+      ),
+  },
+  {
+    key: "time",
+    label: "Time",
+    value: (r) =>
+      String(
+        (r.meta as { clicked_at?: string } | undefined)?.clicked_at ||
+          r.created_at ||
+          "",
+      ),
+  },
+  {
+    key: "ip",
+    label: "IP",
+    value: (r) => String(r.ip_address ?? ""),
+  },
+  {
+    key: "event",
+    label: "Event",
+    value: (r) => String(r.event_type ?? ""),
+  },
+  {
+    key: "status",
+    label: "Status",
+    value: (r) =>
+      r.is_counted ? "counted" : String(r.fraud_status ?? "not counted"),
+  },
+  {
+    key: "earning",
+    label: "Earning USD",
+    value: (r) => {
+      const meta = r.meta as { earning_net_usd?: number } | undefined;
+      const earning =
+        meta?.earning_net_usd ??
+        (r.earning as { net_usd?: number } | undefined)?.net_usd;
+      return earning != null ? Number(earning) : "";
+    },
+  },
+];
 
 function formatClickTime(value?: string): string {
   if (!value) return "time unknown";
@@ -51,6 +147,16 @@ export default function AdminUserDetailClient() {
   const [payload, setPayload] = useState<Awaited<ReturnType<typeof adminGetUser>> | null>(null);
   const [tab, setTab] = useState<Tab>("activity");
   const [activityType, setActivityType] = useState<"clicks" | "signups">("clicks");
+  const [campaignKey, setCampaignKey] = useState<string>("all");
+  const [jobs, setJobs] = useState<UserJobRow[]>([]);
+  const [jobPage, setJobPage] = useState(1);
+  const [jobLastPage, setJobLastPage] = useState(1);
+  const [jobTotal, setJobTotal] = useState(0);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [selectedJob, setSelectedJob] = useState<{
+    key: string;
+    title: string;
+  } | null>(null);
   const [clicks, setClicks] = useState<Array<Record<string, unknown>>>([]);
   const [clickPage, setClickPage] = useState(1);
   const [clickLastPage, setClickLastPage] = useState(1);
@@ -133,16 +239,123 @@ export default function AdminUserDetailClient() {
     load();
   }, [id]);
 
+  const activityProgramId =
+    campaignKey === "all"
+      ? undefined
+      : campaignKey === "organic"
+        ? ("organic" as const)
+        : Number(campaignKey);
+
+  const exportUserJobs = async (format: "csv" | "excel") => {
+    if (!Number.isFinite(id) || id <= 0) return;
+    setExportBusy(true);
+    try {
+      const { data } = await adminActivity({
+        type: "clicks",
+        view: "jobs",
+        user_id: id,
+        page: 1,
+        per_page: 2000,
+        program_id: activityProgramId,
+      });
+      const rows = (data ?? []) as UserJobRow[];
+      if (rows.length === 0) {
+        toast.error("Nothing to export.");
+        return;
+      }
+      const handle =
+        (
+          payload?.user?.creator as { handle?: string } | null | undefined
+        )?.handle ||
+        String(payload?.user?.name || `user-${id}`)
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "") ||
+        `user-${id}`;
+      const filename = `user-${handle}-jobs`;
+      if (format === "csv") {
+        exportRowsToCsv(filename, USER_JOB_EXPORT_COLUMNS, rows);
+      } else {
+        exportRowsToExcel(filename, USER_JOB_EXPORT_COLUMNS, rows);
+      }
+      toast.success(
+        format === "csv" ? "CSV download started." : "Excel download started.",
+      );
+    } catch {
+      toast.error("Could not export jobs.");
+    } finally {
+      setExportBusy(false);
+    }
+  };
+
   useEffect(() => {
     if (!Number.isFinite(id) || tab !== "activity") return;
-    adminActivity({ type: activityType, user_id: id, page: clickPage })
-      .then(({ data, meta }) => {
-        setClicks(data);
-        setClickLastPage(Number(meta.last_page ?? 1));
-        setClickTotal(Number(meta.total ?? 0));
+
+    if (activityType === "signups") {
+      adminActivity({
+        type: "signups",
+        user_id: id,
+        page: clickPage,
+        program_id: activityProgramId,
       })
-      .catch(() => setClicks([]));
-  }, [id, clickPage, activityType, tab]);
+        .then(({ data, meta }) => {
+          setClicks(data);
+          setClickLastPage(Number(meta.last_page ?? 1));
+          setClickTotal(Number(meta.total ?? 0));
+        })
+        .catch(() => {
+          setClicks([]);
+          setClickTotal(0);
+        });
+      return;
+    }
+
+    if (selectedJob) {
+      adminActivity({
+        type: "clicks",
+        user_id: id,
+        page: clickPage,
+        job_key: selectedJob.key,
+        program_id: activityProgramId,
+      })
+        .then(({ data, meta }) => {
+          setClicks(data);
+          setClickLastPage(Number(meta.last_page ?? 1));
+          setClickTotal(Number(meta.total ?? 0));
+        })
+        .catch(() => {
+          setClicks([]);
+          setClickTotal(0);
+        });
+      return;
+    }
+
+    adminActivity({
+      type: "clicks",
+      view: "jobs",
+      user_id: id,
+      page: jobPage,
+      program_id: activityProgramId,
+    })
+      .then(({ data, meta }) => {
+        setJobs(data);
+        setJobLastPage(Number(meta.last_page ?? 1));
+        setJobTotal(Number(meta.total ?? 0));
+      })
+      .catch(() => {
+        setJobs([]);
+        setJobTotal(0);
+      });
+  }, [
+    id,
+    tab,
+    activityType,
+    campaignKey,
+    activityProgramId,
+    selectedJob,
+    clickPage,
+    jobPage,
+  ]);
 
   useEffect(() => {
     if (!Number.isFinite(id) || tab !== "payouts") return;
@@ -229,6 +442,60 @@ export default function AdminUserDetailClient() {
     | null
     | undefined;
   const employer = u.employer as { company_name?: string } | null | undefined;
+
+  type CampaignUrlRow = {
+    listing_id?: number | null;
+    title?: string;
+    url?: string;
+    clicks?: number;
+    counted_clicks?: number;
+    net_usd?: number;
+    campaign?: string;
+  };
+
+  const campaignOptions = byCampaign.map((row) => ({
+    key: String(row.key ?? (row.id != null ? row.id : "organic")),
+    title: String(row.title ?? "Campaign"),
+    net_usd: Number(row.net_usd ?? 0),
+    clicks_total: Number(row.clicks_total ?? 0),
+    clicks_counted: Number(row.clicks_counted ?? 0),
+    urls: (Array.isArray(row.urls) ? row.urls : []) as CampaignUrlRow[],
+  }));
+
+  const selectedCampaign =
+    campaignKey === "all"
+      ? null
+      : (campaignOptions.find((row) => row.key === campaignKey) ?? null);
+
+  const displayNet =
+    campaignKey === "all"
+      ? Number(earnings?.net_usd ?? 0)
+      : (selectedCampaign?.net_usd ?? 0);
+  const displayClicks =
+    campaignKey === "all"
+      ? Number(activity?.clicks_total ?? 0)
+      : (selectedCampaign?.clicks_total ?? 0);
+  const displayCounted =
+    campaignKey === "all"
+      ? Number(activity?.clicks_counted ?? 0)
+      : (selectedCampaign?.clicks_counted ?? 0);
+
+  const campaignUrls: CampaignUrlRow[] =
+    campaignKey === "all"
+      ? campaignOptions.flatMap((row) =>
+          row.urls.map((url) => ({ ...url, campaign: row.title })),
+        )
+      : (selectedCampaign?.urls ?? []).map((url) => ({
+          ...url,
+          campaign: selectedCampaign?.title,
+        }));
+
+  const onCampaignChange = (next: string) => {
+    setCampaignKey(next);
+    setClickPage(1);
+    setJobPage(1);
+    setSelectedJob(null);
+  };
 
   const shareCreatorProfile = async () => {
     if (!publicProfileUrl) {
@@ -366,34 +633,168 @@ export default function AdminUserDetailClient() {
       </div>
       {msg ? <p className="mt-2 text-sm text-amber-300">{msg}</p> : null}
 
-      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
+      {creator ? (
+        <div className="mt-6 flex flex-wrap items-end gap-3">
+          <label className="min-w-[220px] flex-1 text-sm">
+            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              Campaign
+            </span>
+            <select
+              value={campaignKey}
+              onChange={(e) => onCampaignChange(e.target.value)}
+              className="w-full rounded-lg border border-white/15 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
+            >
+              <option value="all">All campaigns</option>
+              {campaignOptions.map((row) => (
+                <option key={row.key} value={row.key}>
+                  {row.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="pb-2 text-xs text-slate-500">
+            {campaignKey === "all"
+              ? "Totals across every campaign"
+              : `Showing ${selectedCampaign?.title ?? "selected campaign"}`}
+          </p>
+        </div>
+      ) : null}
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
         <StatCard
-          label="Earnings"
-          value={earnings ? formatMoney(earnings.net_usd) : "—"}
+          label={campaignKey === "all" ? "Earnings" : "Campaign earnings"}
+          value={earnings || selectedCampaign ? formatMoney(displayNet) : "—"}
         />
         <StatCard
           label="This month"
-          value={earnings ? formatMoney(Number(earnings.month_usd ?? 0)) : "—"}
+          value={
+            campaignKey === "all" && earnings
+              ? formatMoney(Number(earnings.month_usd ?? 0))
+              : "—"
+          }
         />
         <StatCard
           label="This week"
-          value={earnings ? formatMoney(Number(earnings.week_usd ?? 0)) : "—"}
+          value={
+            campaignKey === "all" && earnings
+              ? formatMoney(Number(earnings.week_usd ?? 0))
+              : "—"
+          }
         />
         <StatCard
           label="Today"
-          value={earnings ? formatMoney(Number(earnings.today_usd ?? 0)) : "—"}
+          value={
+            campaignKey === "all" && earnings
+              ? formatMoney(Number(earnings.today_usd ?? 0))
+              : "—"
+          }
         />
         <StatCard
           label="Yesterday"
-          value={earnings ? formatMoney(Number(earnings.yesterday_usd ?? 0)) : "—"}
+          value={
+            campaignKey === "all" && earnings
+              ? formatMoney(Number(earnings.yesterday_usd ?? 0))
+              : "—"
+          }
         />
-        <StatCard label="Clicks" value={activity?.clicks_total ?? 0} />
-        <StatCard label="Counted clicks" value={activity?.clicks_counted ?? 0} />
+        <StatCard
+          label={campaignKey === "all" ? "Clicks" : "Campaign clicks"}
+          value={displayClicks}
+        />
+        <StatCard label="Counted clicks" value={displayCounted} />
         <StatCard
           label="Signups / PPR"
-          value={(activity?.signups_total ?? 0) + (activity?.ppr_total ?? 0)}
+          value={
+            campaignKey === "all"
+              ? (activity?.signups_total ?? 0) + (activity?.ppr_total ?? 0)
+              : "—"
+          }
         />
       </div>
+
+      {creator ? (
+        <section className="mt-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-bold">Campaign URLs</h2>
+              <p className="mt-1 text-sm text-slate-400">
+                {campaignUrls.length} destination
+                {campaignUrls.length === 1 ? "" : "s"}
+                {campaignKey === "all" ? " across all campaigns" : ""} · clicks and
+                earnings per URL
+              </p>
+            </div>
+          </div>
+          <div className="mt-3 overflow-x-auto rounded-xl border border-white/10">
+            <table className="w-full min-w-[720px] text-left text-sm">
+              <thead className="bg-white/5 text-[11px] uppercase text-slate-500">
+                <tr>
+                  {campaignKey === "all" ? (
+                    <th className="px-3 py-2">Campaign</th>
+                  ) : null}
+                  <th className="px-3 py-2">Job / title</th>
+                  <th className="px-3 py-2">URL</th>
+                  <th className="px-3 py-2 text-right">Clicks</th>
+                  <th className="px-3 py-2 text-right">Counted</th>
+                  <th className="px-3 py-2 text-right">Earnings</th>
+                </tr>
+              </thead>
+              <tbody>
+                {campaignUrls.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={campaignKey === "all" ? 6 : 5}
+                      className="px-3 py-6 text-center text-slate-500"
+                    >
+                      No campaign URLs yet.
+                    </td>
+                  </tr>
+                ) : (
+                  campaignUrls.map((row, idx) => (
+                    <tr
+                      key={`${row.listing_id ?? "x"}-${row.url ?? ""}-${idx}`}
+                      className="border-t border-white/5"
+                    >
+                      {campaignKey === "all" ? (
+                        <td className="px-3 py-2 text-slate-300">
+                          {row.campaign ?? "—"}
+                        </td>
+                      ) : null}
+                      <td className="px-3 py-2 font-medium">
+                        {row.title || "Job"}
+                      </td>
+                      <td className="max-w-[280px] px-3 py-2">
+                        {row.url ? (
+                          <a
+                            href={row.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="block truncate text-[#8bb7ec] hover:underline"
+                            title={row.url}
+                          >
+                            {row.url}
+                          </a>
+                        ) : (
+                          <span className="text-slate-500">—</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 text-right tabular-nums">
+                        {Number(row.clicks ?? 0).toLocaleString()}
+                      </td>
+                      <td className="px-3 py-2 text-right tabular-nums">
+                        {Number(row.counted_clicks ?? 0).toLocaleString()}
+                      </td>
+                      <td className="px-3 py-2 text-right tabular-nums font-semibold text-emerald-300">
+                        {formatMoney(Number(row.net_usd ?? 0))}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
 
       <div className="mt-6 flex flex-wrap gap-2 border-b border-white/10 pb-3">
         {tabs.map((t) => (
@@ -430,6 +831,8 @@ export default function AdminUserDetailClient() {
                   onClick={() => {
                     setActivityType(type);
                     setClickPage(1);
+                    setJobPage(1);
+                    setSelectedJob(null);
                   }}
                   className={`rounded-lg px-3 py-1 text-xs font-semibold ${
                     activityType === type
@@ -442,67 +845,297 @@ export default function AdminUserDetailClient() {
               ))}
             </div>
           </div>
-          <p className="mt-1 text-sm text-slate-400">
-            {clickTotal} {activityType} · every tracked event for this user
-          </p>
-          <ul className="mt-3 space-y-2 text-sm">
-            {clicks.length === 0 ? (
-              <li className="text-slate-500">No {activityType} yet.</li>
-            ) : (
-              clicks.map((ev) => {
-                const meta = ev.meta as
-                  | { title?: string; clicked_at?: string; earning_net_usd?: number }
-                  | undefined;
-                const when = meta?.clicked_at || String(ev.created_at ?? "");
-                return (
-                  <li key={String(ev.id)} className="rounded-lg border border-white/10 px-3 py-2">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <span className="font-medium">
-                        {String(
-                          (ev.listing as { title?: string })?.title ||
-                            meta?.title ||
-                            "Job / event",
-                        )}
-                      </span>
-                      {meta?.earning_net_usd != null ? (
-                        <span className="text-xs font-semibold text-emerald-300">
-                          {formatMoney(Number(meta.earning_net_usd))}
+
+          {activityType === "clicks" && selectedJob ? (
+            <>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedJob(null);
+                    setClickPage(1);
+                  }}
+                  className="text-sm text-[#8bb7ec] hover:underline"
+                >
+                  ← All jobs
+                </button>
+                <div className="ml-auto">
+                  <AdminExportButtons
+                    filename={`user-${id}-job-${selectedJob.key.replace(/[^a-zA-Z0-9_-]+/g, "-")}-clicks`}
+                    columns={USER_CLICK_EXPORT_COLUMNS}
+                    rows={clicks}
+                    disabled={clicks.length === 0}
+                    label="Click activity"
+                  />
+                </div>
+              </div>
+              <p className="mt-2 text-sm text-slate-400">
+                {clickTotal} clicks on{" "}
+                <span className="font-semibold text-zinc-100">{selectedJob.title}</span>
+                {campaignKey === "all"
+                  ? ""
+                  : ` · ${selectedCampaign?.title ?? "campaign"}`}
+              </p>
+              <ul className="mt-3 space-y-2 text-sm">
+                {clicks.length === 0 ? (
+                  <li className="text-slate-500">No click details for this job.</li>
+                ) : (
+                  clicks.map((ev) => {
+                    const meta = ev.meta as
+                      | {
+                          title?: string;
+                          clicked_at?: string;
+                          earning_net_usd?: number;
+                        }
+                      | undefined;
+                    const when = meta?.clicked_at || String(ev.created_at ?? "");
+                    const earning =
+                      meta?.earning_net_usd ??
+                      (ev.earning as { net_usd?: number } | undefined)?.net_usd;
+                    return (
+                      <li
+                        key={String(ev.id)}
+                        className="rounded-lg border border-white/10 px-3 py-2"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <span className="font-medium">
+                            {String(
+                              (ev.listing as { title?: string })?.title ||
+                                meta?.title ||
+                                selectedJob.title ||
+                                "Job / event",
+                            )}
+                          </span>
+                          {earning != null ? (
+                            <span className="text-xs font-semibold text-emerald-300">
+                              {formatMoney(Number(earning))}
+                            </span>
+                          ) : null}
+                        </div>
+                        <span className="block text-xs text-slate-400">
+                          {formatClickTime(when)} · IP{" "}
+                          {String(ev.ip_address ?? "unknown")} ·{" "}
+                          {String(ev.event_type)} ·{" "}
+                          {ev.is_counted
+                            ? "counted"
+                            : String(ev.fraud_status ?? "not counted")}
                         </span>
-                      ) : null}
-                    </div>
-                    <span className="block text-xs text-slate-400">
-                      {formatClickTime(when)} · IP {String(ev.ip_address ?? "unknown")} ·{" "}
-                      {String(ev.event_type)} ·{" "}
-                      {ev.is_counted ? "counted" : String(ev.fraud_status ?? "not counted")}
-                    </span>
-                  </li>
-                );
-              })
-            )}
-          </ul>
-          {clickLastPage > 1 ? (
-            <div className="mt-3 flex gap-2 text-sm">
-              <button
-                type="button"
-                disabled={clickPage <= 1}
-                onClick={() => setClickPage((p) => p - 1)}
-                className="rounded border border-white/20 px-3 py-1 disabled:opacity-40"
-              >
-                Prev
-              </button>
-              <span className="text-slate-400">
-                Page {clickPage} / {clickLastPage}
-              </span>
-              <button
-                type="button"
-                disabled={clickPage >= clickLastPage}
-                onClick={() => setClickPage((p) => p + 1)}
-                className="rounded border border-white/20 px-3 py-1 disabled:opacity-40"
-              >
-                Next
-              </button>
-            </div>
-          ) : null}
+                      </li>
+                    );
+                  })
+                )}
+              </ul>
+              {clickLastPage > 1 ? (
+                <div className="mt-3 flex gap-2 text-sm">
+                  <button
+                    type="button"
+                    disabled={clickPage <= 1}
+                    onClick={() => setClickPage((p) => p - 1)}
+                    className="rounded border border-white/20 px-3 py-1 disabled:opacity-40"
+                  >
+                    Prev
+                  </button>
+                  <span className="text-slate-400">
+                    Page {clickPage} / {clickLastPage}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={clickPage >= clickLastPage}
+                    onClick={() => setClickPage((p) => p + 1)}
+                    className="rounded border border-white/20 px-3 py-1 disabled:opacity-40"
+                  >
+                    Next
+                  </button>
+                </div>
+              ) : null}
+            </>
+          ) : activityType === "clicks" ? (
+            <>
+              <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
+                <p className="text-sm text-slate-400">
+                  {jobTotal} jobs · clicks and earnings per job
+                  {campaignKey === "all"
+                    ? ""
+                    : ` · ${selectedCampaign?.title ?? "campaign"}`}
+                  . Click a job for full click activity.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={exportBusy || jobTotal === 0}
+                    onClick={() => void exportUserJobs("csv")}
+                    className="rounded-lg border border-white/20 px-3 py-2 text-sm font-semibold text-slate-200 disabled:opacity-40"
+                  >
+                    {exportBusy ? "Preparing…" : "Download CSV"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={exportBusy || jobTotal === 0}
+                    onClick={() => void exportUserJobs("excel")}
+                    className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-emerald-300 disabled:opacity-40"
+                  >
+                    {exportBusy ? "Preparing…" : "Download Excel"}
+                  </button>
+                </div>
+              </div>
+              <div className="mt-3 overflow-x-auto rounded-xl border border-white/10">
+                <table className="w-full min-w-[640px] text-left text-sm">
+                  <thead className="bg-white/5 text-[11px] uppercase text-slate-500">
+                    <tr>
+                      <th className="px-3 py-2">Job</th>
+                      <th className="px-3 py-2">Campaign</th>
+                      <th className="px-3 py-2 text-right">Clicks</th>
+                      <th className="px-3 py-2 text-right">Counted</th>
+                      <th className="px-3 py-2 text-right">Earnings</th>
+                      <th className="px-3 py-2">Last click</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {jobs.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={6}
+                          className="px-3 py-6 text-center text-slate-500"
+                        >
+                          No jobs yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      jobs.map((row) => {
+                        const jobKey = String(row.job_key ?? "");
+                        const title = String(row.job_title ?? "Job");
+                        return (
+                          <tr
+                            key={jobKey || title}
+                            className="cursor-pointer border-t border-white/5 hover:bg-white/5"
+                            onClick={() => {
+                              if (!jobKey) return;
+                              setSelectedJob({ key: jobKey, title });
+                              setClickPage(1);
+                            }}
+                          >
+                            <td className="px-3 py-2">
+                              <div className="font-medium text-[#8bb7ec]">
+                                {title}
+                              </div>
+                              <div className="text-xs text-slate-500">
+                                {String(row.company_name ?? "—")}
+                              </div>
+                            </td>
+                            <td className="px-3 py-2 text-xs text-slate-400">
+                              {String(row.campaign_title ?? "Organic / XML")}
+                            </td>
+                            <td className="px-3 py-2 text-right tabular-nums font-semibold">
+                              {Number(row.clicks ?? 0).toLocaleString()}
+                            </td>
+                            <td className="px-3 py-2 text-right tabular-nums text-slate-300">
+                              {Number(row.counted_clicks ?? 0).toLocaleString()}
+                            </td>
+                            <td className="px-3 py-2 text-right tabular-nums font-semibold text-emerald-300">
+                              {formatMoney(Number(row.earned_usd ?? 0))}
+                            </td>
+                            <td className="px-3 py-2 text-xs text-slate-400">
+                              {formatClickTime(
+                                row.last_click_at
+                                  ? String(row.last_click_at)
+                                  : undefined,
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              {jobLastPage > 1 ? (
+                <div className="mt-3 flex gap-2 text-sm">
+                  <button
+                    type="button"
+                    disabled={jobPage <= 1}
+                    onClick={() => setJobPage((p) => p - 1)}
+                    className="rounded border border-white/20 px-3 py-1 disabled:opacity-40"
+                  >
+                    Prev
+                  </button>
+                  <span className="text-slate-400">
+                    Page {jobPage} / {jobLastPage}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={jobPage >= jobLastPage}
+                    onClick={() => setJobPage((p) => p + 1)}
+                    className="rounded border border-white/20 px-3 py-1 disabled:opacity-40"
+                  >
+                    Next
+                  </button>
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <p className="mt-1 text-sm text-slate-400">
+                {clickTotal} signups
+                {campaignKey === "all"
+                  ? " · every tracked signup for this user"
+                  : ` · filtered to ${selectedCampaign?.title ?? "campaign"}`}
+              </p>
+              <ul className="mt-3 space-y-2 text-sm">
+                {clicks.length === 0 ? (
+                  <li className="text-slate-500">No signups yet.</li>
+                ) : (
+                  clicks.map((ev) => {
+                    const meta = ev.meta as
+                      | { title?: string; clicked_at?: string }
+                      | undefined;
+                    const when = meta?.clicked_at || String(ev.created_at ?? "");
+                    return (
+                      <li
+                        key={String(ev.id)}
+                        className="rounded-lg border border-white/10 px-3 py-2"
+                      >
+                        <span className="font-medium">
+                          {String(
+                            (ev.listing as { title?: string })?.title ||
+                              meta?.title ||
+                              ev.email ||
+                              "Signup",
+                          )}
+                        </span>
+                        <span className="block text-xs text-slate-400">
+                          {formatClickTime(when)} ·{" "}
+                          {String(ev.status ?? ev.event_type ?? "signup")}
+                        </span>
+                      </li>
+                    );
+                  })
+                )}
+              </ul>
+              {clickLastPage > 1 ? (
+                <div className="mt-3 flex gap-2 text-sm">
+                  <button
+                    type="button"
+                    disabled={clickPage <= 1}
+                    onClick={() => setClickPage((p) => p - 1)}
+                    className="rounded border border-white/20 px-3 py-1 disabled:opacity-40"
+                  >
+                    Prev
+                  </button>
+                  <span className="text-slate-400">
+                    Page {clickPage} / {clickLastPage}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={clickPage >= clickLastPage}
+                    onClick={() => setClickPage((p) => p + 1)}
+                    className="rounded border border-white/20 px-3 py-1 disabled:opacity-40"
+                  >
+                    Next
+                  </button>
+                </div>
+              ) : null}
+            </>
+          )}
 
           <div className="mt-8">
             <h3 className="font-bold">PPR registrations</h3>
@@ -581,12 +1214,16 @@ export default function AdminUserDetailClient() {
 
               <div>
                 <h3 className="font-bold">By campaign</h3>
+                <p className="mt-1 text-xs text-slate-500">
+                  Click a row to filter the page to that campaign.
+                </p>
                 <div className="mt-3 overflow-x-auto rounded-xl border border-white/10">
-                  <table className="w-full min-w-[640px] text-left text-sm">
+                  <table className="w-full min-w-[720px] text-left text-sm">
                     <thead className="bg-white/5 text-[11px] uppercase text-slate-500">
                       <tr>
                         <th className="px-3 py-2">Campaign</th>
                         <th className="px-3 py-2">Model</th>
+                        <th className="px-3 py-2 text-right">Clicks</th>
                         <th className="px-3 py-2 text-right">Events</th>
                         <th className="px-3 py-2 text-right">Net</th>
                         <th className="px-3 py-2 text-right">Paid</th>
@@ -595,28 +1232,43 @@ export default function AdminUserDetailClient() {
                     <tbody>
                       {byCampaign.length === 0 ? (
                         <tr>
-                          <td colSpan={5} className="px-3 py-6 text-center text-slate-500">
+                          <td colSpan={6} className="px-3 py-6 text-center text-slate-500">
                             No campaign earnings yet.
                           </td>
                         </tr>
                       ) : (
-                        byCampaign.map((row) => (
-                          <tr key={String(row.id ?? row.title)} className="border-t border-white/5">
-                            <td className="px-3 py-2">{String(row.title)}</td>
-                            <td className="px-3 py-2 uppercase text-slate-400">
-                              {String(row.pricing_model ?? "—")}
-                            </td>
-                            <td className="px-3 py-2 text-right tabular-nums">
-                              {Number(row.earning_count ?? 0)}
-                            </td>
-                            <td className="px-3 py-2 text-right tabular-nums font-semibold">
-                              {formatMoney(Number(row.net_usd ?? 0))}
-                            </td>
-                            <td className="px-3 py-2 text-right tabular-nums">
-                              {formatMoney(Number(row.paid_usd ?? 0))}
-                            </td>
-                          </tr>
-                        ))
+                        byCampaign.map((row) => {
+                          const key = String(
+                            row.key ?? (row.id != null ? row.id : "organic"),
+                          );
+                          const active = campaignKey === key;
+                          return (
+                            <tr
+                              key={key}
+                              className={`cursor-pointer border-t border-white/5 hover:bg-white/5 ${
+                                active ? "bg-amber-500/10" : ""
+                              }`}
+                              onClick={() => onCampaignChange(key)}
+                            >
+                              <td className="px-3 py-2">{String(row.title)}</td>
+                              <td className="px-3 py-2 uppercase text-slate-400">
+                                {String(row.pricing_model ?? "—")}
+                              </td>
+                              <td className="px-3 py-2 text-right tabular-nums">
+                                {Number(row.clicks_total ?? 0).toLocaleString()}
+                              </td>
+                              <td className="px-3 py-2 text-right tabular-nums">
+                                {Number(row.earning_count ?? 0)}
+                              </td>
+                              <td className="px-3 py-2 text-right tabular-nums font-semibold">
+                                {formatMoney(Number(row.net_usd ?? 0))}
+                              </td>
+                              <td className="px-3 py-2 text-right tabular-nums">
+                                {formatMoney(Number(row.paid_usd ?? 0))}
+                              </td>
+                            </tr>
+                          );
+                        })
                       )}
                     </tbody>
                   </table>

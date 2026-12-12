@@ -7,7 +7,6 @@ import {
   BLOG_CATEGORIES,
   formatPostDate,
   readingMinutes,
-  type BlogCategory,
   type BlogPost,
 } from "@/lib/blog";
 import BlogCard, { CategoryPill, postHref } from "./BlogCard";
@@ -67,11 +66,14 @@ function FeaturedPost({ post }: { post: BlogPost }) {
 export default function BlogIndex({
   posts,
   featured,
+  categories,
 }: {
   posts: BlogPost[];
   featured: BlogPost;
+  categories?: string[];
 }) {
-  const [category, setCategory] = useState<BlogCategory | "All">("All");
+  const categoryOptions = categories?.length ? categories : [...BLOG_CATEGORIES];
+  const [category, setCategory] = useState<string>("All");
   const [query, setQuery] = useState("");
   const [visible, setVisible] = useState(PAGE_SIZE);
 
@@ -119,7 +121,7 @@ export default function BlogIndex({
         }`}
       >
         <div role="group" aria-label="Filter by category" className="-mx-1 flex flex-wrap gap-2">
-          {(["All", ...BLOG_CATEGORIES] as const).map((c) => {
+          {["All", ...categoryOptions].map((c) => {
             const active = category === c;
             return (
               <button

@@ -2,6 +2,7 @@
 
 namespace App\Services\Earnings;
 
+use App\Models\AttributionEvent;
 use App\Models\Creator;
 use App\Models\EarningLedger;
 use App\Models\Program;
@@ -267,34 +268,151 @@ class CampaignEarningsService
     public function forCreator(int $creatorId, ?\Illuminate\Support\Carbon $start = null, ?\Illuminate\Support\Carbon $end = null): array
     {
         $byProgram = $this->aggregateQuery($creatorId, $start, $end);
-        $programIds = $byProgram->keys()->filter(fn ($id) => $id !== null && (int) $id > 0)->all();
+        $clicksByProgram = $this->clickStatsByProgram($creatorId, $start, $end);
+        $urlsByProgram = $this->urlsByProgram($creatorId, $start, $end);
+
+        $earningsByKey = $byProgram->keyBy(fn ($row, $id) => $this->programKey($id));
+        $clicksByKey = $clicksByProgram->keyBy(fn ($row, $id) => $this->programKey($id));
+
+        $programKeys = collect($earningsByKey->keys())
+            ->merge($clicksByKey->keys())
+            ->merge($urlsByProgram->keys())
+            ->unique()
+            ->values();
+
+        $programIds = $programKeys
+            ->filter(fn ($key) => $key !== 'organic')
+            ->map(fn ($key) => (int) $key)
+            ->all();
         $programs = Program::query()->whereIn('id', $programIds)->get()->keyBy('id');
 
         $rows = [];
-        foreach ($byProgram as $programId => $bucket) {
-            if ($programId === null || (int) $programId === 0) {
+        foreach ($programKeys as $key) {
+            $bucket = $earningsByKey->get($key);
+            $clickRow = $clicksByKey->get($key);
+            $urls = $urlsByProgram->get($key, collect())->values()->all();
+            $clicksTotal = (int) ($clickRow?->clicks_total ?? 0);
+            $clicksCounted = (int) ($clickRow?->clicks_counted ?? 0);
+
+            if ($key === 'organic') {
                 $rows[] = [
                     'id' => null,
+                    'key' => 'organic',
                     'title' => 'Organic / XML jobs',
                     'pricing_model' => 'ppc',
                     'status' => 'n/a',
                     ...$this->normalizeBucket($bucket),
+                    'clicks_total' => $clicksTotal,
+                    'clicks_counted' => $clicksCounted,
+                    'urls' => $urls,
                 ];
                 continue;
             }
-            $program = $programs->get((int) $programId);
+
+            $programId = (int) $key;
+            $program = $programs->get($programId);
             $rows[] = [
-                'id' => (int) $programId,
+                'id' => $programId,
+                'key' => (string) $programId,
                 'title' => $program?->title ?? "Campaign #{$programId}",
                 'pricing_model' => $program?->pricing_model ?? 'ppc',
                 'status' => $program?->status ?? 'unknown',
                 ...$this->normalizeBucket($bucket),
+                'clicks_total' => $clicksTotal,
+                'clicks_counted' => $clicksCounted,
+                'urls' => $urls,
             ];
         }
 
-        usort($rows, fn ($a, $b) => $b['gross_usd'] <=> $a['gross_usd']);
+        usort($rows, function ($a, $b) {
+            $net = $b['net_usd'] <=> $a['net_usd'];
+            if ($net !== 0) {
+                return $net;
+            }
+
+            return $b['clicks_total'] <=> $a['clicks_total'];
+        });
 
         return $rows;
+    }
+
+    /**
+     * @return Collection<int|string|null, object>
+     */
+    private function clickStatsByProgram(int $creatorId, ?\Illuminate\Support\Carbon $start = null, ?\Illuminate\Support\Carbon $end = null): Collection
+    {
+        $query = AttributionEvent::query()
+            ->where('attribution_events.creator_id', $creatorId)
+            ->where('attribution_events.event_type', 'click')
+            ->leftJoin('listings', 'listings.id', '=', 'attribution_events.listing_id')
+            ->selectRaw('listings.program_id as program_id')
+            ->selectRaw('COUNT(attribution_events.id) as clicks_total')
+            ->selectRaw('SUM(CASE WHEN attribution_events.is_counted = 1 THEN 1 ELSE 0 END) as clicks_counted')
+            ->groupBy('listings.program_id');
+
+        if ($start) {
+            $query->where('attribution_events.created_at', '>=', $start);
+        }
+        if ($end) {
+            $query->where('attribution_events.created_at', '<', $end);
+        }
+
+        return $query->get()->keyBy(fn ($row) => $row->program_id);
+    }
+
+    /**
+     * Destination URLs / jobs grouped by campaign for a creator.
+     *
+     * @return Collection<string, Collection<int, array<string, mixed>>>
+     */
+    private function urlsByProgram(int $creatorId, ?\Illuminate\Support\Carbon $start = null, ?\Illuminate\Support\Carbon $end = null): Collection
+    {
+        $query = AttributionEvent::query()
+            ->where('attribution_events.creator_id', $creatorId)
+            ->whereIn('attribution_events.event_type', ['click', 'job_view', 'job_apply'])
+            ->leftJoin('listings', 'listings.id', '=', 'attribution_events.listing_id')
+            ->leftJoin('earning_ledgers', 'earning_ledgers.attribution_event_id', '=', 'attribution_events.id')
+            ->selectRaw('listings.program_id as program_id')
+            ->selectRaw('COALESCE(listings.id, 0) as listing_id')
+            // MAX(...) satisfies MySQL ONLY_FULL_GROUP_BY (bare listings.title in COALESCE is rejected).
+            ->selectRaw('MAX(COALESCE(NULLIF(listings.title, ""), JSON_UNQUOTE(JSON_EXTRACT(attribution_events.meta, "$.title")), "Job")) as title')
+            ->selectRaw('MAX(COALESCE(NULLIF(listings.destination_url, ""), JSON_UNQUOTE(JSON_EXTRACT(attribution_events.meta, "$.url")), JSON_UNQUOTE(JSON_EXTRACT(attribution_events.meta, "$.destination_url")), "")) as url')
+            ->selectRaw('COUNT(attribution_events.id) as clicks')
+            ->selectRaw('SUM(CASE WHEN attribution_events.is_counted = 1 THEN 1 ELSE 0 END) as counted_clicks')
+            ->selectRaw('COALESCE(SUM(earning_ledgers.net_usd), 0) as net_usd')
+            ->groupByRaw('listings.program_id, COALESCE(listings.id, 0), COALESCE(NULLIF(listings.title, ""), JSON_UNQUOTE(JSON_EXTRACT(attribution_events.meta, "$.title")), "Job"), COALESCE(NULLIF(listings.destination_url, ""), JSON_UNQUOTE(JSON_EXTRACT(attribution_events.meta, "$.url")), JSON_UNQUOTE(JSON_EXTRACT(attribution_events.meta, "$.destination_url")), "")')
+            ->orderByDesc('clicks')
+            ->limit(300);
+
+        if ($start) {
+            $query->where('attribution_events.created_at', '>=', $start);
+        }
+        if ($end) {
+            $query->where('attribution_events.created_at', '<', $end);
+        }
+
+        return $query->get()
+            ->map(function ($row) {
+                return [
+                    'program_key' => $this->programKey($row->program_id),
+                    'listing_id' => ((int) $row->listing_id) > 0 ? (int) $row->listing_id : null,
+                    'title' => (string) ($row->title ?: 'Job'),
+                    'url' => (string) ($row->url ?? ''),
+                    'clicks' => (int) $row->clicks,
+                    'counted_clicks' => (int) $row->counted_clicks,
+                    'net_usd' => round((float) $row->net_usd, 4),
+                ];
+            })
+            ->groupBy('program_key');
+    }
+
+    private function programKey(mixed $programId): string
+    {
+        if ($programId === null || $programId === '' || (int) $programId === 0) {
+            return 'organic';
+        }
+
+        return (string) (int) $programId;
     }
 
     /**

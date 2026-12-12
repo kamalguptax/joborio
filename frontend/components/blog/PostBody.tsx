@@ -1,12 +1,56 @@
 import { Lightbulb } from "lucide-react";
 import { slugifyHeading, type BlogBlock } from "@/lib/blog";
 
+function withHeadingIds(html: string): string {
+  return html.replace(/<h2([^>]*)>([\s\S]*?)<\/h2>/gi, (_full, attrs, inner) => {
+    const text = String(inner).replace(/<[^>]+>/g, "").trim();
+    const id = slugifyHeading(text);
+    if (/id\s*=/i.test(String(attrs))) {
+      return `<h2${attrs}>${inner}</h2>`;
+    }
+    return `<h2 id="${id}"${attrs}>${inner}</h2>`;
+  });
+}
+
 /** Renders the structured article body with readable typography. */
-export default function PostBody({ blocks }: { blocks: BlogBlock[] }) {
+export default function PostBody({
+  blocks,
+  contentHtml,
+}: {
+  blocks: BlogBlock[];
+  contentHtml?: string | null;
+}) {
+  const html =
+    (contentHtml && contentHtml.trim()) ||
+    blocks
+      .filter((b): b is Extract<BlogBlock, { t: "html" }> => b.t === "html")
+      .map((b) => b.html)
+      .join("\n")
+      .trim();
+
+  if (html) {
+    return (
+      <div
+        className="blog-article-html text-[17px] leading-8 text-slate-700 sm:text-lg sm:leading-9 [&_a]:font-semibold [&_a]:text-violet-600 [&_a]:underline [&_blockquote]:my-10 [&_blockquote]:rounded-r-3xl [&_blockquote]:border-l-4 [&_blockquote]:border-violet-600 [&_blockquote]:bg-violet-50/70 [&_blockquote]:px-6 [&_blockquote]:py-6 [&_blockquote]:text-xl [&_blockquote]:font-semibold [&_blockquote]:text-[#041b55] [&_figcaption]:px-4 [&_figcaption]:py-3 [&_figcaption]:text-center [&_figcaption]:text-sm [&_figcaption]:text-slate-500 [&_figure]:my-10 [&_figure]:overflow-hidden [&_figure]:rounded-3xl [&_figure]:border [&_figure]:border-slate-200 [&_h2]:mt-12 [&_h2]:scroll-mt-28 [&_h2]:text-balance [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:tracking-tight [&_h2]:text-[#041b55] [&_h3]:mt-8 [&_h3]:text-xl [&_h3]:font-semibold [&_h3]:text-[#041b55] [&_img]:h-auto [&_img]:w-full [&_img]:object-cover [&_li]:my-2 [&_ol]:my-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mt-6 [&_p]:first:mt-0 [&_ul]:my-6 [&_ul]:list-disc [&_ul]:pl-6"
+        // eslint-disable-next-line react/no-danger
+        dangerouslySetInnerHTML={{ __html: withHeadingIds(html) }}
+      />
+    );
+  }
+
   return (
     <div className="text-[17px] leading-8 text-slate-700 sm:text-lg sm:leading-9">
       {blocks.map((b, i) => {
         switch (b.t) {
+          case "html":
+            return (
+              <div
+                key={i}
+                className="blog-article-html"
+                // eslint-disable-next-line react/no-danger
+                dangerouslySetInnerHTML={{ __html: withHeadingIds(b.html) }}
+              />
+            );
           case "p":
             return (
               <p key={i} className="mt-6 first:mt-0">

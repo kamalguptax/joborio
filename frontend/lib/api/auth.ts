@@ -19,6 +19,17 @@ export function register(input: {
   });
 }
 
+/** Live uniqueness check for registration email fields. */
+export function checkEmailAvailable(email: string) {
+  const q = new URLSearchParams({ email: email.trim() });
+  return apiFetch<{
+    email: string;
+    available: boolean;
+    valid: boolean;
+    message: string;
+  }>(`/api/v1/auth/check-email?${q.toString()}`);
+}
+
 export function login(input: {
   email: string;
   password: string;

@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\Admin\AdminJobMasterController;
 use App\Http\Controllers\Api\V1\Admin\AdminSyndicationFeedController;
 use App\Http\Controllers\Api\V1\Admin\AdminTrackedWebsiteController;
 use App\Http\Controllers\Api\V1\Admin\AdminBlogController;
+use App\Http\Controllers\Api\V1\Admin\AdminBlogCategoryController;
 use App\Http\Controllers\Api\V1\Admin\AdminBrandController;
 use App\Http\Controllers\Api\V1\Admin\AdminUserController;
 use App\Http\Controllers\Api\V1\Admin\FraudQueueController;
@@ -137,6 +138,7 @@ Route::prefix('v1')->group(function () {
         ->middleware('throttle:5,1');
     Route::post('/newsletter/subscribe', [NewsletterController::class, 'store'])
         ->middleware('throttle:8,1');
+    Route::get('/blog/categories', [BlogController::class, 'categories']);
     Route::get('/blog/posts', [BlogController::class, 'index']);
     Route::get('/blog/posts/{slug}', [BlogController::class, 'show'])
         ->where('slug', '[A-Za-z0-9_\-]+');
@@ -156,6 +158,8 @@ Route::prefix('v1')->group(function () {
         ->where('provider', 'google|linkedin');
 
     Route::post('/auth/register', [AuthController::class, 'register']);
+    Route::get('/auth/check-email', [AuthController::class, 'checkEmail'])
+        ->middleware('throttle:30,1');
     Route::post('/auth/login', [AuthController::class, 'login']);
     Route::post('/auth/admin/login', [AuthController::class, 'adminLogin'])
         ->middleware('throttle:10,1');
@@ -202,6 +206,8 @@ Route::prefix('v1')->group(function () {
         Route::put('/auth/password', [AccountController::class, 'updatePassword'])
             ->middleware('throttle:10,1');
 
+        Route::get('/creator/onboarding/check-handle', [OnboardingController::class, 'checkHandle'])
+            ->middleware('throttle:30,1');
         Route::post('/creator/onboarding', [OnboardingController::class, 'store']);
         Route::put('/creator/onboarding', [OnboardingController::class, 'update']);
         Route::get('/creator/notifications', [NotificationController::class, 'index']);
@@ -380,6 +386,10 @@ Route::prefix('v1')->group(function () {
             Route::post('/brands', [AdminBrandController::class, 'store']);
             Route::get('/brands/{employer}', [AdminBrandController::class, 'show']);
             Route::post('/brands/{employer}/wallet/credit', [AdminBrandController::class, 'creditWallet']);
+            Route::get('/blog/categories', [AdminBlogCategoryController::class, 'index']);
+            Route::post('/blog/categories', [AdminBlogCategoryController::class, 'store']);
+            Route::patch('/blog/categories/{blogCategory}', [AdminBlogCategoryController::class, 'update']);
+            Route::delete('/blog/categories/{blogCategory}', [AdminBlogCategoryController::class, 'destroy']);
             Route::get('/blog/posts', [AdminBlogController::class, 'index']);
             Route::post('/blog/posts', [AdminBlogController::class, 'store']);
             Route::post('/blog/upload', [AdminBlogController::class, 'uploadImage']);

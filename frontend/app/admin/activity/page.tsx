@@ -169,30 +169,29 @@ export default function AdminActivityPage() {
     const panelParam = params.get("panel");
     const fraud = params.get("fraud");
     const partner = params.get("partner");
-    if (
-      panelParam === "jobs" ||
-      panelParam === "conversions" ||
+    if (panelParam === "jobs" || panelParam === "conversions") {
+      setPanel(panelParam);
+    } else if (
       panelParam === "creator_clicks" ||
       panelParam === "publisher_clicks" ||
-      panelParam === "signups"
+      panelParam === "signups" ||
+      panelParam === "clicks" ||
+      panelParam === "users"
     ) {
-      setPanel(panelParam);
-    } else if (panelParam === "clicks") {
-      setPanel("creator_clicks");
-    } else if (panelParam === "users") {
-      setPanel("creator_clicks");
+      // Old click/signup panels removed — keep Conversions (by job).
+      setPanel("conversions");
     }
     if (partner === "creator" || partner === "publisher" || partner === "all") {
       setPartnerFilter(partner);
     }
     if (fraud === "dedup" || fraud === "clean" || fraud === "self_click" || fraud === "trial") {
       setFraudFilter(fraud);
-      setPanel("creator_clicks");
+      setPanel("conversions");
     }
     const uid = Number(params.get("user_id") || "");
     if (Number.isFinite(uid) && uid > 0) {
       setUserId(uid);
-      setPanel("creator_clicks");
+      setPanel("conversions");
     }
   }, []);
 
@@ -319,13 +318,6 @@ export default function AdminActivityPage() {
     reloadKey,
   ]);
 
-  const openUser = (id: number, name: string) => {
-    setUserId(id);
-    setUserName(name);
-    setPanel("creator_clicks");
-    setPage(1);
-  };
-
   const applyFilters = (event: React.FormEvent) => {
     event.preventDefault();
     setQuery(search.trim());
@@ -449,9 +441,6 @@ export default function AdminActivityPage() {
           [
             ["conversions", "Conversions (by job)"],
             ["jobs", "By job / campaign"],
-            ["creator_clicks", "Creator clicks"],
-            ["publisher_clicks", "Publisher clicks"],
-            ["signups", "PPR signups"],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -1061,12 +1050,6 @@ export default function AdminActivityPage() {
             loading={jobDetailLoading}
             onOpenPartner={(id) => setDetail({ kind: "partner", id })}
             onOpenCampaign={(id) => setDetail({ kind: "campaign", id })}
-            onViewClicks={(jobKey) => {
-              setJobKeyFilter(jobKey);
-              setPanel("creator_clicks");
-              setPage(1);
-              setDetail(null);
-            }}
           />
         ) : null}
         {detail?.kind === "conv" ? (

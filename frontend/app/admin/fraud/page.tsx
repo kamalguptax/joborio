@@ -122,8 +122,8 @@ export default function AdminFraudPage() {
               ]}
               rows={filteredFlagged}
             />
-            <AdminLinkButton href={adminPath("/admin/activity/?panel=creator_clicks")}>
-              All click activity
+            <AdminLinkButton href={adminPath("/admin/activity/?panel=conversions")}>
+              All conversions
             </AdminLinkButton>
           </>
         }

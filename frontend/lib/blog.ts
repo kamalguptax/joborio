@@ -12,7 +12,8 @@ export type BlogBlock =
   | { t: "ol"; items: string[] }
   | { t: "quote"; text: string; cite?: string }
   | { t: "tip"; title: string; text: string }
-  | { t: "image"; src: string; alt?: string; caption?: string };
+  | { t: "image"; src: string; alt?: string; caption?: string }
+  | { t: "html"; html: string };
 
 export const BLOG_BLOCK_TYPES: Array<BlogBlock["t"]> = [
   "p",
@@ -40,10 +41,13 @@ export function emptyBlogBlock(type: BlogBlock["t"] = "p"): BlogBlock {
       return { t: "tip", title: "Tip", text: "" };
     case "image":
       return { t: "image", src: "", alt: "", caption: "" };
+    case "html":
+      return { t: "html", html: "" };
   }
 }
 
-export type BlogCategory = "Creators" | "Brands" | "Earnings" | "Guides" | "Platform";
+/** Default seed categories — live list comes from the API. */
+export type BlogCategory = string;
 
 export const BLOG_CATEGORIES: BlogCategory[] = [
   "Creators",
@@ -65,6 +69,8 @@ export type BlogPost = {
   image?: string;
   tags: string[];
   featured?: boolean;
+  /** Rich HTML body from the admin editor (preferred when present). */
+  content_html?: string | null;
   body: BlogBlock[];
 };
 
@@ -486,14 +492,20 @@ export function getAdjacentPosts(slug: string): { prev?: BlogPost; next?: BlogPo
 
 /** ~220 words per minute, minimum one minute. */
 export function readingMinutes(post: BlogPost): number {
-  const words = post.body
+  const html = (post.content_html || "").trim();
+  const fromHtml = html
+    ? html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()
+    : "";
+  const fromBlocks = post.body
     .map((b) => {
+      if (b.t === "html") return b.html.replace(/<[^>]+>/g, " ");
       if (b.t === "ul" || b.t === "ol") return b.items.join(" ");
       if (b.t === "tip") return `${b.title} ${b.text}`;
       if (b.t === "image") return `${b.alt ?? ""} ${b.caption ?? ""}`;
-      return b.text;
+      return "text" in b ? b.text : "";
     })
-    .join(" ")
+    .join(" ");
+  const words = `${fromHtml} ${fromBlocks}`
     .split(/\s+/)
     .filter(Boolean).length;
   return Math.max(1, Math.round(words / 220));
@@ -508,9 +520,26 @@ export function slugifyHeading(text: string): string {
 }
 
 export function getHeadings(post: BlogPost): { id: string; text: string }[] {
-  return post.body
+  const fromBlocks = post.body
     .filter((b): b is { t: "h2"; text: string } => b.t === "h2")
     .map((b) => ({ id: slugifyHeading(b.text), text: b.text }));
+
+  const html =
+    (post.content_html || "").trim() ||
+    post.body
+      .filter((b): b is { t: "html"; html: string } => b.t === "html")
+      .map((b) => b.html)
+      .join("\n");
+
+  if (!html) return fromBlocks;
+
+  const matches = [...html.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/gi)];
+  const fromHtml = matches.map((m) => {
+    const text = m[1].replace(/<[^>]+>/g, "").trim();
+    return { id: slugifyHeading(text), text };
+  }).filter((h) => h.text);
+
+  return fromHtml.length ? fromHtml : fromBlocks;
 }
 
 export function formatPostDate(iso: string): string {

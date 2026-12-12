@@ -2,21 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  adminCreateBlogCategory,
   adminCreateBlogPost,
+  adminDeleteBlogCategory,
   adminDeleteBlogPost,
   adminGetBlogPost,
+  adminListBlogCategories,
   adminListBlogPosts,
+  adminUpdateBlogCategory,
   adminUpdateBlogPost,
   adminUploadBlogImage,
   type AdminBlogPost,
+  type BlogCategoryRow,
 } from "@/lib/api/blog";
-import {
-  BLOG_CATEGORIES,
-  emptyBlogBlock,
-  type BlogBlock,
-  type BlogCategory,
-} from "@/lib/blog";
-import BlogBlockEditor from "@/components/admin/BlogBlockEditor";
+import { BLOG_CATEGORIES } from "@/lib/blog";
+import BlogHtmlEditor, { blocksToHtml } from "@/components/admin/BlogHtmlEditor";
 import {
   AdminAlert,
   AdminButton,
@@ -29,6 +29,7 @@ import AdminDetailDrawer, {
   AdminPill,
 } from "@/components/admin/AdminDetailDrawer";
 import { toast } from "@/components/ui/Toast";
+import { ApiClientError } from "@/lib/api/client";
 
 type EditorForm = {
   id?: number;
@@ -41,23 +42,23 @@ type EditorForm = {
   author_role: string;
   image: string;
   tags: string;
-  body: BlogBlock[];
+  content_html: string;
   featured: boolean;
   is_published: boolean;
 };
 
-function blankForm(): EditorForm {
+function blankForm(defaultCategory = "Guides"): EditorForm {
   return {
     title: "",
     slug: "",
     excerpt: "",
-    category: "Guides",
+    category: defaultCategory,
     published_on: new Date().toISOString().slice(0, 10),
     author_name: "Upclift Editorial",
     author_role: "Product & community team",
     image: "",
     tags: "",
-    body: [emptyBlogBlock("p")],
+    content_html: "",
     featured: false,
     is_published: true,
   };
@@ -75,42 +76,68 @@ function fromPost(post: AdminBlogPost): EditorForm {
     author_role: post.author?.role || "Product & community team",
     image: post.image || "",
     tags: (post.tags ?? []).join(", "),
-    body: post.body?.length ? post.body : [emptyBlogBlock("p")],
+    content_html: blocksToHtml(
+      post.body as unknown as Array<Record<string, unknown>>,
+      post.content_html,
+    ),
     featured: Boolean(post.featured),
     is_published: Boolean(post.is_published),
   };
 }
 
-function bodyLooksEmpty(body: BlogBlock[]): boolean {
-  return body.every((b) => {
-    if (b.t === "ul" || b.t === "ol") return b.items.every((i) => !i.trim());
-    if (b.t === "tip") return !b.title.trim() && !b.text.trim();
-    if (b.t === "image") return !b.src.trim();
-    if (b.t === "quote") return !b.text.trim();
-    return !("text" in b) || !b.text.trim();
-  });
+function htmlLooksEmpty(html: string): boolean {
+  const text = html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return text.length === 0;
 }
 
 export default function AdminBlogPage() {
   const [posts, setPosts] = useState<AdminBlogPost[]>([]);
+  const [categories, setCategories] = useState<BlogCategoryRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [editor, setEditor] = useState<EditorForm | null>(null);
   const [busy, setBusy] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
+  const [newCategory, setNewCategory] = useState("");
+  const [categoryBusy, setCategoryBusy] = useState(false);
   const coverRef = useRef<HTMLInputElement>(null);
 
   const load = () => {
     setError(null);
-    adminListBlogPosts()
-      .then((res) => setPosts(res.posts ?? []))
-      .catch(() => setError("Could not load blog posts. Run migrate on the API host."));
+    Promise.all([adminListBlogPosts(), adminListBlogCategories()])
+      .then(([postRes, catRes]) => {
+        setPosts(postRes.posts ?? []);
+        const rows = catRes.categories ?? [];
+        setCategories(rows);
+        if (rows.length === 0) {
+          setCategories(
+            BLOG_CATEGORIES.map((name, i) => ({
+              id: -(i + 1),
+              name,
+              slug: name.toLowerCase(),
+              sort_order: i + 1,
+              is_active: true,
+              posts_count: 0,
+            })),
+          );
+        }
+      })
+      .catch(() =>
+        setError("Could not load blog data. Run migrate on the API host."),
+      );
   };
 
   useEffect(() => {
     load();
   }, []);
 
-  const openCreate = () => setEditor(blankForm());
+  const openCreate = () =>
+    setEditor(
+      blankForm(categories.find((c) => c.is_active !== false)?.name || "Guides"),
+    );
 
   const openEdit = async (id: number) => {
     setBusy(true);
@@ -144,8 +171,12 @@ export default function AdminBlogPage() {
       toast.error("Title and excerpt are required.");
       return;
     }
-    if (bodyLooksEmpty(editor.body)) {
-      toast.error("Add at least one body block with content.");
+    if (htmlLooksEmpty(editor.content_html)) {
+      toast.error("Add article content in the HTML editor.");
+      return;
+    }
+    if (!editor.category.trim()) {
+      toast.error("Choose or create a category.");
       return;
     }
     setBusy(true);
@@ -154,7 +185,7 @@ export default function AdminBlogPage() {
         title: editor.title.trim(),
         slug: editor.slug.trim() || undefined,
         excerpt: editor.excerpt.trim(),
-        category: editor.category,
+        category: editor.category.trim(),
         published_on: editor.published_on,
         author_name: editor.author_name.trim() || undefined,
         author_role: editor.author_role.trim() || undefined,
@@ -163,7 +194,7 @@ export default function AdminBlogPage() {
           .split(",")
           .map((t) => t.trim())
           .filter(Boolean),
-        body: editor.body,
+        content_html: editor.content_html,
         featured: editor.featured,
         is_published: editor.is_published,
       };
@@ -211,11 +242,72 @@ export default function AdminBlogPage() {
     }
   };
 
+  const addCategory = async () => {
+    const name = newCategory.trim();
+    if (!name) return;
+    setCategoryBusy(true);
+    try {
+      await adminCreateBlogCategory({ name });
+      setNewCategory("");
+      toast.success("Category added.");
+      load();
+    } catch (err) {
+      toast.error(
+        err instanceof ApiClientError ? err.message : "Could not add category.",
+      );
+    } finally {
+      setCategoryBusy(false);
+    }
+  };
+
+  const renameCategory = async (cat: BlogCategoryRow) => {
+    const name = window.prompt("Rename category", cat.name)?.trim();
+    if (!name || name === cat.name) return;
+    if (cat.id < 0) {
+      toast.error("Run the blog categories migration first.");
+      return;
+    }
+    setCategoryBusy(true);
+    try {
+      await adminUpdateBlogCategory(cat.id, { name });
+      toast.success("Category renamed.");
+      load();
+    } catch (err) {
+      toast.error(
+        err instanceof ApiClientError ? err.message : "Could not rename.",
+      );
+    } finally {
+      setCategoryBusy(false);
+    }
+  };
+
+  const removeCategory = async (cat: BlogCategoryRow) => {
+    if (cat.id < 0) {
+      toast.error("Run the blog categories migration first.");
+      return;
+    }
+    if (!confirm(`Delete category “${cat.name}”?`)) return;
+    setCategoryBusy(true);
+    try {
+      await adminDeleteBlogCategory(cat.id);
+      toast.success("Category deleted.");
+      load();
+    } catch (err) {
+      toast.error(
+        err instanceof ApiClientError
+          ? err.message
+          : "Could not delete category.",
+      );
+    } finally {
+      setCategoryBusy(false);
+    }
+  };
+
   return (
     <>
       <AdminPageHeader
         title="Blog"
-        description="Create and edit posts with cover images and a block editor. Changes go live on /blog."
+        description="Manage categories and write posts with a rich HTML editor. Published posts appear on /blog."
         actions={
           <AdminButton variant="primary" onClick={openCreate}>
             New post
@@ -229,7 +321,73 @@ export default function AdminBlogPage() {
         </div>
       ) : null}
 
-      <p className="mt-4 text-sm text-[#7b8899]">{posts.length} posts</p>
+      <section className="mt-6 rounded-2xl border border-[#182433] bg-[#070d15] p-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="font-[family-name:var(--font-admin-display)] text-lg font-semibold text-[#ecf0f5]">
+              Categories
+            </h2>
+            <p className="mt-1 text-sm text-[#7b8899]">
+              Add or rename categories used on the public blog filters.
+            </p>
+          </div>
+          <div className="flex min-w-[260px] flex-1 flex-wrap gap-2 sm:max-w-md">
+            <AdminInput
+              value={newCategory}
+              onChange={(e) => setNewCategory(e.target.value)}
+              placeholder="New category name"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void addCategory();
+                }
+              }}
+            />
+            <AdminButton
+              variant="secondary"
+              disabled={categoryBusy || !newCategory.trim()}
+              onClick={() => void addCategory()}
+            >
+              Add
+            </AdminButton>
+          </div>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {categories.length === 0 ? (
+            <p className="text-sm text-[#7b8899]">No categories yet.</p>
+          ) : (
+            categories.map((cat) => (
+              <div
+                key={cat.id}
+                className="inline-flex items-center gap-2 rounded-full border border-[#24303f] bg-[#101925] px-3 py-1.5 text-sm text-[#ecf0f5]"
+              >
+                <span className="font-medium">{cat.name}</span>
+                <span className="text-[11px] text-[#7b8899]">
+                  {cat.posts_count ?? 0}
+                </span>
+                <button
+                  type="button"
+                  className="text-[11px] text-[#8bb7ec] hover:underline"
+                  disabled={categoryBusy}
+                  onClick={() => void renameCategory(cat)}
+                >
+                  Rename
+                </button>
+                <button
+                  type="button"
+                  className="text-[11px] text-[#ff5d6c] hover:underline"
+                  disabled={categoryBusy}
+                  onClick={() => void removeCategory(cat)}
+                >
+                  Delete
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+      </section>
+
+      <p className="mt-6 text-sm text-[#7b8899]">{posts.length} posts</p>
 
       <div className="mt-3">
         <AdminTableWrap>
@@ -282,7 +440,9 @@ export default function AdminBlogPage() {
                 <td className="px-3 py-2.5">
                   <AdminPill status={p.is_published ? "active" : "pending"} />
                   {p.featured ? (
-                    <span className="ml-2 text-[11px] text-[#f2c94c]">Featured</span>
+                    <span className="ml-2 text-[11px] text-[#f2c94c]">
+                      Featured
+                    </span>
                   ) : null}
                 </td>
                 <td className="px-3 py-2.5">
@@ -316,85 +476,138 @@ export default function AdminBlogPage() {
         </AdminTableWrap>
       </div>
 
-      <AdminDetailDrawer wide open={!!editor} onClose={() => setEditor(null)}>
+      <AdminDetailDrawer xl open={!!editor} onClose={() => setEditor(null)}>
         {editor ? (
-          <div className="space-y-4 pb-8">
-            <h2 className="font-[family-name:var(--font-admin-display)] text-[22px] font-semibold text-[#ecf0f5]">
-              {editor.id ? "Edit post" : "New post"}
-            </h2>
-
-            <AdminInput
-              required
-              placeholder="Title"
-              value={editor.title}
-              onChange={(e) => setEditor({ ...editor, title: e.target.value })}
-            />
-            <AdminInput
-              placeholder="Slug (auto from title if blank)"
-              value={editor.slug}
-              onChange={(e) => setEditor({ ...editor, slug: e.target.value })}
-            />
-            <textarea
-              required
-              rows={3}
-              placeholder="Excerpt"
-              value={editor.excerpt}
-              onChange={(e) =>
-                setEditor({ ...editor, excerpt: e.target.value })
-              }
-              className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500/60 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
-            />
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <AdminSelect
-                value={editor.category}
-                onChange={(e) =>
-                  setEditor({ ...editor, category: e.target.value })
-                }
-              >
-                {BLOG_CATEGORIES.map((c: BlogCategory) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </AdminSelect>
-              <AdminInput
-                type="date"
-                value={editor.published_on}
-                onChange={(e) =>
-                  setEditor({ ...editor, published_on: e.target.value })
-                }
-              />
-              <AdminInput
-                placeholder="Author name"
-                value={editor.author_name}
-                onChange={(e) =>
-                  setEditor({ ...editor, author_name: e.target.value })
-                }
-              />
-              <AdminInput
-                placeholder="Author role"
-                value={editor.author_role}
-                onChange={(e) =>
-                  setEditor({ ...editor, author_role: e.target.value })
-                }
-              />
+          <div className="space-y-5 pb-8">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#7b8899]">
+                {editor.id ? "Edit post" : "New post"}
+              </p>
+              <h2 className="mt-1 font-[family-name:var(--font-admin-display)] text-[24px] font-semibold text-[#ecf0f5]">
+                {editor.title.trim() || "Untitled article"}
+              </h2>
             </div>
 
-            <AdminInput
-              placeholder="Tags (comma separated)"
-              value={editor.tags}
-              onChange={(e) => setEditor({ ...editor, tags: e.target.value })}
-            />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block space-y-1.5 sm:col-span-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7b8899]">
+                  Title
+                </span>
+                <AdminInput
+                  required
+                  placeholder="Post title"
+                  value={editor.title}
+                  onChange={(e) =>
+                    setEditor({ ...editor, title: e.target.value })
+                  }
+                />
+              </label>
+              <label className="block space-y-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7b8899]">
+                  Slug
+                </span>
+                <AdminInput
+                  placeholder="auto from title"
+                  value={editor.slug}
+                  onChange={(e) =>
+                    setEditor({ ...editor, slug: e.target.value })
+                  }
+                />
+              </label>
+              <label className="block space-y-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7b8899]">
+                  Category
+                </span>
+                <AdminSelect
+                  value={editor.category}
+                  onChange={(e) =>
+                    setEditor({ ...editor, category: e.target.value })
+                  }
+                >
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.name}>
+                      {c.name}
+                    </option>
+                  ))}
+                </AdminSelect>
+              </label>
+            </div>
 
-            <div className="space-y-2 rounded-xl border border-[#182433] bg-[#070d15] p-3">
-              <p className="text-sm font-semibold text-[#ecf0f5]">Cover image</p>
+            <label className="block space-y-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7b8899]">
+                Short description / excerpt
+              </span>
+              <textarea
+                required
+                rows={3}
+                placeholder="Shown on the blog cards and search results"
+                value={editor.excerpt}
+                onChange={(e) =>
+                  setEditor({ ...editor, excerpt: e.target.value })
+                }
+                className="w-full rounded-xl border border-[#24303f] bg-[#0b131d] px-3 py-2.5 text-sm text-[#ecf0f5] placeholder:text-[#5f6d7e] focus:border-amber-500/50 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+              />
+            </label>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block space-y-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7b8899]">
+                  Publish date
+                </span>
+                <AdminInput
+                  type="date"
+                  value={editor.published_on}
+                  onChange={(e) =>
+                    setEditor({ ...editor, published_on: e.target.value })
+                  }
+                />
+              </label>
+              <label className="block space-y-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7b8899]">
+                  Tags
+                </span>
+                <AdminInput
+                  placeholder="comma separated"
+                  value={editor.tags}
+                  onChange={(e) =>
+                    setEditor({ ...editor, tags: e.target.value })
+                  }
+                />
+              </label>
+              <label className="block space-y-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7b8899]">
+                  Author
+                </span>
+                <AdminInput
+                  value={editor.author_name}
+                  onChange={(e) =>
+                    setEditor({ ...editor, author_name: e.target.value })
+                  }
+                />
+              </label>
+              <label className="block space-y-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7b8899]">
+                  Author role
+                </span>
+                <AdminInput
+                  value={editor.author_role}
+                  onChange={(e) =>
+                    setEditor({ ...editor, author_role: e.target.value })
+                  }
+                />
+              </label>
+            </div>
+
+            <div className="space-y-2 rounded-2xl border border-[#182433] bg-[#0b131d] p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#7b8899]">
+                Cover image
+              </p>
               {editor.image ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={editor.image}
                   alt=""
-                  className="max-h-40 w-full rounded-lg object-cover"
+                  className="max-h-44 w-full rounded-xl object-cover"
                 />
               ) : null}
               <input
@@ -423,38 +636,51 @@ export default function AdminBlogPage() {
               </div>
             </div>
 
-            <BlogBlockEditor
-              value={editor.body}
-              onChange={(body) => setEditor({ ...editor, body })}
-            />
-
-            <label className="flex items-center gap-2 text-sm text-[#98a6b8]">
-              <input
-                type="checkbox"
-                checked={editor.featured}
-                onChange={(e) =>
-                  setEditor({ ...editor, featured: e.target.checked })
+            <div className="space-y-2">
+              <div className="flex items-end justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#7b8899]">
+                    Article content
+                  </p>
+                  <p className="mt-1 text-sm text-[#98a6b8]">
+                    Design the full post with headings, lists, links and images.
+                  </p>
+                </div>
+              </div>
+              <BlogHtmlEditor
+                value={editor.content_html}
+                onChange={(content_html) =>
+                  setEditor({ ...editor, content_html })
                 }
+                placeholder="Start writing your article…"
               />
-              Featured on blog home
-            </label>
-            <label className="flex items-center gap-2 text-sm text-[#98a6b8]">
-              <input
-                type="checkbox"
-                checked={editor.is_published}
-                onChange={(e) =>
-                  setEditor({ ...editor, is_published: e.target.checked })
-                }
-              />
-              Published
-            </label>
+            </div>
 
-            <div className="flex flex-wrap gap-2 pt-2">
-              <AdminButton
-                variant="primary"
-                disabled={busy}
-                onClick={save}
-              >
+            <div className="flex flex-wrap gap-4">
+              <label className="flex items-center gap-2 text-sm text-[#98a6b8]">
+                <input
+                  type="checkbox"
+                  checked={editor.featured}
+                  onChange={(e) =>
+                    setEditor({ ...editor, featured: e.target.checked })
+                  }
+                />
+                Featured on blog home
+              </label>
+              <label className="flex items-center gap-2 text-sm text-[#98a6b8]">
+                <input
+                  type="checkbox"
+                  checked={editor.is_published}
+                  onChange={(e) =>
+                    setEditor({ ...editor, is_published: e.target.checked })
+                  }
+                />
+                Published
+              </label>
+            </div>
+
+            <div className="flex flex-wrap gap-2 border-t border-[#182433] pt-4">
+              <AdminButton variant="primary" disabled={busy} onClick={save}>
                 {busy ? "Saving…" : editor.id ? "Save changes" : "Create post"}
               </AdminButton>
               <AdminButton
