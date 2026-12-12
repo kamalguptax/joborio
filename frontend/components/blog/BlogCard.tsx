@@ -1,19 +1,18 @@
 import Link from "next/link";
 import { ArrowUpRight, Clock } from "lucide-react";
 import {
-  blogPath,
   formatPostDate,
-  getPost,
   readingMinutes,
   type BlogPost,
 } from "@/lib/blog";
 import PostCover from "./PostCover";
 
-/** Prefer pretty URL when the post is baked into the static build; else live article route. */
+/**
+ * Always use the live article route so admin-published (and edited) posts
+ * load from the API. Static /blog/[slug] pages stay as SEO fallbacks only.
+ */
 export function postHref(post: BlogPost): string {
-  return getPost(post.slug)
-    ? blogPath(post.slug)
-    : `/blog/article/?slug=${encodeURIComponent(post.slug)}`;
+  return `/blog/article/?slug=${encodeURIComponent(post.slug)}`;
 }
 
 /** Category pill used on cards and the post page. */

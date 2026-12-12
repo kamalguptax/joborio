@@ -23,7 +23,7 @@ import { absoluteUrl, SITE_NAME } from "@/lib/site";
 function ArticleInner() {
   const params = useSearchParams();
   const slug = (params.get("slug") || "").trim();
-  const [post, setPost] = useState<BlogPost | null>(slug ? getPost(slug) ?? null : null);
+  const [post, setPost] = useState<BlogPost | null>(null);
   const [related, setRelated] = useState<BlogPost[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(Boolean(slug));
@@ -36,6 +36,7 @@ function ArticleInner() {
     }
     let cancelled = false;
     setLoading(true);
+    setError(null);
     fetchBlogPost(slug)
       .then((res) => {
         if (cancelled) return;
@@ -45,11 +46,14 @@ function ArticleInner() {
       })
       .catch(() => {
         if (cancelled) return;
+        // API miss / offline: fall back to baked-in guide if one exists.
         const local = getPost(slug);
         if (local) {
           setPost(local);
+          setRelated([]);
           setError(null);
         } else {
+          setPost(null);
           setError("Article not found.");
         }
       })
@@ -103,7 +107,7 @@ function ArticleInner() {
         <PostCover category={post.category} image={post.image} className="aspect-[16/9]" />
       </div>
       <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_240px]">
-        <PostBody blocks={post.body} />
+        <PostBody blocks={post.body} contentHtml={post.content_html} />
         <aside className="space-y-6">
           <TableOfContents headings={headings} />
           <PostActions url={url} title={post.title} />

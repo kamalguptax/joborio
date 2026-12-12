@@ -24,6 +24,7 @@ import { ApiClientError } from "@/lib/api/client";
 import { getReferralCode, saveReferralCode } from "@/lib/auth/referralStorage";
 import { rememberPublicCode, setAuthToken } from "@/lib/auth/session";
 import { markOnboardingPending } from "@/lib/auth/onboardingFlag";
+import { useEmailAvailability } from "@/components/auth/useEmailAvailability";
 import {
   apiFieldErrors,
   confirmPasswordProblem,
@@ -60,11 +61,28 @@ export default function CreatorRegisterForm() {
   const { errors, setErrors, clear, setOne } = useFieldErrors<FieldKey>();
   const [formError, setFormError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [emailTaken, setEmailTaken] = useState(false);
 
   useEffect(() => {
     const existing = getReferralCode();
     if (existing) setReferralCode(existing);
   }, []);
+
+  const onEmailTaken = useCallback(
+    (message: string | undefined) => {
+      if (message) {
+        setEmailTaken(true);
+        setOne("email", message);
+        return;
+      }
+      setEmailTaken(false);
+      setOne("email", undefined);
+    },
+    [setOne],
+  );
+
+  const { status: emailStatus, hint: emailHint, checkNow: checkEmailNow } =
+    useEmailAvailability(email, onEmailTaken);
 
   const onCaptcha = useCallback(
     (v: { captcha_id: string; captcha_answer: string }) => {
@@ -76,7 +94,14 @@ export default function CreatorRegisterForm() {
 
   const rules: Record<FieldKey, () => string | null> = {
     fullName: () => nameProblem(fullName),
-    email: () => emailProblem(email),
+    email: () => {
+      const format = emailProblem(email);
+      if (format) return format;
+      if (emailTaken || emailStatus === "taken") {
+        return "This email is already registered. Sign in or use a different email.";
+      }
+      return null;
+    },
     referral: () => null,
     password: () => newPasswordProblem(password),
     confirm: () => confirmPasswordProblem(password, confirm),
@@ -85,7 +110,18 @@ export default function CreatorRegisterForm() {
       captcha.captcha_id && captcha.captcha_answer.trim() ? null : "Complete the captcha.",
   };
 
-  const blur = (key: FieldKey) => setOne(key, rules[key]() ?? undefined);
+  const blur = (key: FieldKey) => {
+    if (key === "email") {
+      const format = emailProblem(email);
+      if (format) {
+        setOne("email", format);
+        return;
+      }
+      checkEmailNow();
+      return;
+    }
+    setOne(key, rules[key]() ?? undefined);
+  };
 
   function validateAll() {
     const next: Partial<Record<FieldKey, string>> = {};
@@ -111,6 +147,10 @@ export default function CreatorRegisterForm() {
     if (Object.keys(found).length > 0) {
       setFormError("Please fix the highlighted fields.");
       focusFirstInvalid(formRef.current);
+      return;
+    }
+    if (emailStatus === "checking") {
+      setFormError("Please wait while we verify your email.");
       return;
     }
 
@@ -217,6 +257,7 @@ export default function CreatorRegisterForm() {
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
+                  setEmailTaken(false);
                   clear("email");
                 }}
                 onBlur={() => blur("email")}
@@ -226,6 +267,19 @@ export default function CreatorRegisterForm() {
                 {...input("email")}
               />
               <FieldError id="creator-email-error" message={errors.email} />
+              {!errors.email && emailHint && emailStatus !== "idle" ? (
+                <p
+                  className={`mt-1.5 text-xs font-medium ${
+                    emailStatus === "available"
+                      ? "text-emerald-600"
+                      : emailStatus === "checking"
+                        ? "text-slate-500"
+                        : "text-red-600"
+                  }`}
+                >
+                  {emailHint}
+                </p>
+              ) : null}
             </div>
 
             <div>

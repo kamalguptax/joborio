@@ -159,7 +159,7 @@ export default async function Page({ params }: Props) {
               <PostActions url={url} title={post.title} />
             </div>
 
-            <PostBody blocks={post.body} />
+            <PostBody blocks={post.body} contentHtml={post.content_html} />
 
             {/* Tags */}
             <ul className="mt-12 flex flex-wrap gap-2" aria-label="Tags">

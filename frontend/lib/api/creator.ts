@@ -12,6 +12,19 @@ export function fetchNiches() {
   return apiFetch<Niche[]>("/api/v1/niches");
 }
 
+/** Live uniqueness check for the creator public handle. */
+export function checkCreatorHandle(handle: string) {
+  const q = new URLSearchParams({ handle: handle.trim().toLowerCase() });
+  return apiFetch<{
+    handle: string;
+    available: boolean;
+    valid: boolean;
+    message: string;
+  }>(`/api/v1/creator/onboarding/check-handle?${q.toString()}`, {
+    auth: true,
+  });
+}
+
 export function createCreatorOnboarding(body: {
   handle: string;
   bio?: string;

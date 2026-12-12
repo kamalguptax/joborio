@@ -26,6 +26,7 @@ const LABELS: Record<BlogBlock["t"], string> = {
   quote: "Quote",
   tip: "Tip callout",
   image: "Image",
+  html: "HTML",
 };
 
 function itemsToText(items: string[]) {
@@ -238,6 +239,18 @@ export default function BlogBlockEditor({
                 className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500/60 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
               />
             </div>
+          ) : null}
+
+          {block.t === "html" ? (
+            <textarea
+              rows={8}
+              value={block.html}
+              onChange={(e) =>
+                updateAt(index, { ...block, html: e.target.value })
+              }
+              placeholder="Raw HTML"
+              className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500/60 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+            />
           ) : null}
 
           {block.t === "image" ? (

@@ -87,17 +87,48 @@ const defaultPrefs = (): OpportunityPreferences => ({
 
 type Props = {
   initial: JobPreferencesValues;
-  remoteLabel: string;
-  onSave: (values: JobPreferencesValues) => Promise<void>;
+  remoteLabel?: string;
+  /** When set, shows Save and posts through this handler. */
+  onSave?: (values: JobPreferencesValues) => Promise<void>;
+  /** Live updates while editing (used in onboarding). */
+  onChange?: (values: JobPreferencesValues) => void;
+  /** Hide the Save button and render fields only. */
+  embedded?: boolean;
   onJobTypesChange?: (types: string[]) => void;
 };
 
 const field =
   "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-[#2a4570] outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10";
 
+function buildValues(
+  initial: JobPreferencesValues,
+  countries: string[],
+  industries: string[],
+  experience: string[],
+): JobPreferencesValues {
+  return {
+    niche_ids: initial.niche_ids,
+    countries,
+    remoteOnly: initial.remoteOnly,
+    job_types: initial.job_types,
+    opportunity_categories: initial.opportunity_categories,
+    opportunity_targeting: {
+      ...(initial.opportunity_targeting ?? defaultTargeting()),
+      industry: industries,
+      audience_type: experience,
+    },
+    opportunity_preferences: {
+      ...(initial.opportunity_preferences ?? defaultPrefs()),
+      experience,
+    },
+  };
+}
+
 export default function JobPreferencesForm({
   initial,
   onSave,
+  onChange,
+  embedded = false,
   onJobTypesChange,
 }: Props) {
   const [countries, setCountries] = useState<string[]>(initial.countries);
@@ -123,6 +154,14 @@ export default function JobPreferencesForm({
     );
     onJobTypesChange?.(initial.job_types);
   }, [initial, onJobTypesChange]);
+
+  const emitChange = (
+    nextCountries: string[],
+    nextIndustries: string[],
+    nextExperience: string[],
+  ) => {
+    onChange?.(buildValues(initial, nextCountries, nextIndustries, nextExperience));
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -151,37 +190,27 @@ export default function JobPreferencesForm({
   const addCountry = (code: string) => {
     const next = code.toUpperCase();
     if (!next) return;
-    setCountries((prev) => (prev.includes(next) ? prev : [...prev, next]));
+    setCountries((prev) => {
+      const list = prev.includes(next) ? prev : [...prev, next];
+      emitChange(list, industries, experience);
+      return list;
+    });
   };
 
   const toggleExperience = (id: string) => {
-    setExperience((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
+    setExperience((prev) => {
+      const list = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      emitChange(countries, industries, list);
+      return list;
+    });
   };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!onSave) return;
     setSaving(true);
     try {
-      const targeting = {
-        ...(initial.opportunity_targeting ?? defaultTargeting()),
-        industry: industries,
-        audience_type: experience,
-      };
-      const prefs = {
-        ...(initial.opportunity_preferences ?? defaultPrefs()),
-        experience,
-      };
-      await onSave({
-        niche_ids: initial.niche_ids,
-        countries,
-        remoteOnly: initial.remoteOnly,
-        job_types: initial.job_types,
-        opportunity_categories: initial.opportunity_categories,
-        opportunity_targeting: targeting,
-        opportunity_preferences: prefs,
-      });
+      await onSave(buildValues(initial, countries, industries, experience));
       toast.success("Preferences saved.");
     } catch (err) {
       toast.error(
@@ -194,8 +223,8 @@ export default function JobPreferencesForm({
     }
   };
 
-  return (
-    <form onSubmit={submit} className="space-y-4">
+  const body = (
+    <div className="space-y-4">
       {/* Location */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex items-start gap-3">
@@ -217,9 +246,11 @@ export default function JobPreferencesForm({
                     label: c.label,
                   }))}
                   value={countries}
-                  onChange={(next) =>
-                    setCountries(next.map((c) => c.toUpperCase()))
-                  }
+                  onChange={(next) => {
+                    const list = next.map((c) => c.toUpperCase());
+                    setCountries(list);
+                    emitChange(list, industries, experience);
+                  }}
                   placeholder="Select country"
                   searchPlaceholder="Search country…"
                 />
@@ -249,9 +280,11 @@ export default function JobPreferencesForm({
                       type="button"
                       onClick={() =>
                         on
-                          ? setCountries((prev) =>
-                              prev.filter((c) => c !== code),
-                            )
+                          ? setCountries((prev) => {
+                              const list = prev.filter((c) => c !== code);
+                              emitChange(list, industries, experience);
+                              return list;
+                            })
                           : addCountry(code)
                       }
                       className={`font-semibold ${
@@ -284,10 +317,14 @@ export default function JobPreferencesForm({
 
             <div className="mt-4 block text-xs font-semibold text-slate-500">
               Select Industry
-              <MultiSelect
+                <MultiSelect
                 options={industryOptions.map((o) => ({ value: o, label: o }))}
                 value={industries}
-                onChange={(next) => setIndustries(next.slice(0, 20))}
+                onChange={(next) => {
+                  const list = next.slice(0, 20);
+                  setIndustries(list);
+                  emitChange(countries, list, experience);
+                }}
                 placeholder="Select industry"
                 searchPlaceholder="Search industry…"
               />
@@ -333,13 +370,25 @@ export default function JobPreferencesForm({
         </div>
       </section>
 
-      <button
-        type="submit"
-        disabled={saving}
-        className="rounded-full bg-blue-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-60"
-      >
-        {saving ? "Saving…" : "Save preferences"}
-      </button>
+      {!embedded && onSave ? (
+        <button
+          type="submit"
+          disabled={saving}
+          className="rounded-full bg-blue-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-60"
+        >
+          {saving ? "Saving…" : "Save preferences"}
+        </button>
+      ) : null}
+    </div>
+  );
+
+  if (embedded) {
+    return body;
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      {body}
     </form>
   );
 }

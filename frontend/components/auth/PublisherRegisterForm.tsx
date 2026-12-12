@@ -20,6 +20,8 @@ import {
 } from "@/lib/api/publisherAuth";
 import { rememberPublicCode, setAuthToken } from "@/lib/auth/session";
 import { markOnboardingPending } from "@/lib/auth/onboardingFlag";
+import { useEmailAvailability } from "@/components/auth/useEmailAvailability";
+import { emailProblem } from "@/lib/validation";
 
 const fieldOk = authField;
 const fieldErr = authFieldError;
@@ -111,6 +113,25 @@ export default function PublisherRegisterForm() {
     "idle" | "checking" | "available" | "taken" | "invalid"
   >("idle");
   const [usernameHint, setUsernameHint] = useState<string | null>(null);
+  const [emailTaken, setEmailTaken] = useState(false);
+
+  const onEmailTaken = useCallback((message: string | undefined) => {
+    if (message) {
+      setEmailTaken(true);
+      setErrors((prev) => ({ ...prev, email: message }));
+      return;
+    }
+    setEmailTaken(false);
+    setErrors((prev) => {
+      if (!prev.email) return prev;
+      const next = { ...prev };
+      delete next.email;
+      return next;
+    });
+  }, []);
+
+  const { status: emailStatus, hint: emailHint, checkNow: checkEmailNow } =
+    useEmailAvailability(email, onEmailTaken);
 
   useEffect(() => {
     const value = username.trim().toLowerCase();
@@ -208,6 +229,11 @@ export default function PublisherRegisterForm() {
 
     if (!mail) next.email = "Email is required.";
     else if (!isValidEmail(mail)) next.email = "Enter a valid email address.";
+    else if (emailTaken || emailStatus === "taken") {
+      next.email = "This email is already registered. Sign in or use a different email.";
+    } else if (emailStatus === "checking") {
+      next.email = "Please wait while we verify your email.";
+    }
 
     if (!password) next.password = "Password is required.";
     else if (password.length < 8) {
@@ -348,13 +374,35 @@ export default function PublisherRegisterForm() {
           value={email}
           onChange={(e) => {
             setEmail(e.target.value);
+            setEmailTaken(false);
             clearError("email");
             if (formError) setFormError(null);
+          }}
+          onBlur={() => {
+            const format = emailProblem(email);
+            if (format) {
+              setErrors((prev) => ({ ...prev, email: format }));
+              return;
+            }
+            checkEmailNow();
           }}
           autoComplete="email"
           required
         />
         <FieldError message={errors.email} />
+        {!errors.email && emailHint && emailStatus !== "idle" ? (
+          <p
+            className={`mt-1 text-xs font-medium ${
+              emailStatus === "available"
+                ? "text-emerald-600"
+                : emailStatus === "checking"
+                  ? "text-slate-500"
+                  : "text-red-600"
+            }`}
+          >
+            {emailHint}
+          </p>
+        ) : null}
       </label>
 
       <div className="grid gap-4 sm:grid-cols-2">

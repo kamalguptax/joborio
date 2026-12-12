@@ -18,6 +18,7 @@ class BlogPost extends Model
         'image',
         'tags',
         'body',
+        'content_html',
         'featured',
         'is_published',
     ];
@@ -41,6 +42,12 @@ class BlogPost extends Model
     /** Shape expected by the frontend blog helpers. */
     public function toPublicArray(): array
     {
+        $html = is_string($this->content_html) ? trim($this->content_html) : '';
+        $body = $this->body ?? [];
+        if ($html !== '') {
+            $body = [['t' => 'html', 'html' => $html]];
+        }
+
         return [
             'slug' => $this->slug,
             'title' => $this->title,
@@ -54,7 +61,8 @@ class BlogPost extends Model
             'image' => $this->image,
             'tags' => $this->tags ?? [],
             'featured' => (bool) $this->featured,
-            'body' => $this->body ?? [],
+            'content_html' => $html !== '' ? $html : null,
+            'body' => $body,
         ];
     }
 }

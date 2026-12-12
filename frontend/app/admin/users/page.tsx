@@ -284,6 +284,11 @@ export default function AdminUsersPage() {
           value: (u) => Number(u.earnings_today_usd ?? 0),
         },
         {
+          key: "clicks_today",
+          label: "Today clicks",
+          value: (u) => Number(u.clicks_today ?? 0),
+        },
+        {
           key: "yesterday",
           label: "Yesterday USD",
           value: (u) => Number(u.earnings_yesterday_usd ?? 0),
@@ -502,6 +507,7 @@ export default function AdminUsersPage() {
                     This week
                   </th>
                   <th className="px-4 py-2.5 font-semibold">Today</th>
+                  <th className="px-4 py-2.5 font-semibold">Today clicks</th>
                   <th className="px-4 py-2.5 font-semibold">Yesterday</th>
                   <th className="px-4 py-2.5 font-semibold">Clicks</th>
                 </>
@@ -604,6 +610,9 @@ export default function AdminUsersPage() {
                       </td>
                       <td className="px-4 py-3 tabular-nums text-zinc-200">
                         {formatMoney(Number(u.earnings_today_usd ?? 0))}
+                      </td>
+                      <td className="px-4 py-3 font-semibold tabular-nums text-amber-200">
+                        {Number(u.clicks_today ?? 0).toLocaleString()}
                       </td>
                       <td className="px-4 py-3 tabular-nums text-zinc-400">
                         {formatMoney(Number(u.earnings_yesterday_usd ?? 0))}

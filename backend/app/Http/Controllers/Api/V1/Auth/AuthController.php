@@ -18,6 +18,36 @@ class AuthController extends Controller
 {
     use ApiResponse;
 
+    /** Live check used by signup forms while the user types / leaves the email field. */
+    public function checkEmail(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'string', 'max:255'],
+        ]);
+
+        $email = strtolower(trim($data['email']));
+
+        if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return $this->success([
+                'email' => $email,
+                'available' => false,
+                'valid' => false,
+                'message' => 'Enter a valid email address.',
+            ]);
+        }
+
+        $taken = User::query()->whereRaw('LOWER(email) = ?', [$email])->exists();
+
+        return $this->success([
+            'email' => $email,
+            'available' => ! $taken,
+            'valid' => true,
+            'message' => $taken
+                ? 'This email is already registered. Sign in or use a different email.'
+                : 'Email is available.',
+        ]);
+    }
+
     public function register(Request $request, CaptchaService $captcha): JsonResponse
     {
         $data = $request->validate([

@@ -603,14 +603,14 @@ export default function AdminDashboardPage() {
           label="Clicks"
           value={fmt(k.clicks)}
           hint="all tracked links"
-          href="/admin/activity/?panel=creator_clicks"
+          href="/admin/activity/?panel=conversions"
           hero
         />
         <Kpi
           label="Unique clicks"
           value={fmt(k.unique_clicks)}
           hint={`${k.unique_pct}% of clicks`}
-          href="/admin/activity/?panel=creator_clicks"
+          href="/admin/activity/?panel=conversions"
         />
         <Kpi
           label="Raw conversions"
@@ -622,7 +622,7 @@ export default function AdminDashboardPage() {
           label="Approved"
           value={fmt(k.approved)}
           hint={`${k.quality_pct}% quality`}
-          href="/admin/activity/?panel=signups"
+          href="/admin/activity/?panel=conversions"
         />
         <Kpi
           label="Advertiser billable"

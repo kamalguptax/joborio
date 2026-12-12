@@ -142,6 +142,7 @@ class AdminUserController extends Controller
                     'earnings_week_usd' => 0.0,
                     'earnings_today_usd' => 0.0,
                     'earnings_yesterday_usd' => 0.0,
+                    'clicks_today' => 0,
                     'clicks_total' => 0,
                 ];
                 $user->setAttribute('earnings_rank', $info['rank']);
@@ -150,6 +151,7 @@ class AdminUserController extends Controller
                 $user->setAttribute('earnings_week_usd', $stats['earnings_week_usd']);
                 $user->setAttribute('earnings_today_usd', $stats['earnings_today_usd']);
                 $user->setAttribute('earnings_yesterday_usd', $stats['earnings_yesterday_usd']);
+                $user->setAttribute('clicks_today', $stats['clicks_today']);
                 $user->setAttribute('clicks_total', $stats['clicks_total']);
 
                 return $user;
@@ -173,6 +175,7 @@ class AdminUserController extends Controller
      *   earnings_week_usd: float,
      *   earnings_today_usd: float,
      *   earnings_yesterday_usd: float,
+     *   clicks_today: int,
      *   clicks_total: int
      * }>
      */
@@ -185,6 +188,7 @@ class AdminUserController extends Controller
                 'earnings_week_usd' => 0.0,
                 'earnings_today_usd' => 0.0,
                 'earnings_yesterday_usd' => 0.0,
+                'clicks_today' => 0,
                 'clicks_total' => 0,
             ];
         }
@@ -231,13 +235,19 @@ class AdminUserController extends Controller
             $clickRows = AttributionEvent::query()
                 ->whereIn('creator_id', $creatorIds)
                 ->where('event_type', 'click')
-                ->selectRaw('creator_id, COUNT(*) as clicks_total')
+                ->selectRaw(
+                    'creator_id,'
+                    .' COUNT(*) as clicks_total,'
+                    .' COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) as clicks_today',
+                    [$todayStart->toDateTimeString()],
+                )
                 ->groupBy('creator_id')
                 ->get();
             foreach ($clickRows as $row) {
                 $id = (int) $row->creator_id;
                 if (isset($out[$id])) {
                     $out[$id]['clicks_total'] = (int) $row->clicks_total;
+                    $out[$id]['clicks_today'] = (int) $row->clicks_today;
                 }
             }
         }
@@ -375,6 +385,7 @@ class AdminUserController extends Controller
                 'earnings_week_usd' => 0.0,
                 'earnings_today_usd' => 0.0,
                 'earnings_yesterday_usd' => 0.0,
+                'clicks_today' => 0,
                 'clicks_total' => 0,
             ];
 

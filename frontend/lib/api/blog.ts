@@ -1,9 +1,19 @@
 import { apiFetch } from "@/lib/api/client";
 import type { BlogPost } from "@/lib/blog";
 
+export type BlogCategoryRow = {
+  id: number;
+  name: string;
+  slug: string;
+  sort_order?: number;
+  is_active?: boolean;
+  posts_count?: number;
+};
+
 export type BlogListResponse = {
   posts: BlogPost[];
   featured: BlogPost | null;
+  categories?: BlogCategoryRow[];
 };
 
 export type BlogShowResponse = {
@@ -30,8 +40,61 @@ export function fetchBlogPost(slug: string) {
 export type AdminBlogPost = BlogPost & {
   id: number;
   is_published: boolean;
+  content_html?: string | null;
   updated_at?: string;
 };
+
+export function adminListBlogCategories() {
+  return apiFetch<{ categories: BlogCategoryRow[] }>(
+    "/api/v1/admin/blog/categories",
+    { auth: true },
+  );
+}
+
+export function adminCreateBlogCategory(body: {
+  name: string;
+  slug?: string;
+  sort_order?: number;
+  is_active?: boolean;
+}) {
+  return apiFetch<{ category: BlogCategoryRow }>(
+    "/api/v1/admin/blog/categories",
+    {
+      method: "POST",
+      auth: true,
+      body: JSON.stringify(body),
+    },
+  );
+}
+
+export function adminUpdateBlogCategory(
+  id: number,
+  body: Partial<{
+    name: string;
+    slug: string;
+    sort_order: number;
+    is_active: boolean;
+  }>,
+) {
+  return apiFetch<{ category: BlogCategoryRow }>(
+    `/api/v1/admin/blog/categories/${id}`,
+    {
+      method: "PATCH",
+      auth: true,
+      body: JSON.stringify(body),
+    },
+  );
+}
+
+export function adminDeleteBlogCategory(id: number) {
+  return apiFetch<{ deleted: boolean }>(
+    `/api/v1/admin/blog/categories/${id}`,
+    {
+      method: "DELETE",
+      auth: true,
+    },
+  );
+}
 
 export function adminListBlogPosts() {
   return apiFetch<{ posts: AdminBlogPost[] }>("/api/v1/admin/blog/posts", {
@@ -65,7 +128,8 @@ export function adminCreateBlogPost(body: {
   author_role?: string;
   image?: string;
   tags?: string[];
-  body: BlogPost["body"];
+  content_html?: string;
+  body?: BlogPost["body"];
   featured?: boolean;
   is_published?: boolean;
 }) {
@@ -88,6 +152,7 @@ export function adminUpdateBlogPost(
     author_role: string;
     image: string;
     tags: string[];
+    content_html: string;
     body: BlogPost["body"];
     featured: boolean;
     is_published: boolean;
