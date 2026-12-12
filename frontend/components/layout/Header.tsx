@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import { Building2, LayoutDashboard, LogOut, Megaphone, Settings, Users } from "lucide-react";
-import { homePathForUser } from "@/lib/auth/redirect";
+import { homePathForUser, isPublicMarketingUser } from "@/lib/auth/redirect";
 import { loginPathForUser } from "@/lib/auth/authRoutes";
 import { fetchMe, logoutApi } from "@/lib/api/auth";
 import type { User } from "@/lib/api/types";
@@ -120,6 +120,11 @@ export default function Header() {
     fetchMe()
       .then((u) => {
         if (cancelled) return;
+        // Admin console login must not appear as a public account menu.
+        if (!isPublicMarketingUser(u)) {
+          setUser(null);
+          return;
+        }
         rememberPublicCode(u);
         setUser(u);
       })

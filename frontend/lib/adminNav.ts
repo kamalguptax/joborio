@@ -56,7 +56,6 @@ export const adminNavGroups: AdminNavGroup[] = [
       { href: "/admin/website-tracking", label: "Tracking links", desc: "Embed & tracked sites" },
       { href: "/admin/activity", label: "Conversions", desc: "Clicks & signups" },
       { href: "/admin/client-api", label: "Client API links", desc: "S2S / webhook / pull" },
-      { href: "/admin/import", label: "Data import", desc: "Match client reports" },
       { href: "/admin/job-masters", label: "Filter masters", desc: "Job filter options" },
       { href: "/admin/geo", label: "Geo map", desc: "Traffic map" },
     ],
@@ -78,7 +77,7 @@ export const adminNavGroups: AdminNavGroup[] = [
     label: "Control",
     items: [
       { href: "/admin/blog", label: "Blog", desc: "Publish guides & posts" },
-      { href: "/admin/reports", label: "Reports", desc: "Exports & masters" },
+      { href: "/admin/reports", label: "Reports", desc: "Brand job & campaign reports" },
       { href: "/admin/fraud", label: "Fraud & complaints", desc: "Review flags" },
       { href: "/admin/disputes", label: "Disputes", desc: "Open cases" },
       { href: "/admin/users/?roles=admin,sub_admin", label: "Users", desc: "Admins & sub-admins" },
@@ -123,7 +122,6 @@ export const adminSidebarGroups: AdminNavGroup[] = [
       { href: "/admin/website-tracking", label: "Tracking links", desc: "Tracked sites" },
       { href: "/admin/activity", label: "Conversions", desc: "Clicks & signups" },
       { href: "/admin/client-api", label: "Client API links", desc: "Client integrations" },
-      { href: "/admin/import", label: "Data import", desc: "Report matching" },
       { href: "/admin/job-masters", label: "Filter masters", desc: "Job filters" },
       { href: "/admin/geo", label: "Geo map", desc: "Traffic map" },
     ],
@@ -145,7 +143,7 @@ export const adminSidebarGroups: AdminNavGroup[] = [
     label: "Control",
     items: [
       { href: "/admin/blog", label: "Blog", desc: "Publish guides" },
-      { href: "/admin/reports", label: "Reports", desc: "Exports" },
+      { href: "/admin/reports", label: "Reports", desc: "Brand job & campaign reports" },
       { href: "/admin/fraud", label: "Fraud & complaints", desc: "Fraud queue" },
       { href: "/admin/disputes", label: "Disputes", desc: "Open cases" },
       { href: "/admin/users/?roles=admin,sub_admin", label: "Users", desc: "Admins & sub-admins" },

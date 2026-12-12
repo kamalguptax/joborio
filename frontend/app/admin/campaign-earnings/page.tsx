@@ -17,6 +17,7 @@ import {
 import { adminPath } from "@/lib/adminNav";
 import { formatMoney } from "@/lib/money";
 import { PageSkeleton } from "@/components/ui/Skeleton";
+import AdminExportButtons from "@/components/admin/AdminExportButtons";
 
 function money(amount: number, currency: string) {
   return formatMoney(amount, currency);
@@ -70,6 +71,58 @@ export default function AdminCampaignEarningsPage() {
         description="Earnings by campaign / program (PPC, PPR, PPA) plus organic XML jobs."
         actions={
           <>
+            <AdminExportButtons
+              filename="campaign-earnings"
+              columns={[
+                { key: "title", label: "Campaign", value: (r) => r.title },
+                {
+                  key: "pricing",
+                  label: "Pricing",
+                  value: (r) => r.pricing_model ?? "",
+                },
+                {
+                  key: "employer",
+                  label: "Employer",
+                  value: (r) => r.employer ?? "",
+                },
+                {
+                  key: "status",
+                  label: "Status",
+                  value: (r) => r.status ?? "",
+                },
+                {
+                  key: "count",
+                  label: "Rows",
+                  value: (r) => r.earning_count,
+                },
+                {
+                  key: "gross",
+                  label: "Gross USD",
+                  value: (r) => Number(r.gross_usd ?? 0),
+                },
+                {
+                  key: "net",
+                  label: "Net USD",
+                  value: (r) => Number(r.net_usd ?? 0),
+                },
+                {
+                  key: "pending",
+                  label: "Pending USD",
+                  value: (r) => Number(r.pending_usd ?? 0),
+                },
+                {
+                  key: "payable",
+                  label: "Payable USD",
+                  value: (r) => Number(r.payable_usd ?? 0),
+                },
+                {
+                  key: "paid",
+                  label: "Paid USD",
+                  value: (r) => Number(r.paid_usd ?? 0),
+                },
+              ]}
+              rows={ranked}
+            />
             <AdminLinkButton href={adminPath("/admin/ledger")}>
               Ledger
             </AdminLinkButton>

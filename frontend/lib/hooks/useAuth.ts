@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { fetchMe } from "@/lib/api/auth";
+import { isPublicMarketingUser } from "@/lib/auth/redirect";
 import { getAuthToken } from "@/lib/auth/session";
 
 export function useAuth() {
@@ -19,8 +20,9 @@ export function useAuth() {
     }
     fetchMe()
       .then((u) => {
-        setLoggedIn(true);
-        setHandle(u.creator?.handle ?? null);
+        const publicUser = isPublicMarketingUser(u);
+        setLoggedIn(publicUser);
+        setHandle(publicUser ? (u.creator?.handle ?? null) : null);
         setIsAdmin(u.roles?.some((r) => r.name === "admin") ?? false);
       })
       .catch(() => {

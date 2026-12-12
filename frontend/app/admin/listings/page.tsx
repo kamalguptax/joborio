@@ -9,6 +9,7 @@ import {
 } from "@/lib/api/admin";
 import type { Listing } from "@/lib/api/types";
 import { toast } from "@/components/ui/Toast";
+import AdminExportButtons from "@/components/admin/AdminExportButtons";
 
 export default function AdminListingsPage() {
   const [listings, setListings] = useState<Listing[]>([]);
@@ -57,7 +58,42 @@ export default function AdminListingsPage() {
 
   return (
     <>
-      <h1 className="text-2xl font-bold">Listings</h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <h1 className="text-2xl font-bold">Listings</h1>
+        <AdminExportButtons
+          filename="listings"
+          columns={[
+            { key: "id", label: "ID", value: (r) => r.id },
+            { key: "title", label: "Title", value: (r) => r.title },
+            {
+              key: "company",
+              label: "Company",
+              value: (r) => r.company_name ?? "",
+            },
+            {
+              key: "country",
+              label: "Country",
+              value: (r) => r.country_code ?? "",
+            },
+            {
+              key: "category",
+              label: "Category",
+              value: (r) => r.category ?? "",
+            },
+            {
+              key: "ppc",
+              label: "PPC USD",
+              value: (r) => Number(r.ppc_rate_usd ?? 0),
+            },
+            {
+              key: "ppr",
+              label: "PPR USD",
+              value: (r) => Number(r.ppr_rate_usd ?? 0),
+            },
+          ]}
+          rows={listings}
+        />
+      </div>
       <div className="mt-4 flex flex-wrap gap-2">
         <button
           type="button"

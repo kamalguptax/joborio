@@ -26,6 +26,24 @@ export type JobConversionCreator = {
   last_click_at?: string | null;
 };
 
+export type JobConversionEvent = {
+  id: number;
+  event_type: string;
+  is_counted: boolean;
+  fraud_status?: string | null;
+  ip_address?: string | null;
+  created_at?: string | null;
+  creator_id?: number | null;
+  user_id?: number | null;
+  creator_name?: string | null;
+  creator_email?: string | null;
+  creator_handle?: string | null;
+  earning_net_usd?: number | null;
+  earning_state?: string | null;
+  earning_type?: string | null;
+  reference_id?: string | null;
+};
+
 export type JobConversionDetail = {
   job_key: string;
   listing_id?: number | null;
@@ -46,6 +64,7 @@ export type JobConversionDetail = {
   gross_usd: number;
   last_click_at?: string | null;
   by_creator: JobConversionCreator[];
+  recent_events?: JobConversionEvent[];
 };
 
 function formatClickTime(value?: string | null): string {
@@ -169,10 +188,10 @@ export default function AdminJobConversionDetail({
 
       <div>
         <h3 className="text-sm font-semibold text-[#ecf0f5]">
-          Kis se kitna aaya (by creator)
+          Creators involved
         </h3>
         <p className="mt-1 text-xs text-[#7b8899]">
-          Traffic and earnings share for this job / campaign.
+          Every creator who drove clicks or earnings on this job.
         </p>
         <div className="mt-3 overflow-x-auto rounded-xl border border-white/10">
           <table className="w-full min-w-[560px] text-left text-sm">
@@ -254,6 +273,75 @@ export default function AdminJobConversionDetail({
             </tbody>
           </table>
         </div>
+      </div>
+
+      <div>
+        <h3 className="text-sm font-semibold text-[#ecf0f5]">
+          Every click / activity
+        </h3>
+        <p className="mt-1 text-xs text-[#7b8899]">
+          Latest {(data.recent_events ?? []).length} events on this job
+          (newest first).
+        </p>
+        <ul className="mt-3 max-h-[420px] space-y-2 overflow-y-auto text-sm">
+          {(data.recent_events ?? []).length === 0 ? (
+            <li className="rounded-lg border border-white/10 px-3 py-4 text-center text-slate-500">
+              No click events for this job yet.
+            </li>
+          ) : (
+            (data.recent_events ?? []).map((ev) => {
+              const who =
+                ev.creator_name ||
+                (ev.creator_handle ? `@${ev.creator_handle}` : null) ||
+                "Unknown creator";
+              return (
+                <li
+                  key={ev.id}
+                  className="rounded-lg border border-white/10 px-3 py-2"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <span className="font-semibold text-zinc-100">
+                        #{ev.id} · {ev.event_type}
+                      </span>
+                      <div className="text-xs text-slate-400">
+                        {who}
+                        {ev.creator_email ? ` · ${ev.creator_email}` : ""}
+                        {ev.reference_id ? ` · ref ${ev.reference_id}` : ""}
+                      </div>
+                    </div>
+                    <div className="text-right text-xs">
+                      {ev.earning_net_usd != null ? (
+                        <div className="font-semibold text-emerald-300">
+                          {formatMoney(ev.earning_net_usd, "USD")}
+                          {ev.earning_type ? ` ${ev.earning_type}` : ""}
+                          {ev.earning_state ? ` · ${ev.earning_state}` : ""}
+                        </div>
+                      ) : (
+                        <div className="text-slate-400">
+                          {ev.is_counted ? "counted" : ev.fraud_status || "—"}
+                        </div>
+                      )}
+                      <div className="text-slate-500">
+                        {formatClickTime(ev.created_at)} · IP{" "}
+                        {ev.ip_address || "—"}
+                      </div>
+                    </div>
+                  </div>
+                  {ev.user_id && onOpenPartner ? (
+                    <button
+                      type="button"
+                      className="mt-1 text-[11px] text-purple-300 underline"
+                      onClick={() => onOpenPartner(ev.user_id!)}
+                    >
+                      Open creator
+                    </button>
+                  ) : null}
+                </li>
+              );
+            })
+          )}
+        </ul>
       </div>
     </div>
   );

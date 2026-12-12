@@ -50,7 +50,10 @@ class AdminDashboardController extends Controller
     {
         $creatorsPending = 0;
         if (Schema::hasColumn('creators', 'approval_status')) {
-            $creatorsPending = Creator::where('approval_status', 'pending')->count();
+            $creatorsPending = Creator::query()
+                ->where('approval_status', 'pending')
+                ->whereNotNull('onboarding_completed_at')
+                ->count();
         }
 
         $contactNew = 0;
@@ -152,6 +155,7 @@ class AdminDashboardController extends Controller
                 Creator::query()
                     ->with('user:id,name,email')
                     ->where('approval_status', 'pending')
+                    ->whereNotNull('onboarding_completed_at')
                     ->orderByDesc('id')
                     ->limit(8)
                     ->get() as $c
@@ -459,7 +463,7 @@ class AdminDashboardController extends Controller
         $creators = Schema::hasColumn('creators', 'approval_status')
             ? Creator::query()->selectRaw(
                 'COUNT(*) as total,'
-                ." COALESCE(SUM(CASE WHEN approval_status = 'pending' THEN 1 ELSE 0 END), 0) as pending",
+                ." COALESCE(SUM(CASE WHEN approval_status = 'pending' AND onboarding_completed_at IS NOT NULL THEN 1 ELSE 0 END), 0) as pending",
             )->first()
             : null;
 
@@ -608,6 +612,8 @@ class AdminDashboardController extends Controller
         $billable = $sum('gross', ['approved', 'payable', 'paid']);
         $platformFee = $sum('fee', ['approved', 'payable', 'paid']);
         $creatorPool = $sum('net', ['approved', 'payable', 'paid']);
+        // Advertiser-side $ still awaiting approve/reject (not billable yet).
+        $pendingAmount = $sum('gross', ['pending']);
         $pendingPayouts = $sum('net', ['approved', 'payable']);
         $completedPayouts = $sum('net', ['paid']);
 
@@ -663,19 +669,37 @@ class AdminDashboardController extends Controller
             ->values()
             ->all();
 
+        // Top 10 creators by net earnings in range (includes pending — ops view).
         $topEarners = $this->ledgerScoped($campaignType, $from, $to)
             ->join('creators as c', 'c.id', '=', 'e.creator_id')
-            ->whereIn('e.state', ['approved', 'payable', 'paid'])
-            ->select('c.handle', DB::raw('COALESCE(SUM(e.net_usd),0) as amount'))
-            ->groupBy('c.id', 'c.handle')
+            ->leftJoin('users as u', 'u.id', '=', 'c.user_id')
+            ->whereNotIn('e.state', ['rejected', 'void'])
+            ->select(
+                'c.id as creator_id',
+                'c.handle',
+                'c.user_id',
+                'u.name as user_name',
+                DB::raw('COALESCE(SUM(e.net_usd),0) as amount'),
+                DB::raw('COALESCE(SUM(CASE WHEN e.state = \'pending\' THEN e.net_usd ELSE 0 END),0) as pending_amount'),
+                DB::raw('COUNT(DISTINCT e.id) as earning_rows'),
+            )
+            ->groupBy('c.id', 'c.handle', 'c.user_id', 'u.name')
             ->orderByDesc('amount')
-            ->limit(5)
+            ->limit(10)
             ->get()
-            ->map(fn ($row) => [
-                'handle' => (string) $row->handle,
-                'amount' => round((float) $row->amount, 2),
-            ])
             ->values()
+            ->map(function ($row, int $index) {
+                return [
+                    'rank' => $index + 1,
+                    'creator_id' => (int) $row->creator_id,
+                    'user_id' => $row->user_id ? (int) $row->user_id : null,
+                    'name' => $row->user_name ? (string) $row->user_name : null,
+                    'handle' => (string) $row->handle,
+                    'amount' => round((float) $row->amount, 2),
+                    'pending_amount' => round((float) $row->pending_amount, 2),
+                    'earning_rows' => (int) $row->earning_rows,
+                ];
+            })
             ->all();
 
         // Reuses counts from buildOverview() — these used to be 8 extra queries.
@@ -707,6 +731,7 @@ class AdminDashboardController extends Controller
                 'raw_conversions' => $rawConversions,
                 'approved' => $approved,
                 'pending' => $pending,
+                'pending_amount' => $pendingAmount,
                 'rejected' => $rejected,
                 'spam_traffic' => $spamTraffic,
                 'quality_pct' => $quality,

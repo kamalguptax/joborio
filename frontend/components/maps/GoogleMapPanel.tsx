@@ -72,16 +72,31 @@ export default function GoogleMapPanel({
         const bounds = new mapsApi.LatLngBounds();
 
         markers.forEach((m) => {
+          if (!Number.isFinite(m.lat) || !Number.isFinite(m.lng)) return;
           const position = { lat: m.lat, lng: m.lng };
           bounds.extend(position);
+          const countLabel =
+            m.count && m.count > 1 ? String(m.count) : undefined;
           const marker = new mapsApi.Marker({
             position,
             map,
             title: m.title ?? (m.count ? `${m.count} events` : "Location"),
+            label: countLabel
+              ? {
+                  text: countLabel,
+                  color: "#0b1220",
+                  fontSize: "11px",
+                  fontWeight: "700",
+                }
+              : undefined,
           });
-          if (m.subtitle || m.count) {
+          if (m.subtitle || m.count || m.title) {
             const info = new mapsApi.InfoWindow({
-              content: `<div style="font-family:sans-serif;font-size:13px"><strong>${m.title ?? "Event"}</strong><br/>${m.subtitle ?? ""}${m.count ? `<br/>${m.count} events` : ""}</div>`,
+              content: `<div style="font-family:sans-serif;font-size:13px;color:#111"><strong>${
+                m.title ?? "Event"
+              }</strong>${m.subtitle ? `<br/>${m.subtitle}` : ""}${
+                m.count ? `<br/>${m.count} events` : ""
+              }</div>`,
             });
             marker.addListener("click", () =>
               info.open({ anchor: marker, map }),

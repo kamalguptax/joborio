@@ -17,6 +17,7 @@ import {
   AdminPageHeader,
   AdminPanel,
 } from "@/components/admin/admin-ui";
+import AdminExportButtons from "@/components/admin/AdminExportButtons";
 
 export default function AdminWebsiteTrackingPage() {
   const [sites, setSites] = useState<TrackedWebsiteRow[]>([]);
@@ -81,6 +82,37 @@ export default function AdminWebsiteTrackingPage() {
       <AdminPageHeader
         title="Website tracking"
         description="Add external sites and install the Upclift script (like Search Console / Analytics). Page views are sent to the API."
+        actions={
+          <AdminExportButtons
+            filename="tracked-websites"
+            columns={[
+              { key: "id", label: "ID", value: (r) => r.id },
+              { key: "name", label: "Name", value: (r) => r.name },
+              { key: "domain", label: "Domain", value: (r) => r.domain },
+              {
+                key: "active",
+                label: "Active",
+                value: (r) => r.is_active,
+              },
+              {
+                key: "pageviews",
+                label: "Pageviews",
+                value: (r) => Number(r.pageviews_count ?? 0),
+              },
+              {
+                key: "events",
+                label: "Events",
+                value: (r) => Number(r.events_total_count ?? 0),
+              },
+              {
+                key: "last",
+                label: "Last event",
+                value: (r) => r.last_event_at ?? "",
+              },
+            ]}
+            rows={sites}
+          />
+        }
       />
 
       {msg ? (

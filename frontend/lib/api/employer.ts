@@ -425,11 +425,33 @@ export function fetchEmployerComplaints() {
   }>("/api/v1/employer/complaints", { auth: true });
 }
 
+export function fetchEmployerComplaintTargets() {
+  return apiFetch<{
+    campaigns: Array<{
+      id: number;
+      title: string;
+      pricing_model?: string;
+      status?: string;
+      label: string;
+    }>;
+    jobs: Array<{
+      id: number;
+      title: string;
+      company_name?: string | null;
+      program_id?: number | null;
+      status?: string;
+      label: string;
+    }>;
+  }>("/api/v1/employer/complaints/targets", { auth: true });
+}
+
 export function createEmployerComplaint(body: {
-  campaign_id: number;
+  subject_type: "campaign" | "job" | "ppc" | "ppe";
+  campaign_id?: number;
+  listing_id?: number;
   campaign_ref?: string;
   platform: string;
-  post_url: string;
+  post_url?: string;
   category: string;
   urgency?: string;
   description: string;

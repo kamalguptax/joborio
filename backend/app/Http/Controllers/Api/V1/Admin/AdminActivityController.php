@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 class AdminActivityController extends Controller
@@ -66,8 +67,9 @@ class AdminActivityController extends Controller
                 'creator.programs' => fn ($q) => $q
                     ->wherePivot('status', 'active')
                     ->select('programs.id', 'programs.title', 'programs.status', 'programs.promotion_type', 'programs.pricing_model'),
-                'listing:id,title,company_name,type,category,program_id',
-                'listing.program:id,title,promotion_type,status,pricing_model',
+                'listing:id,title,company_name,type,category,program_id,destination_url',
+                'listing.program:id,title,promotion_type,status,pricing_model,post_url',
+                'trackingToken:id,token,creator_id,listing_id',
                 'earning:id,attribution_event_id,net_usd,gross_usd,state,earning_type',
             ]);
 
@@ -181,8 +183,9 @@ class AdminActivityController extends Controller
             ->with([
                 'creator:id,handle,user_id',
                 'creator.user:id,name,email,public_code',
-                'listing:id,title,company_name,type,category,program_id',
-                'listing.program:id,title,promotion_type,status,pricing_model',
+                'listing:id,title,company_name,type,category,program_id,destination_url',
+                'listing.program:id,title,promotion_type,status,pricing_model,post_url',
+                'trackingToken:id,token,creator_id,listing_id',
                 'earning:id,attribution_event_id,net_usd,gross_usd,state,earning_type',
             ])
             ->where(function ($inner) {
@@ -375,7 +378,9 @@ class AdminActivityController extends Controller
     {
         $jobKeySql = $this->jobKeySql('attribution_events');
 
-        $query = AttributionEvent::query()
+        // Inner query materializes job_key as a column so outer GROUP BY
+        // satisfies MySQL ONLY_FULL_GROUP_BY (1055).
+        $inner = AttributionEvent::query()
             ->from('attribution_events')
             ->leftJoin('listings', 'listings.id', '=', 'attribution_events.listing_id')
             ->leftJoin('programs', 'programs.id', '=', 'listings.program_id')
@@ -383,17 +388,17 @@ class AdminActivityController extends Controller
             ->whereIn('attribution_events.event_type', ['click', 'job_view', 'job_apply']);
 
         if ($request->filled('date_from')) {
-            $query->whereDate('attribution_events.created_at', '>=', $request->string('date_from')->toString());
+            $inner->whereDate('attribution_events.created_at', '>=', $request->string('date_from')->toString());
         }
         if ($request->filled('date_to')) {
-            $query->whereDate('attribution_events.created_at', '<=', $request->string('date_to')->toString());
+            $inner->whereDate('attribution_events.created_at', '<=', $request->string('date_to')->toString());
         }
         if ($request->filled('fraud_status')) {
-            $query->where('attribution_events.fraud_status', $request->string('fraud_status')->toString());
+            $inner->where('attribution_events.fraud_status', $request->string('fraud_status')->toString());
         }
         if ($category = trim($request->string('category')->toString())) {
-            $query->where(function ($inner) use ($category) {
-                $inner->where('listings.type', $category)
+            $inner->where(function ($q) use ($category) {
+                $q->where('listings.type', $category)
                     ->orWhere('listings.category', 'like', '%'.$category.'%')
                     ->orWhere('programs.promotion_type', $category)
                     ->orWhere('programs.title', 'like', '%'.$category.'%')
@@ -402,8 +407,8 @@ class AdminActivityController extends Controller
         }
         if ($search = trim($request->string('search')->toString())) {
             $like = '%'.$search.'%';
-            $query->where(function ($inner) use ($like) {
-                $inner->where('listings.title', 'like', $like)
+            $inner->where(function ($q) use ($like) {
+                $q->where('listings.title', 'like', $like)
                     ->orWhere('listings.company_name', 'like', $like)
                     ->orWhere('programs.title', 'like', $like)
                     ->orWhere('attribution_events.meta->title', 'like', $like)
@@ -412,25 +417,45 @@ class AdminActivityController extends Controller
             });
         }
 
-        $all = $query
+        $inner
             ->selectRaw("{$jobKeySql} as job_key")
-            ->selectRaw('MAX(attribution_events.listing_id) as listing_id')
-            ->selectRaw('MAX(listings.program_id) as program_id')
-            ->selectRaw('MAX(COALESCE(listings.title, JSON_UNQUOTE(JSON_EXTRACT(attribution_events.meta, \'$.title\')), \'Job\')) as job_title')
-            ->selectRaw('MAX(COALESCE(listings.company_name, JSON_UNQUOTE(JSON_EXTRACT(attribution_events.meta, \'$.company\')))) as company_name')
-            ->selectRaw('MAX(COALESCE(programs.title, CASE WHEN listings.program_id IS NULL THEN \'Organic / XML\' ELSE NULL END)) as campaign_title')
-            ->selectRaw('MAX(programs.promotion_type) as promotion_type')
-            ->selectRaw('MAX(programs.pricing_model) as pricing_model')
-            ->selectRaw('MAX(COALESCE(programs.promotion_type, listings.type, listings.category, JSON_UNQUOTE(JSON_EXTRACT(attribution_events.meta, \'$.category\')))) as work_category')
-            ->selectRaw('COUNT(DISTINCT attribution_events.id) as clicks')
-            ->selectRaw('COUNT(DISTINCT CASE WHEN attribution_events.is_counted THEN attribution_events.id END) as counted_clicks')
-            ->selectRaw("COUNT(DISTINCT CASE WHEN attribution_events.fraud_status = 'dedup' THEN attribution_events.id END) as duplicate_clicks")
-            ->selectRaw("COUNT(DISTINCT CASE WHEN attribution_events.event_type IN ('job_apply','ppr','ppa') THEN attribution_events.id END) as conversions")
-            ->selectRaw('COUNT(DISTINCT attribution_events.creator_id) as creators')
-            ->selectRaw('COALESCE(SUM(earning_ledgers.net_usd), 0) as earned_usd')
-            ->selectRaw('COALESCE(SUM(earning_ledgers.gross_usd), 0) as gross_usd')
-            ->selectRaw('MAX(attribution_events.created_at) as last_click_at')
-            ->groupByRaw($jobKeySql)
+            ->selectRaw('attribution_events.id as event_id')
+            ->selectRaw('attribution_events.listing_id as listing_id')
+            ->selectRaw('listings.program_id as program_id')
+            ->selectRaw('COALESCE(listings.title, JSON_UNQUOTE(JSON_EXTRACT(attribution_events.meta, \'$.title\')), \'Job\') as job_title')
+            ->selectRaw('COALESCE(listings.company_name, JSON_UNQUOTE(JSON_EXTRACT(attribution_events.meta, \'$.company\'))) as company_name')
+            ->selectRaw('programs.title as program_title')
+            ->selectRaw('programs.promotion_type as promotion_type')
+            ->selectRaw('programs.pricing_model as pricing_model')
+            ->selectRaw('COALESCE(programs.promotion_type, listings.type, listings.category, JSON_UNQUOTE(JSON_EXTRACT(attribution_events.meta, \'$.category\'))) as work_category')
+            ->selectRaw('attribution_events.is_counted as is_counted')
+            ->selectRaw('attribution_events.fraud_status as fraud_status')
+            ->selectRaw('attribution_events.event_type as event_type')
+            ->selectRaw('attribution_events.creator_id as creator_id')
+            ->selectRaw('earning_ledgers.net_usd as net_usd')
+            ->selectRaw('earning_ledgers.gross_usd as gross_usd')
+            ->selectRaw('attribution_events.created_at as created_at');
+
+        $all = DB::query()
+            ->fromSub($inner, 'job_rows')
+            ->selectRaw('job_key')
+            ->selectRaw('MAX(listing_id) as listing_id')
+            ->selectRaw('MAX(program_id) as program_id')
+            ->selectRaw('MAX(job_title) as job_title')
+            ->selectRaw('MAX(company_name) as company_name')
+            ->selectRaw('MAX(program_title) as campaign_title')
+            ->selectRaw('MAX(promotion_type) as promotion_type')
+            ->selectRaw('MAX(pricing_model) as pricing_model')
+            ->selectRaw('MAX(work_category) as work_category')
+            ->selectRaw('COUNT(DISTINCT event_id) as clicks')
+            ->selectRaw('COUNT(DISTINCT CASE WHEN is_counted THEN event_id END) as counted_clicks')
+            ->selectRaw("COUNT(DISTINCT CASE WHEN fraud_status = 'dedup' THEN event_id END) as duplicate_clicks")
+            ->selectRaw("COUNT(DISTINCT CASE WHEN event_type IN ('job_apply','ppr','ppa') THEN event_id END) as conversions")
+            ->selectRaw('COUNT(DISTINCT creator_id) as creators')
+            ->selectRaw('COALESCE(SUM(net_usd), 0) as earned_usd')
+            ->selectRaw('COALESCE(SUM(gross_usd), 0) as gross_usd')
+            ->selectRaw('MAX(created_at) as last_click_at')
+            ->groupBy('job_key')
             ->orderByDesc('clicks')
             ->get();
 
@@ -567,6 +592,58 @@ class AdminActivityController extends Controller
             ];
         })->values();
 
+        // Every click / apply for this job (newest first) so admins see full activity.
+        $eventRows = (clone $base)
+            ->leftJoin('creators', 'creators.id', '=', 'attribution_events.creator_id')
+            ->leftJoin('users', 'users.id', '=', 'creators.user_id')
+            ->orderByDesc('attribution_events.created_at')
+            ->limit(100)
+            ->get([
+                'attribution_events.id',
+                'attribution_events.event_type',
+                'attribution_events.is_counted',
+                'attribution_events.fraud_status',
+                'attribution_events.ip_address',
+                'attribution_events.created_at',
+                'attribution_events.creator_id',
+                'attribution_events.meta',
+                'earning_ledgers.net_usd as earning_net_usd',
+                'earning_ledgers.state as earning_state',
+                'earning_ledgers.earning_type',
+                'creators.handle as creator_handle',
+                'users.id as user_id',
+                'users.name as creator_name',
+                'users.email as creator_email',
+            ]);
+
+        $recentEvents = $eventRows->map(function ($row) {
+            $meta = [];
+            if (is_string($row->meta ?? null)) {
+                $decoded = json_decode($row->meta, true);
+                $meta = is_array($decoded) ? $decoded : [];
+            } elseif (is_array($row->meta ?? null)) {
+                $meta = $row->meta;
+            }
+
+            return [
+                'id' => (int) $row->id,
+                'event_type' => (string) $row->event_type,
+                'is_counted' => (bool) $row->is_counted,
+                'fraud_status' => $row->fraud_status ? (string) $row->fraud_status : null,
+                'ip_address' => $row->ip_address ? (string) $row->ip_address : null,
+                'created_at' => $row->created_at ? (string) $row->created_at : null,
+                'creator_id' => $row->creator_id ? (int) $row->creator_id : null,
+                'user_id' => $row->user_id ? (int) $row->user_id : null,
+                'creator_name' => $row->creator_name ? (string) $row->creator_name : null,
+                'creator_email' => $row->creator_email ? (string) $row->creator_email : null,
+                'creator_handle' => $row->creator_handle ? (string) $row->creator_handle : null,
+                'earning_net_usd' => $row->earning_net_usd !== null ? round((float) $row->earning_net_usd, 4) : null,
+                'earning_state' => $row->earning_state ? (string) $row->earning_state : null,
+                'earning_type' => $row->earning_type ? (string) $row->earning_type : null,
+                'reference_id' => isset($meta['reference_id']) ? (string) $meta['reference_id'] : null,
+            ];
+        })->values()->all();
+
         return $this->success([
             'job_key' => $jobKey,
             'listing_id' => $summary?->listing_id ? (int) $summary->listing_id : null,
@@ -587,15 +664,24 @@ class AdminActivityController extends Controller
             'gross_usd' => round((float) ($summary?->gross_usd ?? 0), 4),
             'last_click_at' => $summary?->last_click_at ? (string) $summary->last_click_at : null,
             'by_creator' => $byCreatorOut,
+            'recent_events' => $recentEvents,
         ]);
     }
 
     private function jobKeySql(string $alias = 'attribution_events'): string
     {
+        // Prefer marketplace listing id, then title+company (merge same XML jobs),
+        // then stable feed reference_id, then title alone.
+        $title = "COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT({$alias}.meta, '$.title')), ''), listings.title, 'unknown')";
+        $company = "COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT({$alias}.meta, '$.company')), ''), listings.company_name, '')";
+
         return "COALESCE("
             ."IF({$alias}.listing_id IS NOT NULL, CONCAT('l:', {$alias}.listing_id), NULL),"
-            ."IF(NULLIF(JSON_UNQUOTE(JSON_EXTRACT({$alias}.meta, '$.reference_id')), '') IS NOT NULL, CONCAT('r:', JSON_UNQUOTE(JSON_EXTRACT({$alias}.meta, '$.reference_id'))), NULL),"
-            ."CONCAT('t:', COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT({$alias}.meta, '$.title')), ''), 'unknown'))"
+            ."IF(NULLIF({$title}, 'unknown') IS NOT NULL AND NULLIF({$company}, '') IS NOT NULL,"
+            ." CONCAT('tc:', LOWER({$title}), '|', LOWER({$company})), NULL),"
+            ."IF(NULLIF(JSON_UNQUOTE(JSON_EXTRACT({$alias}.meta, '$.reference_id')), '') IS NOT NULL,"
+            ." CONCAT('r:', JSON_UNQUOTE(JSON_EXTRACT({$alias}.meta, '$.reference_id'))), NULL),"
+            ."CONCAT('t:', LOWER({$title}))"
             .')';
     }
 
@@ -610,6 +696,23 @@ class AdminActivityController extends Controller
 
             return;
         }
+        if (str_starts_with($jobKey, 'tc:')) {
+            $rest = substr($jobKey, 3);
+            $parts = explode('|', $rest, 2);
+            $title = strtolower(trim($parts[0] ?? ''));
+            $company = strtolower(trim($parts[1] ?? ''));
+            $query->whereNull('attribution_events.listing_id')
+                ->whereRaw(
+                    "LOWER(COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(attribution_events.meta, '$.title')), ''), listings.title, 'unknown')) = ?",
+                    [$title],
+                )
+                ->whereRaw(
+                    "LOWER(COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(attribution_events.meta, '$.company')), ''), listings.company_name, '')) = ?",
+                    [$company],
+                );
+
+            return;
+        }
         if (str_starts_with($jobKey, 'r:')) {
             $ref = substr($jobKey, 2);
             $query->where('attribution_events.meta->reference_id', $ref)
@@ -618,14 +721,10 @@ class AdminActivityController extends Controller
             return;
         }
         if (str_starts_with($jobKey, 't:')) {
-            $title = substr($jobKey, 2);
+            $title = strtolower(substr($jobKey, 2));
             $query->whereNull('attribution_events.listing_id')
-                ->where(function ($q) use ($title) {
-                    $q->where('attribution_events.meta->title', $title)
-                        ->orWhereNull('attribution_events.meta->reference_id');
-                })
                 ->whereRaw(
-                    "COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(attribution_events.meta, '$.title')), ''), 'unknown') = ?",
+                    "LOWER(COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(attribution_events.meta, '$.title')), ''), listings.title, 'unknown')) = ?",
                     [$title],
                 );
 
@@ -791,6 +890,7 @@ class AdminActivityController extends Controller
         $listing = $event->listing;
         $program = $listing?->program;
         $earning = $event->earning;
+        $token = $event->trackingToken;
         $meta = is_array($event->meta) ? $event->meta : [];
 
         $creatorCampaigns = $event->creator?->programs?->map(fn ($p) => [
@@ -809,6 +909,17 @@ class AdminActivityController extends Controller
             'pricing_model' => $program->pricing_model,
         ] : ($creatorCampaigns[0] ?? null);
 
+        $clickId = $meta['reference_id']
+            ?? $meta['subid']
+            ?? ($token?->token ? (string) $token->token : null)
+            ?? ($user?->public_code ?: null);
+
+        $destination = $meta['destination']
+            ?? $meta['destination_url']
+            ?? $program?->post_url
+            ?? $listing?->destination_url
+            ?? null;
+
         return [
             'id' => $event->id,
             'event_type' => $event->event_type,
@@ -818,6 +929,28 @@ class AdminActivityController extends Controller
             'ip_address' => $event->ip_address,
             'created_at' => optional($event->created_at)?->toIso8601String(),
             'geo_country' => $event->geo_country,
+            'geo_city' => $event->geo_city,
+            'latitude' => $event->latitude !== null ? (float) $event->latitude : null,
+            'longitude' => $event->longitude !== null ? (float) $event->longitude : null,
+            'referrer' => $event->referrer ?: ($meta['referrer'] ?? null),
+            'device_fingerprint' => $event->device_fingerprint,
+            'user_agent' => $meta['user_agent'] ?? $meta['ua'] ?? null,
+            'click_id' => $clickId,
+            'subid' => $meta['subid'] ?? null,
+            'destination' => $destination,
+            'tracking_token_id' => $event->tracking_token_id,
+            'tracking_token' => $token ? [
+                'id' => $token->id,
+                'token' => $token->token,
+            ] : null,
+            'utm' => [
+                'source' => $meta['utm_source'] ?? null,
+                'medium' => $meta['utm_medium'] ?? null,
+                'campaign' => $meta['utm_campaign'] ?? null,
+                'content' => $meta['utm_content'] ?? null,
+                'term' => $meta['utm_term'] ?? null,
+            ],
+            'duplicate_of_event_id' => $meta['duplicate_of_event_id'] ?? null,
             'meta' => $meta,
             'source' => $meta['source'] ?? null,
             'partner_type' => 'creator',
@@ -857,37 +990,17 @@ class AdminActivityController extends Controller
         $base = $this->presentClick($event);
         $earning = $base['earning'];
 
-        return [
+        return array_merge($base, [
             'id' => $base['id'],
             'record_kind' => 'conversion',
             'partner_type' => 'creator',
-            'event_type' => $base['event_type'],
-            'job_title' => $base['job_title'],
-            'company_name' => $base['company_name'],
-            'work_category' => $base['work_category'],
-            'running_campaign' => $base['running_campaign'],
             'campaign_title' => $base['running_campaign']['title'] ?? 'Organic / XML',
             'status' => $earning['state'] ?? $base['fraud_status'],
-            'is_counted' => $base['is_counted'],
-            'fraud_status' => $base['fraud_status'],
-            'earning' => $earning,
             'partner_name' => $base['creator_name'],
             'partner_email' => $base['creator_email'],
             'partner_handle' => $base['creator_handle'],
             'partner_code' => $base['public_code'],
-            'creator_id' => $base['creator_id'],
-            'user_id' => $base['user_id'],
-            'public_code' => $base['public_code'],
-            'creator_name' => $base['creator_name'],
-            'creator_email' => $base['creator_email'],
-            'creator_handle' => $base['creator_handle'],
-            'ip_address' => $base['ip_address'],
-            'created_at' => $base['created_at'],
-            'meta' => $base['meta'],
-            'source' => $base['source'],
-            'listing' => $base['listing'],
-            'creator' => $base['creator'],
-        ];
+        ]);
     }
 
     /**

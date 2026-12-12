@@ -130,6 +130,82 @@ export function adminResolveFraud(
   );
 }
 
+export type AdminBrandReport = {
+  id: number;
+  code: string;
+  subject_type: string;
+  pricing_model?: string | null;
+  status: string;
+  category: string;
+  urgency?: string;
+  platform?: string;
+  post_url?: string;
+  description?: string;
+  outcome?: string | null;
+  admin_note?: string | null;
+  campaign_ref?: string | null;
+  seen_on?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+  timeline?: Array<{ text: string; at: string }>;
+  subject_label?: string;
+  brand?: {
+    employer_id?: number;
+    company_name?: string | null;
+    user_id?: number | null;
+    name?: string | null;
+    email?: string | null;
+  } | null;
+  program?: {
+    id: number;
+    title: string;
+    pricing_model?: string | null;
+    status?: string | null;
+  } | null;
+  listing?: {
+    id: number;
+    title: string;
+    company_name?: string | null;
+    status?: string | null;
+  } | null;
+};
+
+export function adminBrandReports(params?: {
+  page?: number;
+  status?: string;
+  subject_type?: string;
+  pricing_model?: string;
+  search?: string;
+  per_page?: number;
+}) {
+  const q = new URLSearchParams();
+  if (params?.page) q.set("page", String(params.page));
+  if (params?.status) q.set("status", params.status);
+  if (params?.subject_type) q.set("subject_type", params.subject_type);
+  if (params?.pricing_model) q.set("pricing_model", params.pricing_model);
+  if (params?.search) q.set("search", params.search);
+  if (params?.per_page) q.set("per_page", String(params.per_page));
+  const query = q.toString();
+  return apiFetchWithMeta<AdminBrandReport[]>(
+    `/api/v1/admin/brand-reports${query ? `?${query}` : ""}`,
+    { auth: true },
+  );
+}
+
+export function adminUpdateBrandReport(
+  id: number,
+  body: { status?: string; outcome?: string | null; admin_note?: string | null },
+) {
+  return apiFetch<{ report: AdminBrandReport }>(
+    `/api/v1/admin/brand-reports/${id}`,
+    {
+      method: "PATCH",
+      auth: true,
+      body: JSON.stringify(body),
+    },
+  );
+}
+
 export function adminDisputes(page = 1) {
   return apiFetchWithMeta<Array<Record<string, unknown>>>(
     `/api/v1/admin/disputes?page=${page}`,
@@ -319,17 +395,37 @@ export function adminPayWithdrawal(
   );
 }
 
+export type AdminPayoutTxSummary = {
+  credits_usd: number;
+  debits_usd: number;
+  net_usd: number;
+  by_status: {
+    pending: number;
+    approved: number;
+    payable: number;
+    paid: number;
+  };
+};
+
 export function adminPayoutTransactions(params?: {
   view?: "users";
   page?: number;
   user_id?: number;
   search?: string;
+  kind?: "credit" | "debit" | "all" | string;
+  status?: string;
+  date_from?: string;
+  date_to?: string;
 }) {
   const q = new URLSearchParams();
   if (params?.view) q.set("view", params.view);
   if (params?.page) q.set("page", String(params.page));
   if (params?.user_id) q.set("user_id", String(params.user_id));
   if (params?.search) q.set("search", params.search);
+  if (params?.kind && params.kind !== "all") q.set("kind", params.kind);
+  if (params?.status && params.status !== "all") q.set("status", params.status);
+  if (params?.date_from) q.set("date_from", params.date_from);
+  if (params?.date_to) q.set("date_to", params.date_to);
   return apiFetchWithMeta<Array<Record<string, unknown>>>(
     `/api/v1/admin/payouts/transactions?${q}`,
     { auth: true },
@@ -557,6 +653,75 @@ export function adminCampaignEarnings() {
   });
 }
 
+export type CampaignPayoutCreatorRow = {
+  creator_id: number;
+  handle: string;
+  public_code?: string | null;
+  user?: {
+    id?: number | null;
+    name?: string | null;
+    email?: string | null;
+  } | null;
+  earning_count: number;
+  gross_usd: number;
+  net_usd: number;
+  pending_usd: number;
+  approved_usd: number;
+  payable_usd: number;
+  paid_usd: number;
+  ready_to_push_usd: number;
+};
+
+export type CampaignPayoutDetail = {
+  campaign: {
+    id: number | null;
+    title: string;
+    pricing_model?: string | null;
+    status?: string | null;
+    employer?: string | null;
+  };
+  creators: CampaignPayoutCreatorRow[];
+  totals: {
+    creators: number;
+    earning_count: number;
+    gross_usd: number;
+    net_usd: number;
+    pending_usd: number;
+    approved_usd: number;
+    payable_usd: number;
+    paid_usd: number;
+    ready_to_push_usd: number;
+  };
+};
+
+export function adminCampaignPayoutCreators(programId: number | "organic") {
+  const q = new URLSearchParams();
+  q.set("program_id", programId === "organic" ? "organic" : String(programId));
+  return apiFetch<CampaignPayoutDetail>(
+    `/api/v1/admin/campaign-earnings/creators?${q.toString()}`,
+    { auth: true },
+  );
+}
+
+export function adminPushCampaignToWallet(input: {
+  program_id: number | "organic";
+  creator_ids?: number[];
+}) {
+  return apiFetch<{
+    campaign: CampaignPayoutDetail["campaign"];
+    pushed: Array<{ creator_id: number; handle: string; amount_usd: number }>;
+    total_pushed_usd: number;
+    skipped: number;
+  }>("/api/v1/admin/campaign-earnings/push-wallet", {
+    method: "POST",
+    auth: true,
+    body: JSON.stringify({
+      program_id: input.program_id,
+      creator_ids: input.creator_ids,
+    }),
+  });
+}
+
 export type AdminLedgerRow = {
   id: number;
   earning_type: string;
@@ -665,6 +830,8 @@ export type AdminOpsSnapshot = {
     raw_conversions: number;
     approved: number;
     pending: number;
+    /** Advertiser gross USD on conversions still awaiting decision. */
+    pending_amount?: number;
     rejected: number;
     spam_traffic?: number;
     quality_pct: number;
@@ -677,7 +844,16 @@ export type AdminOpsSnapshot = {
   };
   days: AdminOpsDay[];
   by_category: Array<{ label: string; amount: number }>;
-  top_earners: Array<{ handle: string; amount: number }>;
+  top_earners: Array<{
+    rank?: number;
+    creator_id?: number;
+    user_id?: number | null;
+    name?: string | null;
+    handle: string;
+    amount: number;
+    pending_amount?: number;
+    earning_rows?: number;
+  }>;
   attention: Array<{
     label: string;
     count: number;
@@ -903,6 +1079,15 @@ export type AdminUserRow = {
   is_active: boolean;
   created_at: string;
   public_code?: string;
+  /** Global creator rank by lifetime net earnings (creators list). */
+  earnings_rank?: number | null;
+  /** Lifetime net earnings USD (creators list). */
+  earnings_net_usd?: number | null;
+  earnings_month_usd?: number | null;
+  earnings_week_usd?: number | null;
+  earnings_today_usd?: number | null;
+  earnings_yesterday_usd?: number | null;
+  clicks_total?: number | null;
   roles?: Array<{ name: string }>;
   creator?: {
     id: number;
@@ -937,6 +1122,8 @@ export function adminListUsers(params?: {
   is_active?: boolean;
   page?: number;
   per_page?: number;
+  /** creators: earnings_desc (default) | earnings_asc | joined_desc | joined_asc */
+  sort?: string;
 }) {
   const q = new URLSearchParams();
   if (params?.search) q.set("search", params.search);
@@ -948,6 +1135,7 @@ export function adminListUsers(params?: {
   }
   if (params?.page) q.set("page", String(params.page));
   if (params?.per_page) q.set("per_page", String(params.per_page));
+  if (params?.sort) q.set("sort", params.sort);
   const query = q.toString();
   return apiFetchWithMeta<AdminUserRow[]>(
     `/api/v1/admin/users${query ? `?${query}` : ""}`,
@@ -976,6 +1164,7 @@ export function adminGetUser(id: number) {
     activity_summary?: {
       clicks_total: number;
       clicks_counted: number;
+      clicks_duplicate?: number;
       signups_total: number;
       ppr_total: number;
     };
@@ -987,6 +1176,10 @@ export function adminGetUser(id: number) {
       gross_usd: number;
       net_usd: number;
       ledger_count: number;
+      month_usd?: number;
+      week_usd?: number;
+      today_usd?: number;
+      yesterday_usd?: number;
     } | null;
     earnings_by_type?: Record<
       string,
@@ -1001,6 +1194,17 @@ export function adminGetUser(id: number) {
     > | null;
     earnings_by_campaign?: Array<Record<string, unknown>>;
     recent_earnings?: Array<Record<string, unknown>>;
+    duplicate_clicks?: Array<{
+      id: number;
+      event_type?: string;
+      ip_address?: string | null;
+      created_at?: string | null;
+      job_title?: string;
+      company_name?: string | null;
+      reference_id?: string | null;
+      earning_net_usd?: number | null;
+      earning_state?: string | null;
+    }>;
   }>(`/api/v1/admin/users/${id}`, { auth: true });
 }
 
@@ -1019,6 +1223,15 @@ export function adminUpdateUser(
     is_active?: boolean;
     name?: string;
     creator_approval_status?: "pending" | "approved" | "rejected";
+    reason?: string | null;
+    creator?: {
+      handle?: string;
+      bio?: string | null;
+      trust_tier?: string | null;
+      accent_color?: string | null;
+      audience_size_estimate?: number | null;
+      social_links?: Record<string, string | null | undefined> | null;
+    };
   },
 ) {
   return apiFetch<AdminUserRow>(`/api/v1/admin/users/${id}`, {
@@ -1095,22 +1308,54 @@ export function adminJobConversionDetail(params: {
   >(`/api/v1/admin/activity?${q}`, { auth: true });
 }
 
+export type SyndicationFilterOptions = {
+  categories?: string[];
+  locations?: string[];
+  states?: string[];
+  countries?: string[];
+  companies?: string[];
+  jobtypes?: string[];
+  experience_levels?: string[];
+  education_levels?: string[];
+};
+
 export function adminSyndicationJobs(params?: {
+  page?: number;
   per_page?: number;
   group_by_category?: boolean;
   feed?: string;
+  search?: string;
+  location?: string;
+  state?: string;
+  country?: string;
+  category?: string;
+  company?: string;
+  jobtype?: string;
+  experience?: string;
+  education?: string;
   /** Return every job in one response (no pagination). */
   all?: boolean;
 }) {
   const q = new URLSearchParams();
   if (params?.all) q.set("all", "1");
+  if (params?.page) q.set("page", String(params.page));
   if (params?.per_page) q.set("per_page", String(params.per_page));
   if (params?.group_by_category) q.set("group_by_category", "1");
   if (params?.feed) q.set("feed", params.feed);
+  if (params?.search) q.set("search", params.search);
+  if (params?.location) q.set("location", params.location);
+  if (params?.state) q.set("state", params.state);
+  if (params?.country) q.set("country", params.country);
+  if (params?.category) q.set("category", params.category);
+  if (params?.company) q.set("company", params.company);
+  if (params?.jobtype) q.set("jobtype", params.jobtype);
+  if (params?.experience) q.set("experience", params.experience);
+  if (params?.education) q.set("education", params.education);
   return apiFetchWithMeta<{
     jobs: Array<Record<string, unknown>>;
     grouped_by_category?: Record<string, Array<Record<string, unknown>>>;
-    filters: Record<string, string[]>;
+    filters: Record<string, unknown>;
+    filter_options?: SyndicationFilterOptions;
     source: Record<string, unknown>;
   }>(`/api/v1/syndication/vigyapanam/jobs?${q}`, { auth: false });
 }

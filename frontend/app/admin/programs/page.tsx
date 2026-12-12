@@ -9,6 +9,7 @@ import {
   adminPauseProgram,
 } from "@/lib/api/admin";
 import { adminPath } from "@/lib/adminNav";
+import AdminExportButtons from "@/components/admin/AdminExportButtons";
 
 function formatDate(value: unknown): string {
   if (!value) return "—";
@@ -37,7 +38,46 @@ export default function AdminProgramsPage() {
 
   return (
     <>
-      <h1 className="text-2xl font-bold">Employer programs</h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <h1 className="text-2xl font-bold">Employer programs</h1>
+        <AdminExportButtons
+          filename="programs"
+          columns={[
+            { key: "id", label: "ID", value: (r) => Number(r.id ?? 0) },
+            {
+              key: "title",
+              label: "Title",
+              value: (r) => String(r.title ?? ""),
+            },
+            {
+              key: "status",
+              label: "Status",
+              value: (r) => String(r.status ?? ""),
+            },
+            {
+              key: "pricing",
+              label: "Pricing",
+              value: (r) => String(r.pricing_model ?? ""),
+            },
+            {
+              key: "created",
+              label: "Created",
+              value: (r) => String(r.created_at ?? ""),
+            },
+            {
+              key: "starts",
+              label: "Starts",
+              value: (r) => String(r.starts_at ?? ""),
+            },
+            {
+              key: "ends",
+              label: "Ends",
+              value: (r) => String(r.ends_at ?? ""),
+            },
+          ]}
+          rows={programs}
+        />
+      </div>
       {msg ? <p className="mt-4 text-sm text-amber-300">{msg}</p> : null}
       <ul className="mt-8 space-y-3">
         {programs.map((p) => (

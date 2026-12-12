@@ -21,6 +21,7 @@ import { toast } from "@/components/ui/Toast";
 import { adminPath } from "@/lib/adminNav";
 import AdminDetailDrawer from "@/components/admin/AdminDetailDrawer";
 import AdminPublisherDetail from "@/components/admin/details/AdminPublisherDetail";
+import AdminExportButtons from "@/components/admin/AdminExportButtons";
 
 function money(n: number | null | undefined) {
   return new Intl.NumberFormat("en-US", {
@@ -84,12 +85,53 @@ export default function AdminPublishersPage() {
         title="Publishers"
         description="Click a publisher for the Control Room detail drawer — network, wallet, communities."
         actions={
-          <Link
-            href={adminPath("/admin/communities")}
-            className="rounded-lg border border-zinc-700 bg-zinc-800 px-3.5 py-2 text-sm font-semibold text-zinc-100 hover:bg-zinc-700"
-          >
-            Communities
-          </Link>
+          <>
+            <AdminExportButtons
+              filename="publishers"
+              columns={[
+                { key: "id", label: "ID", value: (r) => r.id },
+                { key: "code", label: "Code", value: (r) => r.code },
+                {
+                  key: "display",
+                  label: "Display name",
+                  value: (r) => r.display_name,
+                },
+                {
+                  key: "username",
+                  label: "Username",
+                  value: (r) => r.username,
+                },
+                {
+                  key: "owner",
+                  label: "Owner",
+                  value: (r) => r.owner?.name ?? "",
+                },
+                {
+                  key: "email",
+                  label: "Email",
+                  value: (r) => r.owner?.email ?? "",
+                },
+                { key: "status", label: "Status", value: (r) => r.status },
+                {
+                  key: "payable",
+                  label: "Payable USD",
+                  value: (r) => Number(r.payable_usd ?? 0),
+                },
+                {
+                  key: "lifetime",
+                  label: "Lifetime net USD",
+                  value: (r) => Number(r.lifetime_net_usd ?? 0),
+                },
+              ]}
+              rows={rows}
+            />
+            <Link
+              href={adminPath("/admin/communities")}
+              className="rounded-lg border border-zinc-700 bg-zinc-800 px-3.5 py-2 text-sm font-semibold text-zinc-100 hover:bg-zinc-700"
+            >
+              Communities
+            </Link>
+          </>
         }
       />
 

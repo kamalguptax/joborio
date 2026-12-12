@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\Admin\AdminActivityController;
 use App\Http\Controllers\Api\V1\Admin\AdminDashboardController;
 use App\Http\Controllers\Api\V1\Admin\PublisherReviewController as AdminPublisherReviewController;
 use App\Http\Controllers\Api\V1\Admin\CommunityController as AdminCommunityController;
+use App\Http\Controllers\Api\V1\Admin\AdminBrandReportController;
 use App\Http\Controllers\Api\V1\Admin\AdminDisputeController;
 use App\Http\Controllers\Api\V1\Admin\AdminJobMasterController;
 use App\Http\Controllers\Api\V1\Admin\AdminSyndicationFeedController;
@@ -275,6 +276,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/leads', [EmployerLeadQualityController::class, 'index']);
             Route::post('/leads/{application}/dispute', [EmployerLeadQualityController::class, 'dispute']);
             Route::get('/complaints', [EmployerContentComplaintController::class, 'index']);
+            Route::get('/complaints/targets', [EmployerContentComplaintController::class, 'targets']);
             Route::post('/complaints', [EmployerContentComplaintController::class, 'store']);
             Route::get('/complaints/{complaint}', [EmployerContentComplaintController::class, 'show']);
             Route::get('/team', [EmployerTeamController::class, 'index']);
@@ -413,6 +415,9 @@ Route::prefix('v1')->group(function () {
             Route::post('/fraud-queue/{fraudReview}/resolve', [FraudQueueController::class, 'resolve']);
             Route::get('/disputes', [AdminDisputeController::class, 'index']);
             Route::post('/disputes/{attributionDispute}/resolve', [AdminDisputeController::class, 'resolve']);
+            Route::get('/brand-reports', [AdminBrandReportController::class, 'index']);
+            Route::get('/brand-reports/{complaint}', [AdminBrandReportController::class, 'show']);
+            Route::patch('/brand-reports/{complaint}', [AdminBrandReportController::class, 'update']);
             Route::get('/payouts/transactions', [PayoutController::class, 'transactions']);
             Route::get('/payouts/export', [PayoutController::class, 'exportReport']);
             Route::get('/payouts/preview', [PayoutController::class, 'previewBatch']);
@@ -436,6 +441,8 @@ Route::prefix('v1')->group(function () {
             Route::post('/programs/{program}/activate', [AdminProgramController::class, 'activate']);
             Route::post('/programs/{program}/pause', [AdminProgramController::class, 'pause']);
             Route::get('/campaign-earnings', [CampaignEarningsController::class, 'index']);
+            Route::get('/campaign-earnings/creators', [CampaignEarningsController::class, 'creators']);
+            Route::post('/campaign-earnings/push-wallet', [CampaignEarningsController::class, 'pushToWallet']);
             Route::get('/ledger', [AdminLedgerController::class, 'index']);
             Route::get('/publishers', [AdminPublisherReviewController::class, 'index']);
             Route::post('/publishers/{publisher}/activate', [AdminPublisherReviewController::class, 'activate']);

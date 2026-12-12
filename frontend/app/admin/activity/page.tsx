@@ -18,6 +18,8 @@ import AdminJobConversionDetail, {
 } from "@/components/admin/details/AdminJobConversionDetail";
 import AdminPartnerDetail from "@/components/admin/details/AdminPartnerDetail";
 import AdminCampaignDetail from "@/components/admin/details/AdminCampaignDetail";
+import AdminExportButtons from "@/components/admin/AdminExportButtons";
+import type { ExportColumn } from "@/lib/admin/tableExport";
 
 function formatClickTime(value?: string): string {
   if (!value) return "time unknown";
@@ -132,7 +134,7 @@ type PartnerFilter = "all" | "creator" | "publisher";
 
 export default function AdminActivityPage() {
   const [panel, setPanel] = useState<Panel>("conversions");
-  const [partnerFilter, setPartnerFilter] = useState<PartnerFilter>("all");
+  const [, setPartnerFilter] = useState<PartnerFilter>("all");
   const [fraudFilter, setFraudFilter] = useState("");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
@@ -187,6 +189,11 @@ export default function AdminActivityPage() {
       setFraudFilter(fraud);
       setPanel("creator_clicks");
     }
+    const uid = Number(params.get("user_id") || "");
+    if (Number.isFinite(uid) && uid > 0) {
+      setUserId(uid);
+      setPanel("creator_clicks");
+    }
   }, []);
 
   useEffect(() => {
@@ -227,23 +234,25 @@ export default function AdminActivityPage() {
     let cancelled = false;
     setLoading(true);
     setError("");
+    // Drop previous panel rows immediately so the new table never reads
+    // the wrong shape (e.g. click rows under "By job / campaign").
+    setRows([]);
+    setTotal(0);
     const type = panel === "signups" ? "signups" : "clicks";
     const creatorIdNum = Number(creatorIdFilter);
-    const clickLike =
-      panel === "creator_clicks" || panel === "publisher_clicks";
     adminActivity({
       type,
+      // Conversions + By job both use merged job rows so the same job
+      // (title + company) appears once with totals.
       view:
-        panel === "jobs"
+        panel === "jobs" || panel === "conversions"
           ? "jobs"
-          : panel === "conversions"
-            ? "conversions"
-            : panel === "publisher_clicks"
-              ? "publisher_clicks"
-              : panel === "creator_clicks"
-                ? "creator_clicks"
-                : undefined,
-      partner: panel === "conversions" ? partnerFilter : undefined,
+          : panel === "publisher_clicks"
+            ? "publisher_clicks"
+            : panel === "creator_clicks"
+              ? "creator_clicks"
+              : undefined,
+      partner: undefined,
       page,
       fraud_status:
         panel === "creator_clicks" || panel === "jobs"
@@ -296,7 +305,6 @@ export default function AdminActivityPage() {
     };
   }, [
     panel,
-    partnerFilter,
     page,
     fraudFilter,
     userId,
@@ -331,23 +339,115 @@ export default function AdminActivityPage() {
         <div>
           <h1 className="text-2xl font-bold">Conversions</h1>
           <p className="mt-1 text-sm text-[#98a6b8]">
-            Full conversion records first. Creator and publisher clicks are
-            separate so you can see whose traffic each row belongs to.
+            Same jobs are merged into one row. Open a job to see every click and
+            every creator involved.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setReloadKey((k) => k + 1)}
-          className="rounded-lg border border-white/20 px-3 py-2 text-sm font-semibold"
-        >
-          Refresh
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <AdminExportButtons
+            filename={`activity-${panel}`}
+            columns={
+              (panel === "jobs" || panel === "conversions"
+                ? ([
+                    {
+                      key: "job",
+                      label: "Job",
+                      value: (r) => (r as JobClickRow).job_title,
+                    },
+                    {
+                      key: "company",
+                      label: "Company",
+                      value: (r) => (r as JobClickRow).company_name ?? "",
+                    },
+                    {
+                      key: "campaign",
+                      label: "Campaign",
+                      value: (r) => (r as JobClickRow).campaign_title ?? "",
+                    },
+                    {
+                      key: "clicks",
+                      label: "Clicks",
+                      value: (r) => Number((r as JobClickRow).clicks ?? 0),
+                    },
+                    {
+                      key: "counted",
+                      label: "Counted",
+                      value: (r) =>
+                        Number((r as JobClickRow).counted_clicks ?? 0),
+                    },
+                    {
+                      key: "conversions",
+                      label: "Conversions",
+                      value: (r) =>
+                        Number((r as JobClickRow).conversions ?? 0),
+                    },
+                    {
+                      key: "earned",
+                      label: "Earned USD",
+                      value: (r) => Number((r as JobClickRow).earned_usd ?? 0),
+                    },
+                    {
+                      key: "creators",
+                      label: "Creators",
+                      value: (r) => Number((r as JobClickRow).creators ?? 0),
+                    },
+                  ] as ExportColumn<ClickRow | JobClickRow>[])
+                : ([
+                    {
+                      key: "id",
+                      label: "Event ID",
+                      value: (r) => (r as ClickRow).id,
+                    },
+                    {
+                      key: "type",
+                      label: "Type",
+                      value: (r) => (r as ClickRow).event_type ?? "",
+                    },
+                    {
+                      key: "job",
+                      label: "Job",
+                      value: (r) =>
+                        (r as ClickRow).job_title ||
+                        (r as ClickRow).listing?.title ||
+                        "",
+                    },
+                    {
+                      key: "partner",
+                      label: "Partner",
+                      value: (r) =>
+                        (r as ClickRow).partner_name ||
+                        (r as ClickRow).creator_name ||
+                        "",
+                    },
+                    {
+                      key: "earning",
+                      label: "Earning USD",
+                      value: (r) =>
+                        Number((r as ClickRow).earning?.net_usd ?? 0),
+                    },
+                    {
+                      key: "when",
+                      label: "When",
+                      value: (r) => (r as ClickRow).created_at ?? "",
+                    },
+                  ] as ExportColumn<ClickRow | JobClickRow>[]))
+            }
+            rows={rows}
+          />
+          <button
+            type="button"
+            onClick={() => setReloadKey((k) => k + 1)}
+            className="rounded-lg border border-white/20 px-3 py-2 text-sm font-semibold"
+          >
+            Refresh
+          </button>
+        </div>
       </div>
 
       <div className="mt-6 flex flex-wrap gap-2">
         {(
           [
-            ["conversions", "Conversions"],
+            ["conversions", "Conversions (by job)"],
             ["jobs", "By job / campaign"],
             ["creator_clicks", "Creator clicks"],
             ["publisher_clicks", "Publisher clicks"],
@@ -359,6 +459,9 @@ export default function AdminActivityPage() {
             type="button"
             onClick={() => {
               setPanel(id);
+              setRows([]);
+              setTotal(0);
+              setError("");
               setJobKeyFilter("");
               setUserId(null);
               setPage(1);
@@ -401,20 +504,9 @@ export default function AdminActivityPage() {
           </label>
         ) : null}
         {panel === "conversions" ? (
-          <label className="block text-xs text-slate-400">
-            Partner
-            <select
-              value={partnerFilter}
-              onChange={(e) => {
-                setPartnerFilter(e.target.value as PartnerFilter);
-                setPage(1);
-              }}
-              className="mt-1 w-full rounded-lg border border-white/15 bg-black/20 px-3 py-2 text-sm"
-            >
-              <option value="all">Creator conversions</option>
-              <option value="publisher">Publisher conversions</option>
-            </select>
-          </label>
+          <p className="self-end pb-2 text-xs text-slate-400">
+            Same jobs are merged. Open a row for every click + creators involved.
+          </p>
         ) : null}
         <label className="block text-xs text-slate-400">
           From date
@@ -603,7 +695,7 @@ export default function AdminActivityPage() {
               panel === "jobs"
                 ? "jobs / campaigns"
                 : panel === "conversions"
-                  ? "conversion records"
+                  ? "merged jobs"
                   : panel === "publisher_clicks"
                     ? "publisher clicks"
                     : panel === "creator_clicks"
@@ -613,7 +705,7 @@ export default function AdminActivityPage() {
       </p>
       {error ? <p className="mt-2 text-sm text-rose-300">{error}</p> : null}
 
-      {panel === "jobs" ? (
+      {panel === "jobs" || panel === "conversions" ? (
         <div className="mt-4 overflow-x-auto rounded-xl border border-white/10">
           <table className="w-full min-w-[1100px] text-left text-sm">
             <thead className="bg-white/5 text-xs uppercase text-slate-400">
@@ -637,7 +729,9 @@ export default function AdminActivityPage() {
                   </td>
                 </tr>
               ) : (
-                (rows as JobClickRow[]).map((row) => (
+                (rows as JobClickRow[])
+                  .filter((row) => row && typeof row.job_key === "string")
+                  .map((row) => (
                   <tr
                     key={row.job_key}
                     className="cursor-pointer border-t border-white/10 align-top hover:bg-[#0b131d]"
@@ -645,7 +739,7 @@ export default function AdminActivityPage() {
                   >
                     <td className="px-4 py-3">
                       <div className="font-semibold text-[#8bb7ec]">
-                        {row.job_title}
+                        {row.job_title || "Job"}
                       </div>
                       <div className="text-xs text-slate-400">
                         {row.company_name || "—"}
@@ -663,148 +757,28 @@ export default function AdminActivityPage() {
                       </div>
                     </td>
                     <td className="px-4 py-3 text-right font-semibold tabular-nums">
-                      {row.clicks.toLocaleString()}
+                      {Number(row.clicks || 0).toLocaleString()}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums text-slate-300">
-                      {row.counted_clicks.toLocaleString()}
+                      {Number(row.counted_clicks || 0).toLocaleString()}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums">
-                      {row.conversions.toLocaleString()}
+                      {Number(row.conversions || 0).toLocaleString()}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums text-slate-300">
-                      {row.conversion_rate}%
+                      {Number(row.conversion_rate || 0)}%
                     </td>
                     <td className="px-4 py-3 text-right font-semibold tabular-nums text-emerald-300">
-                      {formatMoney(row.earned_usd, "USD")}
+                      {formatMoney(Number(row.earned_usd || 0), "USD")}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums">
-                      {row.creators.toLocaleString()}
+                      {Number(row.creators || 0).toLocaleString()}
                     </td>
                     <td className="px-4 py-3 text-xs text-slate-400">
                       {formatClickTime(row.last_click_at || undefined)}
                     </td>
                   </tr>
                 ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      ) : panel === "conversions" ? (
-        <div className="mt-4 overflow-x-auto rounded-xl border border-white/10">
-          <table className="w-full min-w-[1100px] text-left text-sm">
-            <thead className="bg-white/5 text-xs uppercase text-slate-400">
-              <tr>
-                <th className="px-4 py-3">Conversion</th>
-                <th className="px-4 py-3">Campaign</th>
-                <th className="px-4 py-3">Type</th>
-                <th className="px-4 py-3">Status / earning</th>
-                <th className="px-4 py-3">Partner</th>
-                <th className="px-4 py-3">When / IP</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-6 text-slate-500">
-                    No conversion records yet. Applies, PPR/PPA, and publisher
-                    conversions appear here — not raw click lists.
-                  </td>
-                </tr>
-              ) : (
-                (rows as ClickRow[]).map((row) => {
-                  const isPublisher = row.partner_type === "publisher";
-                  const partnerName =
-                    row.partner_name ||
-                    row.creator_name ||
-                    row.publisher?.display_name ||
-                    row.creator?.user?.name ||
-                    (isPublisher ? "Publisher" : "Creator");
-                  const uid = row.user_id || row.creator?.user?.id;
-                  return (
-                    <tr
-                      key={`${row.partner_type || "c"}-${row.id}`}
-                      className="cursor-pointer border-t border-white/10 align-top hover:bg-[#0b131d]"
-                      onClick={() => {
-                        if (!isPublisher) setDetail({ kind: "conv", row });
-                      }}
-                    >
-                      <td className="px-4 py-3">
-                        <div className="font-semibold text-zinc-100">
-                          {row.job_title || row.listing?.title || row.meta?.title || "Conversion"}
-                        </div>
-                        <div className="text-xs text-slate-400">
-                          #{row.id}
-                          {row.company_name ? ` · ${row.company_name}` : ""}
-                          {row.work_category ? ` · ${row.work_category}` : ""}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-xs">
-                        <div className="font-semibold text-zinc-200">
-                          {row.campaign_title ||
-                            row.running_campaign?.title ||
-                            (isPublisher ? "Publisher share" : "Organic / XML")}
-                        </div>
-                        {row.running_campaign?.pricing_model ? (
-                          <div className="text-slate-400">
-                            {String(row.running_campaign.pricing_model).toUpperCase()}
-                          </div>
-                        ) : null}
-                      </td>
-                      <td className="px-4 py-3 text-xs uppercase text-slate-300">
-                        {row.event_type || "—"}
-                      </td>
-                      <td className="px-4 py-3 text-xs">
-                        {row.earning ? (
-                          <>
-                            <div className="font-semibold text-emerald-300">
-                              {formatMoney(row.earning.net_usd, "USD")}
-                            </div>
-                            <div className="text-slate-400">
-                              {row.earning.earning_type} · {row.earning.state}
-                            </div>
-                          </>
-                        ) : (
-                          <div className="text-slate-300">
-                            {row.status || row.fraud_status || "—"}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-xs">
-                        <span
-                          className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
-                            isPublisher
-                              ? "bg-sky-500/20 text-sky-300"
-                              : "bg-violet-500/20 text-violet-300"
-                          }`}
-                        >
-                          {isPublisher ? "Publisher" : "Creator"}
-                        </span>
-                        <div className="mt-1 font-semibold text-[#8bb7ec]">
-                          {partnerName}
-                        </div>
-                        <div className="text-slate-400">
-                          {row.partner_email || row.creator_email || "—"}
-                        </div>
-                        {uid && !isPublisher ? (
-                          <button
-                            type="button"
-                            className="mt-1 text-purple-300 underline"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDetail({ kind: "partner", id: uid });
-                            }}
-                          >
-                            Profile
-                          </button>
-                        ) : null}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-slate-400">
-                        <div>{formatClickTime(row.created_at)}</div>
-                        <div>IP {row.ip_address || "none"}</div>
-                      </td>
-                    </tr>
-                  );
-                })
               )}
             </tbody>
           </table>

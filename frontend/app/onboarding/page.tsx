@@ -207,6 +207,16 @@ export default function OnboardingPage() {
       return;
     }
 
+    if (bio.trim().length < 20) {
+      setSubmitError("Add a short bio (at least 20 characters) so admins can review your profile.");
+      return;
+    }
+
+    if (selectedNicheIds.length < 1) {
+      setSubmitError("Select at least one niche. Full profiles go to admin for approval.");
+      return;
+    }
+
     const social_links = {
       linkedin: linkedin.trim() || undefined,
       instagram: instagram.trim() || undefined,
@@ -229,7 +239,7 @@ export default function OnboardingPage() {
     try {
       await createCreatorOnboarding({
         handle: cleanHandle,
-        bio: bio || undefined,
+        bio: bio.trim(),
         social_links,
         niche_ids: selectedNicheIds,
         audience_countries: countryCode ? [countryCode] : undefined,

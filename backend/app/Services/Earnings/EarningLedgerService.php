@@ -138,6 +138,51 @@ class EarningLedgerService
     }
 
     /**
+     * Move campaign ledger rows into the creator wallet (payable).
+     * $programId null = organic / XML jobs (listings.program_id is null).
+     * When $includePending is true, pending (on-hold) rows are released too.
+     */
+    public function markPayableForCreatorCampaign(
+        Creator $creator,
+        ?int $programId,
+        bool $includePending = true,
+    ): float {
+        $states = $includePending ? ['pending', 'approved'] : ['approved'];
+
+        $query = EarningLedger::query()
+            ->where('earning_ledgers.creator_id', $creator->id)
+            ->whereIn('earning_ledgers.state', $states)
+            ->leftJoin('attribution_events', 'attribution_events.id', '=', 'earning_ledgers.attribution_event_id')
+            ->leftJoin('listings', 'listings.id', '=', 'attribution_events.listing_id');
+
+        if ($programId === null) {
+            $query->where(function ($q) {
+                $q->whereNull('listings.program_id')->orWhere('listings.program_id', 0);
+            });
+        } else {
+            $query->where('listings.program_id', $programId);
+        }
+
+        $ids = (clone $query)->select('earning_ledgers.id')->pluck('id');
+        if ($ids->isEmpty()) {
+            return 0.0;
+        }
+
+        $sum = (float) EarningLedger::query()
+            ->whereIn('id', $ids)
+            ->sum('net_usd');
+
+        EarningLedger::query()
+            ->whereIn('id', $ids)
+            ->update([
+                'state' => 'payable',
+                'approved_at' => now(),
+            ]);
+
+        return round($sum, 4);
+    }
+
+    /**
      * @return array{0: float, 1: float}
      */
     private function splitFee(float $gross): array

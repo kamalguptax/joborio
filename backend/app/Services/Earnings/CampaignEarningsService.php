@@ -2,15 +2,21 @@
 
 namespace App\Services\Earnings;
 
+use App\Models\Creator;
 use App\Models\EarningLedger;
 use App\Models\Program;
+use App\Services\Notifications\UserNotificationService;
 use App\Services\Platform\PlatformSettingsService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class CampaignEarningsService
 {
-    public function __construct(private PlatformSettingsService $settings) {}
+    public function __construct(
+        private PlatformSettingsService $settings,
+        private EarningLedgerService $ledger,
+        private UserNotificationService $notifications,
+    ) {}
 
     /**
      * @return array{campaigns: list<array<string, mixed>>, organic: array<string, mixed>, totals: array<string, mixed>, currency: string, currency_symbol: string}
@@ -60,6 +66,198 @@ class CampaignEarningsService
             'totals' => $totals,
             'currency' => $money['code'],
             'currency_symbol' => $money['symbol'],
+        ];
+    }
+
+    /**
+     * Creators who earned on one campaign (or organic when $programId is null).
+     *
+     * @return array{campaign: array<string, mixed>, creators: list<array<string, mixed>>, totals: array<string, mixed>}
+     */
+    public function creatorsForProgram(?int $programId): array
+    {
+        $query = EarningLedger::query()
+            ->leftJoin('attribution_events', 'attribution_events.id', '=', 'earning_ledgers.attribution_event_id')
+            ->leftJoin('listings', 'listings.id', '=', 'attribution_events.listing_id')
+            ->join('creators', 'creators.id', '=', 'earning_ledgers.creator_id')
+            ->leftJoin('users', 'users.id', '=', 'creators.user_id')
+            ->selectRaw('earning_ledgers.creator_id')
+            ->selectRaw('creators.handle')
+            ->selectRaw('users.id as user_id')
+            ->selectRaw('users.name as user_name')
+            ->selectRaw('users.email as user_email')
+            ->selectRaw('users.public_code as public_code')
+            ->selectRaw('COUNT(earning_ledgers.id) as earning_count')
+            ->selectRaw('COALESCE(SUM(earning_ledgers.gross_usd), 0) as gross_usd')
+            ->selectRaw('COALESCE(SUM(earning_ledgers.net_usd), 0) as net_usd')
+            ->selectRaw("COALESCE(SUM(CASE WHEN earning_ledgers.state = 'pending' THEN earning_ledgers.net_usd ELSE 0 END), 0) as pending_usd")
+            ->selectRaw("COALESCE(SUM(CASE WHEN earning_ledgers.state = 'approved' THEN earning_ledgers.net_usd ELSE 0 END), 0) as approved_usd")
+            ->selectRaw("COALESCE(SUM(CASE WHEN earning_ledgers.state = 'payable' THEN earning_ledgers.net_usd ELSE 0 END), 0) as payable_usd")
+            ->selectRaw("COALESCE(SUM(CASE WHEN earning_ledgers.state = 'paid' THEN earning_ledgers.net_usd ELSE 0 END), 0) as paid_usd")
+            ->groupBy(
+                'earning_ledgers.creator_id',
+                'creators.handle',
+                'users.id',
+                'users.name',
+                'users.email',
+                'users.public_code',
+            )
+            ->orderByDesc(DB::raw('COALESCE(SUM(earning_ledgers.net_usd), 0)'));
+
+        if ($programId === null) {
+            $query->where(function ($q) {
+                $q->whereNull('listings.program_id')->orWhere('listings.program_id', 0);
+            });
+        } else {
+            $query->where('listings.program_id', $programId);
+        }
+
+        $creators = $query->get()->map(function ($row) {
+            return [
+                'creator_id' => (int) $row->creator_id,
+                'handle' => $row->handle,
+                'public_code' => $row->public_code,
+                'user' => [
+                    'id' => $row->user_id ? (int) $row->user_id : null,
+                    'name' => $row->user_name,
+                    'email' => $row->user_email,
+                ],
+                'earning_count' => (int) $row->earning_count,
+                'gross_usd' => round((float) $row->gross_usd, 4),
+                'net_usd' => round((float) $row->net_usd, 4),
+                'pending_usd' => round((float) $row->pending_usd, 4),
+                'approved_usd' => round((float) $row->approved_usd, 4),
+                'payable_usd' => round((float) $row->payable_usd, 4),
+                'paid_usd' => round((float) $row->paid_usd, 4),
+                // Admin can push on-hold + approved into wallet for this campaign.
+                'ready_to_push_usd' => round(
+                    (float) $row->pending_usd + (float) $row->approved_usd,
+                    4,
+                ),
+            ];
+        })->values()->all();
+
+        $totals = [
+            'creators' => count($creators),
+            'earning_count' => array_sum(array_column($creators, 'earning_count')),
+            'gross_usd' => round(array_sum(array_column($creators, 'gross_usd')), 4),
+            'net_usd' => round(array_sum(array_column($creators, 'net_usd')), 4),
+            'pending_usd' => round(array_sum(array_column($creators, 'pending_usd')), 4),
+            'approved_usd' => round(array_sum(array_column($creators, 'approved_usd')), 4),
+            'payable_usd' => round(array_sum(array_column($creators, 'payable_usd')), 4),
+            'paid_usd' => round(array_sum(array_column($creators, 'paid_usd')), 4),
+            'ready_to_push_usd' => round(array_sum(array_column($creators, 'ready_to_push_usd')), 4),
+        ];
+
+        return [
+            'campaign' => $this->campaignMeta($programId),
+            'creators' => $creators,
+            'totals' => $totals,
+        ];
+    }
+
+    /**
+     * Push approved campaign earnings into creator wallets (payable) for one or many creators.
+     *
+     * @param  list<int>|null  $creatorIds  null/empty = every creator with approved balance on this campaign
+     * @return array{campaign: array<string, mixed>, pushed: list<array<string, mixed>>, total_pushed_usd: float, skipped: int}
+     */
+    public function pushCampaignToWallets(?int $programId, ?array $creatorIds = null): array
+    {
+        $detail = $this->creatorsForProgram($programId);
+        $targets = collect($detail['creators'])
+            ->filter(fn (array $row) => (float) $row['ready_to_push_usd'] > 0.00005);
+
+        if ($creatorIds !== null && count($creatorIds) > 0) {
+            $want = array_map('intval', $creatorIds);
+            $targets = $targets->filter(fn (array $row) => in_array((int) $row['creator_id'], $want, true));
+        }
+
+        $pushed = [];
+        $skipped = 0;
+
+        foreach ($targets as $row) {
+            $creator = Creator::query()->with('user')->find((int) $row['creator_id']);
+            if (! $creator) {
+                $skipped++;
+                continue;
+            }
+
+            $amount = DB::transaction(function () use ($creator, $programId) {
+                return $this->ledger->markPayableForCreatorCampaign($creator, $programId);
+            });
+
+            if ($amount <= 0) {
+                $skipped++;
+                continue;
+            }
+
+            if ($creator->user) {
+                $label = $detail['campaign']['title'] ?? 'campaign';
+                $this->notifications->notify(
+                    $creator->user,
+                    'wallet_credited',
+                    'Earnings added to wallet',
+                    '$'.number_format($amount, 2).' from '.$label.' is now available to withdraw.',
+                    [
+                        'program_id' => $programId,
+                        'amount_usd' => $amount,
+                    ],
+                );
+            }
+
+            $pushed[] = [
+                'creator_id' => $creator->id,
+                'handle' => $creator->handle,
+                'amount_usd' => $amount,
+            ];
+        }
+
+        return [
+            'campaign' => $detail['campaign'],
+            'pushed' => $pushed,
+            'total_pushed_usd' => round(array_sum(array_column($pushed, 'amount_usd')), 4),
+            'skipped' => $skipped,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function campaignMeta(?int $programId): array
+    {
+        if ($programId === null) {
+            return [
+                'id' => null,
+                'title' => 'Organic / XML jobs',
+                'pricing_model' => 'ppc',
+                'status' => 'n/a',
+                'employer' => null,
+            ];
+        }
+
+        $program = Program::query()
+            ->with(['employer.user:id,name', 'employer:id,user_id,company_name'])
+            ->find($programId);
+
+        if (! $program) {
+            return [
+                'id' => $programId,
+                'title' => "Campaign #{$programId}",
+                'pricing_model' => null,
+                'status' => 'missing',
+                'employer' => null,
+            ];
+        }
+
+        return [
+            'id' => $program->id,
+            'title' => $program->title,
+            'pricing_model' => $program->pricing_model,
+            'status' => $program->status,
+            'employer' => $program->employer?->company_name
+                ?? $program->employer?->user?->name
+                ?? null,
         ];
     }
 

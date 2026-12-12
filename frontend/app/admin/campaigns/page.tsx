@@ -41,6 +41,7 @@ import CampaignScheduleFields from "@/components/campaigns/CampaignScheduleField
 import AdminDetailDrawer from "@/components/admin/AdminDetailDrawer";
 import AdminCampaignDetail from "@/components/admin/details/AdminCampaignDetail";
 import AdminPartnerDetail from "@/components/admin/details/AdminPartnerDetail";
+import AdminExportButtons from "@/components/admin/AdminExportButtons";
 
 const defaultSchedule = defaultCampaignSchedule();
 
@@ -468,9 +469,57 @@ export default function AdminManualCampaignsPage() {
           title="Campaigns"
           description="All launched campaigns. Filter by brand, pricing model, company, or category — then launch a new one when ready."
           actions={
-            <AdminButton variant="primary" onClick={openLaunchForm}>
-              Launch campaign
-            </AdminButton>
+            <>
+              <AdminExportButtons
+                filename="campaigns"
+                columns={[
+                  {
+                    key: "id",
+                    label: "ID",
+                    value: (r) => Number(r.id ?? 0),
+                  },
+                  {
+                    key: "title",
+                    label: "Title",
+                    value: (r) => String(r.title ?? ""),
+                  },
+                  {
+                    key: "pricing",
+                    label: "Pricing",
+                    value: (r) => String(r.pricing_model ?? ""),
+                  },
+                  {
+                    key: "status",
+                    label: "Status",
+                    value: (r) => String(r.status ?? ""),
+                  },
+                  {
+                    key: "employer",
+                    label: "Brand",
+                    value: (r) => {
+                      const emp = r.employer as
+                        | { company_name?: string }
+                        | undefined;
+                      return emp?.company_name ?? "";
+                    },
+                  },
+                  {
+                    key: "budget",
+                    label: "Budget USD",
+                    value: (r) => Number(r.budget_total_usd ?? 0),
+                  },
+                  {
+                    key: "spent",
+                    label: "Spent USD",
+                    value: (r) => Number(r.budget_spent_usd ?? 0),
+                  },
+                ]}
+                rows={programs}
+              />
+              <AdminButton variant="primary" onClick={openLaunchForm}>
+                Launch campaign
+              </AdminButton>
+            </>
           }
         />
 

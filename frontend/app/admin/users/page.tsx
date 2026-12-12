@@ -19,7 +19,10 @@ import {
   AdminAlert,
   AdminTableWrap,
 } from "@/components/admin/admin-ui";
+import AdminExportButtons from "@/components/admin/AdminExportButtons";
 import { adminUserPath } from "@/lib/staticExport";
+import { formatMoney } from "@/lib/money";
+import type { ExportColumn } from "@/lib/admin/tableExport";
 import AdminDetailDrawer from "@/components/admin/AdminDetailDrawer";
 import AdminPartnerDetail from "@/components/admin/details/AdminPartnerDetail";
 import AdminCampaignDetail from "@/components/admin/details/AdminCampaignDetail";
@@ -54,6 +57,7 @@ export default function AdminUsersPage() {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [selected, setSelected] = useState<number[]>([]);
   const [perPage, setPerPage] = useState(25);
+  const [sort, setSort] = useState("earnings_desc");
   const [detail, setDetail] = useState<Detail>(null);
   // Delete confirmation: blockers is filled when the server says the account has open items.
   const [deleting, setDeleting] = useState<AdminUserRow | null>(null);
@@ -64,10 +68,7 @@ export default function AdminUsersPage() {
   const pendingOnPage = useMemo(
     () =>
       users.filter(
-        (u) =>
-          u.creator &&
-          (u.creator.approval_status ?? "pending") !== "approved" &&
-          (u.creator.approval_status ?? "pending") !== "rejected",
+        (u) => u.creator && (u.creator.approval_status ?? "") === "pending",
       ),
     [users],
   );
@@ -82,7 +83,7 @@ export default function AdminUsersPage() {
     adminListUsers({
       search: search || undefined,
       ...(isCreators
-        ? { role: "creator" }
+        ? { role: "creator", sort }
         : { roles: [...STAFF_ROLES] }),
       approval_status: isCreators ? approval || undefined : undefined,
       is_active:
@@ -113,6 +114,7 @@ export default function AdminUsersPage() {
       initial === "creator" ||
       rolesParam.split(",").map((r) => r.trim()).includes("creator") ||
       approvalParam === "pending" ||
+      approvalParam === "incomplete" ||
       approvalParam === "approved" ||
       approvalParam === "rejected";
 
@@ -121,6 +123,7 @@ export default function AdminUsersPage() {
       setRole("creator");
       if (
         approvalParam === "pending" ||
+        approvalParam === "incomplete" ||
         approvalParam === "approved" ||
         approvalParam === "rejected"
       ) {
@@ -144,7 +147,7 @@ export default function AdminUsersPage() {
     if (!filtersReady) return;
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, mode, approval, activeFilter, perPage, filtersReady]);
+  }, [page, mode, approval, activeFilter, perPage, sort, filtersReady]);
 
   const toggleSelected = (id: number) => {
     setSelected((prev) =>
@@ -254,6 +257,79 @@ export default function AdminUsersPage() {
     }
   };
 
+  const exportColumns: ExportColumn<AdminUserRow>[] = isCreators
+    ? [
+        { key: "rank", label: "Rank", value: (u) => u.earnings_rank ?? "" },
+        { key: "name", label: "Name", value: (u) => u.name },
+        { key: "email", label: "Email", value: (u) => u.email },
+        { key: "handle", label: "Handle", value: (u) => u.creator?.handle ?? "" },
+        {
+          key: "earnings",
+          label: "Earnings USD",
+          value: (u) => Number(u.earnings_net_usd ?? 0),
+        },
+        {
+          key: "month",
+          label: "This month USD",
+          value: (u) => Number(u.earnings_month_usd ?? 0),
+        },
+        {
+          key: "week",
+          label: "This week USD",
+          value: (u) => Number(u.earnings_week_usd ?? 0),
+        },
+        {
+          key: "today",
+          label: "Today USD",
+          value: (u) => Number(u.earnings_today_usd ?? 0),
+        },
+        {
+          key: "yesterday",
+          label: "Yesterday USD",
+          value: (u) => Number(u.earnings_yesterday_usd ?? 0),
+        },
+        {
+          key: "clicks",
+          label: "Clicks",
+          value: (u) => Number(u.clicks_total ?? 0),
+        },
+        {
+          key: "approval",
+          label: "Approval",
+          value: (u) => u.creator?.approval_status ?? "",
+        },
+        {
+          key: "status",
+          label: "Status",
+          value: (u) => (u.is_active ? "enabled" : "disabled"),
+        },
+        {
+          key: "joined",
+          label: "Joined",
+          value: (u) => u.created_at?.slice(0, 10) ?? "",
+        },
+      ]
+    : [
+        { key: "name", label: "Name", value: (u) => u.name },
+        { key: "email", label: "Email", value: (u) => u.email },
+        {
+          key: "roles",
+          label: "Roles",
+          value: (u) =>
+            (u.roles ?? []).map((r) => formatRoleLabel(r.name)).join(", "),
+        },
+        {
+          key: "status",
+          label: "Status",
+          value: (u) => (u.is_active ? "enabled" : "disabled"),
+        },
+        {
+          key: "joined",
+          label: "Joined",
+          value: (u) => u.created_at?.slice(0, 10) ?? "",
+        },
+      ];
+
   return (
     <>
       <AdminPageHeader
@@ -262,6 +338,13 @@ export default function AdminUsersPage() {
           isCreators
             ? "Creator accounts only. Click a row for profile, KPIs, campaigns, and approval actions."
             : "Admin and sub-admin accounts only. Click a row for profile and access actions."
+        }
+        actions={
+          <AdminExportButtons
+            filename={isCreators ? "creators" : "admin-users"}
+            columns={exportColumns}
+            rows={users}
+          />
         }
       />
 
@@ -288,14 +371,24 @@ export default function AdminUsersPage() {
         )}
       </div>
 
-      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+      <div className="mt-4 flex flex-nowrap items-center gap-2 overflow-x-auto pb-1">
         <AdminInput
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search name or email…"
-          className="flex-1"
+          className="!w-[min(220px,40vw)] min-w-[140px] flex-1"
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              setPage(1);
+              load();
+            }
+          }}
         />
-        <AdminSelect value={isCreators ? "creator" : "staff"} disabled>
+        <AdminSelect
+          value={isCreators ? "creator" : "staff"}
+          disabled
+          className="!w-auto min-w-[7.5rem] shrink-0"
+        >
           {isCreators ? (
             <option value="creator">Creator</option>
           ) : (
@@ -304,6 +397,7 @@ export default function AdminUsersPage() {
         </AdminSelect>
         <AdminSelect
           value={activeFilter}
+          className="!w-auto min-w-[8rem] shrink-0"
           onChange={(e) => {
             const next = e.target.value as ActiveFilter;
             setActiveFilter(next);
@@ -319,6 +413,7 @@ export default function AdminUsersPage() {
         {isCreators ? (
           <AdminSelect
             value={approval}
+            className="!w-auto min-w-[9rem] shrink-0"
             onChange={(e) => {
               setApproval(e.target.value);
               setPage(1);
@@ -326,12 +421,29 @@ export default function AdminUsersPage() {
           >
             <option value="">All approvals</option>
             <option value="pending">Pending approval</option>
+            <option value="incomplete">Profile incomplete</option>
             <option value="approved">Approved</option>
             <option value="rejected">Rejected</option>
           </AdminSelect>
         ) : null}
+        {isCreators ? (
+          <AdminSelect
+            value={sort}
+            className="!w-auto min-w-[10rem] shrink-0"
+            onChange={(e) => {
+              setSort(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="earnings_desc">Rank: highest earnings</option>
+            <option value="earnings_asc">Rank: lowest earnings</option>
+            <option value="joined_desc">Newest joined</option>
+            <option value="joined_asc">Oldest joined</option>
+          </AdminSelect>
+        ) : null}
         <AdminButton
           variant="primary"
+          className="shrink-0"
           onClick={() => {
             setPage(1);
             load();
@@ -374,11 +486,37 @@ export default function AdminUsersPage() {
                   "#"
                 )}
               </th>
-              <th className="px-4 py-2.5 font-semibold">User</th>
-              <th className="px-4 py-2.5 font-semibold">Roles</th>
-              <th className="px-4 py-2.5 font-semibold">Profile</th>
+              {isCreators ? (
+                <th className="px-4 py-2.5 font-semibold">Rank</th>
+              ) : null}
+              <th className="px-4 py-2.5 font-semibold">
+                {isCreators ? "Creator" : "User"}
+              </th>
+              {isCreators ? (
+                <>
+                  <th className="px-4 py-2.5 font-semibold">Earnings</th>
+                  <th className="px-4 py-2.5 font-semibold text-emerald-400/80">
+                    This month
+                  </th>
+                  <th className="px-4 py-2.5 font-semibold text-violet-300/80">
+                    This week
+                  </th>
+                  <th className="px-4 py-2.5 font-semibold">Today</th>
+                  <th className="px-4 py-2.5 font-semibold">Yesterday</th>
+                  <th className="px-4 py-2.5 font-semibold">Clicks</th>
+                </>
+              ) : (
+                <th className="px-4 py-2.5 font-semibold">Roles</th>
+              )}
+              {!isCreators ? (
+                <th className="px-4 py-2.5 font-semibold">Profile</th>
+              ) : (
+                <th className="px-4 py-2.5 font-semibold">Handle</th>
+              )}
               <th className="px-4 py-2.5 font-semibold">Status</th>
-              <th className="px-4 py-2.5 font-semibold">Approval</th>
+              {isCreators ? (
+                <th className="px-4 py-2.5 font-semibold">Approval</th>
+              ) : null}
               <th className="px-4 py-2.5 font-semibold">Joined</th>
               <th className="px-4 py-2.5 font-semibold">Actions</th>
             </tr>
@@ -386,14 +524,19 @@ export default function AdminUsersPage() {
           <tbody>
             {users.map((u) => {
               const isPending =
-                !!u.creator &&
-                (u.creator.approval_status ?? "pending") !== "approved" &&
-                (u.creator.approval_status ?? "pending") !== "rejected";
+                !!u.creator && u.creator.approval_status === "pending";
+              const rank = u.earnings_rank;
               return (
                 <tr
                   key={u.id}
                   className="cursor-pointer border-t border-zinc-800 hover:bg-[#0b131d]"
-                  onClick={() => setDetail({ kind: "partner", id: u.id })}
+                  onClick={() => {
+                    if (isCreators) {
+                      window.location.href = adminUserPath(u.id, "activity");
+                      return;
+                    }
+                    setDetail({ kind: "partner", id: u.id });
+                  }}
                 >
                   <td
                     className="px-3 py-3"
@@ -410,12 +553,37 @@ export default function AdminUsersPage() {
                       <span className="text-zinc-600">—</span>
                     )}
                   </td>
+                  {isCreators ? (
+                    <td className="px-4 py-3">
+                      {rank != null ? (
+                        <span
+                          className={`inline-flex min-w-[2.25rem] items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${
+                            rank === 1
+                              ? "bg-amber-500/20 text-amber-200"
+                              : rank === 2
+                                ? "bg-slate-300/15 text-slate-200"
+                                : rank === 3
+                                  ? "bg-orange-500/15 text-orange-200"
+                                  : "bg-white/5 text-zinc-300"
+                          }`}
+                        >
+                          #{rank}
+                        </span>
+                      ) : (
+                        <span className="text-zinc-600">—</span>
+                      )}
+                    </td>
+                  ) : null}
                   <td className="px-4 py-3">
                     <button
                       type="button"
                       className="text-left font-semibold text-[#8bb7ec] hover:underline"
                       onClick={(e) => {
                         e.stopPropagation();
+                        if (isCreators) {
+                          window.location.href = adminUserPath(u.id, "activity");
+                          return;
+                        }
                         setDetail({ kind: "partner", id: u.id });
                       }}
                     >
@@ -423,19 +591,40 @@ export default function AdminUsersPage() {
                     </button>
                     <div className="text-xs text-zinc-500">{u.email}</div>
                   </td>
-                  <td className="px-4 py-3">
-                    {isCreators
-                      ? "creator"
-                      : (u.roles ?? [])
-                          .map((r) => r.name)
-                          .filter((name) =>
-                            STAFF_ROLES.includes(
-                              name as (typeof STAFF_ROLES)[number],
-                            ),
-                          )
-                          .map(formatRoleLabel)
-                          .join(", ") || "—"}
-                  </td>
+                  {isCreators ? (
+                    <>
+                      <td className="px-4 py-3 font-semibold tabular-nums text-emerald-300">
+                        {formatMoney(Number(u.earnings_net_usd ?? 0))}
+                      </td>
+                      <td className="bg-emerald-500/5 px-4 py-3 font-semibold tabular-nums text-emerald-200">
+                        {formatMoney(Number(u.earnings_month_usd ?? 0))}
+                      </td>
+                      <td className="bg-violet-500/5 px-4 py-3 font-semibold tabular-nums text-violet-200">
+                        {formatMoney(Number(u.earnings_week_usd ?? 0))}
+                      </td>
+                      <td className="px-4 py-3 tabular-nums text-zinc-200">
+                        {formatMoney(Number(u.earnings_today_usd ?? 0))}
+                      </td>
+                      <td className="px-4 py-3 tabular-nums text-zinc-400">
+                        {formatMoney(Number(u.earnings_yesterday_usd ?? 0))}
+                      </td>
+                      <td className="px-4 py-3 font-semibold tabular-nums text-zinc-100">
+                        {Number(u.clicks_total ?? 0).toLocaleString()}
+                      </td>
+                    </>
+                  ) : (
+                    <td className="px-4 py-3">
+                      {(u.roles ?? [])
+                        .map((r) => r.name)
+                        .filter((name) =>
+                          STAFF_ROLES.includes(
+                            name as (typeof STAFF_ROLES)[number],
+                          ),
+                        )
+                        .map(formatRoleLabel)
+                        .join(", ") || "—"}
+                    </td>
+                  )}
                   <td className="px-4 py-3 text-zinc-400">
                     {u.creator
                       ? `@${u.creator.handle}`
@@ -448,50 +637,56 @@ export default function AdminUsersPage() {
                       <span className="text-red-400">Disabled</span>
                     )}
                   </td>
-                  <td
-                    className="px-4 py-3"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {u.creator ? (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={
-                            u.creator.approval_status === "approved"
-                              ? "text-emerald-400"
-                              : u.creator.approval_status === "rejected"
-                                ? "text-red-400"
-                                : "text-amber-300"
-                          }
-                        >
-                          {u.creator.approval_status ?? "pending"}
-                        </span>
-                        {u.creator.approval_status !== "approved" ? (
-                          <AdminButton
-                            variant="primary"
-                            disabled={busyId === u.id}
-                            onClick={async () => {
-                              setBusyId(u.id);
-                              try {
-                                await adminUpdateUser(u.id, {
-                                  creator_approval_status: "approved",
-                                });
-                                toast.success("Creator approved.");
-                                load();
-                              } catch {
-                                toast.error("Could not approve the creator.");
-                              } finally {
-                                setBusyId(null);
-                              }
-                            }}
+                  {isCreators ? (
+                    <td
+                      className="px-4 py-3"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {u.creator ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${
+                              u.creator.approval_status === "approved"
+                                ? "bg-emerald-500/15 text-emerald-300"
+                                : u.creator.approval_status === "rejected"
+                                  ? "bg-red-500/15 text-red-300"
+                                  : u.creator.approval_status === "incomplete"
+                                    ? "bg-white/5 text-slate-400"
+                                    : "bg-amber-500/15 text-amber-200"
+                            }`}
                           >
-                            Approve
-                          </AdminButton>
-                        ) : null}
-                      </div>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
+                            {u.creator.approval_status === "incomplete"
+                              ? "Incomplete"
+                              : (u.creator.approval_status ?? "pending")}
+                          </span>
+                          {u.creator.approval_status === "pending" ? (
+                            <AdminButton
+                              variant="primary"
+                              disabled={busyId === u.id}
+                              onClick={async () => {
+                                setBusyId(u.id);
+                                try {
+                                  await adminUpdateUser(u.id, {
+                                    creator_approval_status: "approved",
+                                  });
+                                  toast.success("Creator approved.");
+                                  load();
+                                } catch {
+                                  toast.error("Could not approve the creator.");
+                                } finally {
+                                  setBusyId(null);
+                                }
+                              }}
+                            >
+                              Approve
+                            </AdminButton>
+                          ) : null}
+                        </div>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                  ) : null}
                   <td className="px-4 py-3 text-zinc-500">
                     {u.created_at?.slice(0, 10)}
                   </td>
@@ -500,6 +695,23 @@ export default function AdminUsersPage() {
                     onClick={(e) => e.stopPropagation()}
                   >
                     <div className="flex flex-wrap gap-2 text-xs font-semibold">
+                      {isCreators ? (
+                        <Link
+                          href={adminUserPath(u.id, "activity")}
+                          className="inline-flex items-center gap-1 rounded-md border border-[#2a7de1]/40 bg-[#122033] px-2.5 py-1.5 text-[#8bb7ec] hover:border-[#2a7de1]"
+                          title="Open creator dashboard"
+                        >
+                          View details
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          className="self-center text-[#8bb7ec] hover:underline"
+                          onClick={() => setDetail({ kind: "partner", id: u.id })}
+                        >
+                          Detail
+                        </button>
+                      )}
                       {u.is_active ? (
                         <AdminButton
                           variant="secondary"
@@ -529,19 +741,6 @@ export default function AdminUsersPage() {
                           Delete
                         </AdminButton>
                       )}
-                      <button
-                        type="button"
-                        className="self-center text-[#8bb7ec] hover:underline"
-                        onClick={() => setDetail({ kind: "partner", id: u.id })}
-                      >
-                        Detail
-                      </button>
-                      <Link
-                        href={adminUserPath(u.id, "activity")}
-                        className="self-center text-emerald-400 hover:text-emerald-300"
-                      >
-                        Full page
-                      </Link>
                     </div>
                   </td>
                 </tr>

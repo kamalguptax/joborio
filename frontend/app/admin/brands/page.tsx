@@ -25,6 +25,7 @@ import { toast } from "@/components/ui/Toast";
 import { formatMoney } from "@/lib/money";
 import { adminPath } from "@/lib/adminNav";
 import { isValidGstin, isValidPan } from "@/lib/validation";
+import AdminExportButtons from "@/components/admin/AdminExportButtons";
 
 type Detail =
   | { kind: "brand"; employerId: number }
@@ -231,6 +232,36 @@ export default function AdminBrandsPage() {
         description="Onboard brands, fund wallets, and open each brand dashboard with campaigns and conversions."
         actions={
           <>
+            <AdminExportButtons
+              filename="brands"
+              columns={[
+                { key: "id", label: "User ID", value: (r) => r.id },
+                { key: "name", label: "Name", value: (r) => r.name },
+                { key: "email", label: "Email", value: (r) => r.email },
+                {
+                  key: "company",
+                  label: "Company",
+                  value: (r) => r.employer?.company_name ?? "",
+                },
+                {
+                  key: "balance",
+                  label: "Prepaid USD",
+                  value: (r) =>
+                    Number(r.employer?.prepaid_balance_usd ?? 0),
+                },
+                {
+                  key: "active",
+                  label: "Active",
+                  value: (r) => r.is_active,
+                },
+                {
+                  key: "created",
+                  label: "Joined",
+                  value: (r) => r.created_at ?? "",
+                },
+              ]}
+              rows={users}
+            />
             <AdminLinkButton
               href={adminPath("/admin/campaigns/?launch=1")}
               variant="secondary"

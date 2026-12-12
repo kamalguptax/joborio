@@ -16,6 +16,7 @@ import {
   AdminStatCard,
   AdminTableWrap,
 } from "@/components/admin/admin-ui";
+import AdminExportButtons from "@/components/admin/AdminExportButtons";
 import { adminPath } from "@/lib/adminNav";
 import { formatMoney } from "@/lib/money";
 import { PageSkeleton } from "@/components/ui/Skeleton";
@@ -87,6 +88,47 @@ export default function AdminLedgerPage() {
         description="Row-level creator earnings: gross, platform fee, net, and payout state. Separate from the campaign earnings rollup."
         actions={
           <>
+            <AdminExportButtons
+              filename="earning-ledger"
+              columns={[
+                { key: "id", label: "ID", value: (r) => r.id },
+                {
+                  key: "creator",
+                  label: "Creator",
+                  value: (r) =>
+                    r.creator?.handle
+                      ? `@${r.creator.handle}`
+                      : r.creator?.name || "",
+                },
+                {
+                  key: "type",
+                  label: "Type",
+                  value: (r) => r.earning_type ?? "",
+                },
+                { key: "state", label: "State", value: (r) => r.state ?? "" },
+                {
+                  key: "gross",
+                  label: "Gross USD",
+                  value: (r) => Number(r.gross_usd ?? 0),
+                },
+                {
+                  key: "fee",
+                  label: "Fee USD",
+                  value: (r) => Number(r.platform_fee_usd ?? 0),
+                },
+                {
+                  key: "net",
+                  label: "Net USD",
+                  value: (r) => Number(r.net_usd ?? 0),
+                },
+                {
+                  key: "created",
+                  label: "Created",
+                  value: (r) => r.created_at ?? "",
+                },
+              ]}
+              rows={items}
+            />
             <AdminLinkButton href={adminPath("/admin/campaign-earnings")}>
               Campaign earnings
             </AdminLinkButton>

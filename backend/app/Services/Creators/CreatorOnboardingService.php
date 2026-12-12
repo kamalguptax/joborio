@@ -61,13 +61,20 @@ class CreatorOnboardingService
             $handle = $base.'-'.$user->id.($n > 0 ? '-'.$n : '');
         }
 
-        $creator = Creator::create([
+        $create = [
             'user_id' => $user->id,
             'handle' => $handle,
             'trust_tier' => 'nano',
             'referral_code' => $this->uniqueReferralCode(),
             'audience_countries' => [],
-        ]);
+        ];
+        if (Schema::hasColumn('creators', 'approval_status')) {
+            // Draft accounts stay off the admin approval queue until the
+            // creator finishes a full profile (bio, socials, niches).
+            $create['approval_status'] = 'incomplete';
+        }
+
+        $creator = Creator::create($create);
 
         if (Role::query()->where('name', 'creator')->where('guard_name', 'web')->exists()
             && ! $user->hasRole('creator')) {
@@ -101,9 +108,6 @@ class CreatorOnboardingService
                 'audience_size_estimate' => $data['audience_size_estimate'] ?? $existing->audience_size_estimate,
                 'onboarding_completed_at' => $existing->onboarding_completed_at ?? now(),
             ];
-            if (Schema::hasColumn('creators', 'approval_status') && ! $existing->isApproved()) {
-                $payload['approval_status'] = 'pending';
-            }
             $existing->fill($payload)->save();
 
             if (! empty($data['niche_ids'])) {
@@ -124,6 +128,9 @@ class CreatorOnboardingService
                     $data['referral_code'] ?? $existing->pending_referral_code ?? null,
                 );
 
+            $existing = $existing->fresh(['niches']);
+            $existing?->syncApprovalQueueStatus();
+
             return $existing->fresh(['niches']);
         }
 
@@ -140,7 +147,7 @@ class CreatorOnboardingService
             'onboarding_completed_at' => now(),
         ];
         if (Schema::hasColumn('creators', 'approval_status')) {
-            $create['approval_status'] = 'pending';
+            $create['approval_status'] = 'incomplete';
         }
 
         $creator = Creator::create($create);
@@ -160,6 +167,9 @@ class CreatorOnboardingService
         $user->assignRole('creator');
 
         $this->syncMatchedListings($creator);
+
+        $creator = $creator->fresh(['niches']);
+        $creator?->syncApprovalQueueStatus();
 
         return $creator->fresh(['niches']);
     }
@@ -189,9 +199,6 @@ class CreatorOnboardingService
             'audience_size_estimate' => $data['audience_size_estimate'] ?? $creator->audience_size_estimate,
             'onboarding_completed_at' => now(),
         ];
-        if (Schema::hasColumn('creators', 'approval_status') && ! $creator->isApproved()) {
-            $payload['approval_status'] = 'pending';
-        }
 
         $creator->fill($payload)->save();
 
@@ -202,6 +209,9 @@ class CreatorOnboardingService
         $this->storePromoteTypes($creator, $data['promote_job_types'] ?? null);
 
         $this->syncMatchedListings($creator);
+
+        $creator = $creator->fresh(['niches']);
+        $creator?->syncApprovalQueueStatus();
 
         return $creator->fresh(['niches']);
     }
@@ -256,6 +266,9 @@ class CreatorOnboardingService
         $creator->save();
 
         $this->syncMatchedListings($creator);
+
+        $creator = $creator->fresh(['niches']);
+        $creator?->syncApprovalQueueStatus();
 
         return $creator->fresh(['niches']);
     }

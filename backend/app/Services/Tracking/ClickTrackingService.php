@@ -9,6 +9,7 @@ use App\Models\Listing;
 use App\Models\TrackingToken;
 use App\Services\Earnings\EarningLedgerService;
 use App\Services\Fraud\FraudDetectionService;
+use App\Services\Geo\IpGeoService;
 use App\Services\Platform\PlatformSettingsService;
 use App\Support\ClickContext;
 use Illuminate\Http\Request;
@@ -21,6 +22,7 @@ class ClickTrackingService
         private FraudDetectionService $fraud,
         private EarningLedgerService $earnings,
         private \App\Services\Programs\ProgramBudgetService $programBudget,
+        private IpGeoService $ipGeo,
     ) {}
 
     public function getOrCreateToken(Creator $creator, Listing $listing): TrackingToken
@@ -63,8 +65,12 @@ class ClickTrackingService
 
         $ip = ClickContext::ip($request);
         $fingerprint = $this->deviceFingerprint($request);
-        $geo = $request->header('CF-IPCountry') ?? $request->header('X-Geo-Country');
         $coords = $this->clientCoordinates($request);
+        $located = $this->ipGeo->locateRequest($request, $ip);
+        $geoCountry = $located['country'];
+        $lat = $coords['lat'] ?? $located['lat'];
+        $lng = $coords['lng'] ?? $located['lng'];
+        $city = $coords['city'] ?? $located['city'];
 
         $isDuplicate = $this->clickIsDuplicate($token, $ip, $fingerprint);
 
@@ -75,10 +81,10 @@ class ClickTrackingService
             'event_type' => 'click',
             'ip_address' => $ip,
             'device_fingerprint' => $fingerprint,
-            'geo_country' => $geo ? strtoupper(substr($geo, 0, 2)) : null,
-            'latitude' => $coords['lat'],
-            'longitude' => $coords['lng'],
-            'geo_city' => $coords['city'],
+            'geo_country' => $geoCountry,
+            'latitude' => $lat,
+            'longitude' => $lng,
+            'geo_city' => $city,
             'referrer' => $request->headers->get('referer'),
             'is_counted' => false,
             'fraud_status' => 'clean',

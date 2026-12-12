@@ -20,6 +20,7 @@ import {
 import { adminPath } from "@/lib/adminNav";
 import { toast } from "@/components/ui/Toast";
 import { PageSkeleton } from "@/components/ui/Skeleton";
+import AdminExportButtons from "@/components/admin/AdminExportButtons";
 
 export default function AdminFraudPage() {
   const [data, setData] = useState<AdminFraudQueue | null>(null);
@@ -78,9 +79,53 @@ export default function AdminFraudPage() {
         title="Fraud & spam traffic"
         description="Open reviews need a decision. Spam traffic is blocked automatically and listed by creator below — click a creator to filter the event log."
         actions={
-          <AdminLinkButton href={adminPath("/admin/activity/?panel=creator_clicks")}>
-            All click activity
-          </AdminLinkButton>
+          <>
+            <AdminExportButtons
+              filename="fraud-flagged"
+              columns={[
+                { key: "id", label: "Event ID", value: (r) => r.id },
+                {
+                  key: "type",
+                  label: "Type",
+                  value: (r) => r.event_type ?? "",
+                },
+                {
+                  key: "status",
+                  label: "Fraud status",
+                  value: (r) => r.fraud_status ?? "",
+                },
+                {
+                  key: "counted",
+                  label: "Counted",
+                  value: (r) => r.is_counted,
+                },
+                {
+                  key: "creator",
+                  label: "Creator",
+                  value: (r) => r.creator?.handle ?? "",
+                },
+                {
+                  key: "job",
+                  label: "Job",
+                  value: (r) => r.listing?.title ?? "",
+                },
+                {
+                  key: "ip",
+                  label: "IP",
+                  value: (r) => r.ip_address ?? "",
+                },
+                {
+                  key: "when",
+                  label: "When",
+                  value: (r) => r.created_at ?? "",
+                },
+              ]}
+              rows={filteredFlagged}
+            />
+            <AdminLinkButton href={adminPath("/admin/activity/?panel=creator_clicks")}>
+              All click activity
+            </AdminLinkButton>
+          </>
         }
       />
 

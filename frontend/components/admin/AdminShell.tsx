@@ -27,7 +27,6 @@ import {
   Building2,
   Share2,
   Link2,
-  Upload,
   FileBarChart,
   UserCog,
   ScrollText,
@@ -38,6 +37,9 @@ import { logoutApi } from "@/lib/api/auth";
 import { clearAuthToken } from "@/lib/auth/session";
 import { Toaster } from "@/components/ui/Toast";
 import AdminNotificationBell from "@/components/admin/AdminNotificationBell";
+import AdminBreadcrumb, {
+  buildAdminBreadcrumbs,
+} from "@/components/admin/AdminBreadcrumb";
 import {
   adminNavFlat,
   adminPath,
@@ -60,7 +62,6 @@ const iconByHref: Record<string, typeof LayoutDashboard> = {
   "/admin/website-tracking": Link2,
   "/admin/activity": Activity,
   "/admin/client-api": Globe,
-  "/admin/import": Upload,
   "/admin/job-masters": SlidersHorizontal,
   "/admin/geo": MapPin,
   "/admin/payouts": Wallet,
@@ -160,6 +161,11 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     }
     return "Overview";
   }, [pathname, search]);
+
+  const breadcrumbs = useMemo(
+    () => buildAdminBreadcrumbs(pathname, search),
+    [pathname, search],
+  );
 
   const signOut = async () => {
     try {
@@ -317,7 +323,10 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           </header>
 
           <main className="flex-1 px-4 py-5 lg:px-6 lg:pb-16">
-            <div className="mx-auto max-w-[1560px]">{children}</div>
+            <div className="mx-auto max-w-[1560px]">
+              <AdminBreadcrumb items={breadcrumbs} />
+              {children}
+            </div>
           </main>
         </div>
       </div>

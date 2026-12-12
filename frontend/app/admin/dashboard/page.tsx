@@ -12,6 +12,7 @@ import {
 import { AdminAlert, AdminLinkButton } from "@/components/admin/admin-ui";
 import { PageSkeleton } from "@/components/ui/Skeleton";
 import { adminPath } from "@/lib/adminNav";
+import { adminUserPath } from "@/lib/staticExport";
 import { formatMoney } from "@/lib/money";
 
 const RANGE_OPTIONS: Array<{ id: AdminOpsRange; label: string }> = [
@@ -432,6 +433,7 @@ export default function AdminDashboardPage() {
         raw_conversions: o.raw_conversions ?? 0,
         approved: o.approved ?? 0,
         pending: o.pending ?? 0,
+        pending_amount: o.pending_amount ?? 0,
         rejected: o.rejected ?? 0,
         spam_traffic: o.spam_traffic ?? 0,
         quality_pct: o.quality_pct ?? 0,
@@ -462,6 +464,7 @@ export default function AdminDashboardPage() {
       raw_conversions: raw,
       approved: 0,
       pending: 0,
+      pending_amount: 0,
       rejected: 0,
       spam_traffic: Number(c.fraud_open ?? 0),
       quality_pct: 0,
@@ -511,9 +514,6 @@ export default function AdminDashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <AdminLinkButton href={adminPath("/admin/import")}>
-            Match a client report
-          </AdminLinkButton>
           <AdminLinkButton href={adminPath("/admin/client-api")}>
             Add client API link
           </AdminLinkButton>
@@ -649,11 +649,12 @@ export default function AdminDashboardPage() {
           tone="bad"
         />
         <Kpi
-          label="Pending"
-          value={fmt(k.pending)}
-          hint="awaiting decision"
-          href="/admin/activity"
+          label="Pending amount"
+          value={money(k.pending_amount)}
+          hint={`${fmt(k.pending)} awaiting decision`}
+          href="/admin/activity/?panel=conversions"
           sm
+          tone="warn"
         />
         <Kpi
           label="Rejected"
@@ -842,22 +843,63 @@ export default function AdminDashboardPage() {
         <section className="rounded-[10px] border border-[#182433] bg-[#070d15] p-3.5">
           <div className="mb-2.5 flex items-center justify-between gap-2">
             <h3 className="font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecf0f5]">
-              Top earners in range
+              Top 10 creators by earning
             </h3>
             <Link
-              href={adminPath("/admin/payouts")}
+              href={adminPath("/admin/users/?role=creator")}
               className="text-[12px] font-medium text-[#8bb7ec] hover:underline"
             >
               All
             </Link>
           </div>
-          <HBar
-            rows={(ops?.top_earners ?? []).map((r) => [
-              `@${r.handle}`,
-              r.amount,
-            ])}
-            format={(v) => money(v)}
-          />
+          {(ops?.top_earners ?? []).length === 0 ? (
+            <p className="text-[13px] text-[#7b8899]">No data in this range.</p>
+          ) : (
+            <ol className="flex flex-col gap-1.5">
+              {(ops?.top_earners ?? []).slice(0, 10).map((r, i) => {
+                const rank = r.rank ?? i + 1;
+                const label = r.handle
+                  ? `@${r.handle}`
+                  : r.name || (r.user_id ? `User #${r.user_id}` : "Creator");
+                const href = r.user_id
+                  ? adminUserPath(r.user_id, "payouts")
+                  : adminPath("/admin/users/?role=creator");
+                return (
+                  <li key={`${r.creator_id ?? r.handle}-${rank}`}>
+                    <Link
+                      href={href}
+                      className="flex items-center gap-2 rounded-md px-1 py-1 hover:bg-[#0b131d]"
+                    >
+                      <span
+                        className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold tabular-nums ${
+                          rank === 1
+                            ? "bg-amber-500/20 text-amber-200"
+                            : rank === 2
+                              ? "bg-slate-300/15 text-slate-200"
+                              : rank === 3
+                                ? "bg-orange-500/15 text-orange-200"
+                                : "bg-white/5 text-[#98a6b8]"
+                        }`}
+                      >
+                        {rank}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-[13px] text-[#ecf0f5]">
+                        {label}
+                        {r.name && r.handle ? (
+                          <span className="ml-1 text-[11px] text-[#7b8899]">
+                            {r.name}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="shrink-0 text-right text-[12px] font-semibold tabular-nums text-emerald-300">
+                        {money(r.amount)}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
           <h3 className="mb-2.5 mt-3.5 font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecf0f5]">
             Who gets what
           </h3>
@@ -958,14 +1000,8 @@ export default function AdminDashboardPage() {
             Latest client report
           </h3>
           <p className="m-0 text-[13px] text-[#7b8899]">
-            No client report matched yet. Upload one on{" "}
-            <Link
-              href={adminPath("/admin/import")}
-              className="text-[#8bb7ec] hover:underline"
-            >
-              Data Import
-            </Link>
-            .
+            No client report matched yet. Use Client API links or Conversions to
+            review tracked traffic.
           </p>
         </section>
       </div>

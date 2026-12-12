@@ -20,7 +20,7 @@ class OnboardingController extends Controller
     {
         $data = $request->validate([
             'handle' => ['required', 'string', 'min:3', 'max:30', 'regex:/^[a-z0-9_]+$/'],
-            'bio' => ['nullable', 'string', 'max:500'],
+            'bio' => ['required', 'string', 'min:20', 'max:500'],
             'social_links' => ['required', 'array'],
             'social_links.linkedin' => ['nullable', 'string', 'max:500'],
             'social_links.instagram' => ['nullable', 'string', 'max:500'],
@@ -30,7 +30,7 @@ class OnboardingController extends Controller
             'social_links.whatsapp' => ['nullable', 'string', 'max:500'],
             'social_links.community' => ['nullable', 'string', 'max:500'],
             'social_links.website' => ['nullable', 'string', 'max:500'],
-            'niche_ids' => ['array'],
+            'niche_ids' => ['required', 'array', 'min:1'],
             'niche_ids.*' => ['integer', 'exists:niches,id'],
             'audience_countries' => ['array'],
             'audience_countries.*' => ['string', 'size:2'],

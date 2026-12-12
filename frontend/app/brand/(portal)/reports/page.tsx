@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   createEmployerComplaint,
+  fetchEmployerComplaintTargets,
   fetchEmployerComplaints,
-  fetchEmployerPrograms,
 } from "@/lib/api/employer";
 import { ApiClientError } from "@/lib/api/client";
 import { toast } from "@/components/ui/Toast";
@@ -30,6 +30,8 @@ const ISSUE_CATEGORIES = [
   "Brand safety",
   "Wrong offer",
   "Unauthorized use of brand assets",
+  "Wrong job details",
+  "Fraudulent traffic / clicks",
   "Other",
 ];
 
@@ -48,6 +50,8 @@ const PLATFORMS = [
 type Complaint = {
   id: string;
   numeric_id: number;
+  subject_type?: string;
+  pricing_model?: string | null;
   camp: string;
   camp_name?: string;
   plat: string;
@@ -73,7 +77,9 @@ function statusPill(status: string) {
 }
 
 const emptyForm = {
+  subject_type: "campaign" as "campaign" | "job",
   campaign_id: "",
+  listing_id: "",
   cat: "",
   url: "https://",
   platform: "Telegram",
@@ -87,9 +93,12 @@ const emptyForm = {
 export default function EmployerReportsPage() {
   const [rows, setRows] = useState<Complaint[]>([]);
   const [stats, setStats] = useState<Array<{ l: string; v: number }>>([]);
-  const [programs, setPrograms] = useState<Array<{ id: number; title: string }>>(
-    [],
-  );
+  const [campaigns, setCampaigns] = useState<
+    Array<{ id: number; title: string; pricing_model?: string; label: string }>
+  >([]);
+  const [jobs, setJobs] = useState<
+    Array<{ id: number; title: string; label: string }>
+  >([]);
   const [sel, setSel] = useState<Complaint | null>(null);
   const [modal, setModal] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -98,20 +107,22 @@ export default function EmployerReportsPage() {
 
   const load = useCallback(() => {
     setLoading(true);
-    Promise.all([fetchEmployerComplaints(), fetchEmployerPrograms()])
-      .then(([c, p]) => {
+    Promise.all([fetchEmployerComplaints(), fetchEmployerComplaintTargets()])
+      .then(([c, t]) => {
         setStats(c.stats ?? []);
         setRows((c.complaints as Complaint[]) ?? []);
-        const list = (p ?? []).map((x) => ({
-          id: Number(x.id),
-          title: String(x.title ?? "Campaign"),
-        }));
-        setPrograms(list);
-        setForm((prev) =>
-          prev.campaign_id || !list[0]
+        setCampaigns(t.campaigns ?? []);
+        setJobs(t.jobs ?? []);
+        setForm((prev) => {
+          if (prev.subject_type === "job") {
+            return prev.listing_id || !t.jobs?.[0]
+              ? prev
+              : { ...prev, listing_id: String(t.jobs[0].id) };
+          }
+          return prev.campaign_id || !t.campaigns?.[0]
             ? prev
-            : { ...prev, campaign_id: String(list[0].id) },
-        );
+            : { ...prev, campaign_id: String(t.campaigns[0].id) };
+        });
       })
       .catch(() => toast.error("Could not load complaints."))
       .finally(() => setLoading(false));
@@ -131,16 +142,21 @@ export default function EmployerReportsPage() {
   };
 
   const submitReport = async () => {
-    if (!form.campaign_id) {
-      toast.error("Select a related campaign.");
+    if (form.subject_type === "campaign" && !form.campaign_id) {
+      toast.error("Select a PPC or PPE campaign.");
+      return;
+    }
+    if (form.subject_type === "job" && !form.listing_id) {
+      toast.error("Select a job to report.");
       return;
     }
     if (!form.cat) {
       toast.error("Select an issue category.");
       return;
     }
-    if (!form.url.startsWith("https://") || form.url.length < 12) {
-      toast.error("Enter a valid promotional post URL (https://).");
+    const url = form.url.trim();
+    if (url && url !== "https://" && (!url.startsWith("https://") || url.length < 12)) {
+      toast.error("Enter a valid URL (https://) or leave blank for jobs.");
       return;
     }
     if (!form.date) {
@@ -155,9 +171,13 @@ export default function EmployerReportsPage() {
     setBusy(true);
     try {
       const res = await createEmployerComplaint({
-        campaign_id: Number(form.campaign_id),
+        subject_type: form.subject_type,
+        campaign_id:
+          form.subject_type === "campaign" ? Number(form.campaign_id) : undefined,
+        listing_id:
+          form.subject_type === "job" ? Number(form.listing_id) : undefined,
         platform: form.platform,
-        post_url: form.url.trim(),
+        post_url: url && url !== "https://" ? url : undefined,
         category: form.cat,
         urgency: form.urgency,
         description: form.desc.trim(),
@@ -169,7 +189,8 @@ export default function EmployerReportsPage() {
       setModal(false);
       setForm({
         ...emptyForm,
-        campaign_id: programs[0] ? String(programs[0].id) : "",
+        campaign_id: campaigns[0] ? String(campaigns[0].id) : "",
+        listing_id: jobs[0] ? String(jobs[0].id) : "",
       });
       load();
       setSel(res.complaint as Complaint);
@@ -188,8 +209,8 @@ export default function EmployerReportsPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="mt-1 text-sm text-slate-500">
-            Report a post to Upclift. Upclift investigates and handles all
-            partner communication. You never contact partners directly.
+            Report a job or PPC/PPE campaign issue to Upclift. Upclift
+            investigates and handles partner communication.
           </p>
         </div>
         <button
@@ -197,7 +218,7 @@ export default function EmployerReportsPage() {
           onClick={() => setModal(true)}
           className="rounded-full bg-violet-600 px-4 py-2 text-sm font-bold text-white"
         >
-          Report promotional content
+          Report job or campaign
         </button>
       </div>
 
@@ -220,7 +241,7 @@ export default function EmployerReportsPage() {
           <p className="p-5 text-sm text-slate-500">Loading…</p>
         ) : rows.length === 0 ? (
           <p className="p-5 text-sm text-slate-500">
-            No complaints yet. Use Report promotional content to file one.
+            No reports yet. Use Report job or campaign to file one.
           </p>
         ) : (
           <table className="min-w-full text-left text-sm">
@@ -228,7 +249,8 @@ export default function EmployerReportsPage() {
               <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-400">
                 {[
                   "Complaint",
-                  "Campaign",
+                  "Subject",
+                  "Type",
                   "Platform",
                   "Issue",
                   "Submitted",
@@ -247,7 +269,14 @@ export default function EmployerReportsPage() {
               {rows.map((c) => (
                 <tr key={c.id} className="border-b border-slate-100">
                   <td className="px-3 py-3 font-mono text-xs">{c.id}</td>
-                  <td className="px-3 py-3 font-mono text-xs">{c.camp}</td>
+                  <td className="px-3 py-3">
+                    <div className="font-medium">{c.camp_name || c.camp}</div>
+                    <div className="font-mono text-[11px] text-slate-400">{c.camp}</div>
+                  </td>
+                  <td className="px-3 py-3 text-xs uppercase text-slate-500">
+                    {c.subject_type || "campaign"}
+                    {c.pricing_model ? ` · ${c.pricing_model}` : ""}
+                  </td>
                   <td className="px-3 py-3">{c.plat}</td>
                   <td className="px-3 py-3">{c.cat}</td>
                   <td className="px-3 py-3">{c.date}</td>
@@ -297,7 +326,8 @@ export default function EmployerReportsPage() {
           </div>
           <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
             {[
-              ["Campaign", sel.camp_name ? `${sel.camp} · ${sel.camp_name}` : sel.camp],
+              ["Subject", sel.camp_name ? `${sel.camp} · ${sel.camp_name}` : sel.camp],
+              ["Type", `${sel.subject_type || "campaign"}${sel.pricing_model ? ` · ${sel.pricing_model}` : ""}`],
               ["Issue", sel.cat],
               ["Reported post", sel.post_url || "—"],
               ["Platform", sel.plat],
@@ -362,7 +392,7 @@ export default function EmployerReportsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4">
           <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
             <h2 className="text-xl font-bold text-[#041b55]">
-              Report promotional content
+              Report job or PPC/PPE campaign
             </h2>
             <p className="mt-1 text-sm text-slate-500">
               Upclift will investigate and handle all partner communication. You
@@ -371,22 +401,59 @@ export default function EmployerReportsPage() {
 
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <label className="block text-sm font-semibold text-[#041b55]">
-                Related campaign
+                What are you reporting?
                 <select
                   className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-normal outline-none focus:border-violet-400"
-                  value={form.campaign_id}
+                  value={form.subject_type}
                   onChange={(e) =>
-                    setForm((p) => ({ ...p, campaign_id: e.target.value }))
+                    setForm((p) => ({
+                      ...p,
+                      subject_type: e.target.value as "campaign" | "job",
+                    }))
                   }
                 >
-                  <option value="">Select…</option>
-                  {programs.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      JO-C-{p.id} {p.title}
-                    </option>
-                  ))}
+                  <option value="campaign">PPC / PPE campaign</option>
+                  <option value="job">Job listing</option>
                 </select>
               </label>
+
+              {form.subject_type === "campaign" ? (
+                <label className="block text-sm font-semibold text-[#041b55]">
+                  PPC / PPE campaign
+                  <select
+                    className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-normal outline-none focus:border-violet-400"
+                    value={form.campaign_id}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, campaign_id: e.target.value }))
+                    }
+                  >
+                    <option value="">Select…</option>
+                    {campaigns.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.label || `JO-C-${p.id} ${p.title}`}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <label className="block text-sm font-semibold text-[#041b55]">
+                  Job
+                  <select
+                    className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-normal outline-none focus:border-violet-400"
+                    value={form.listing_id}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, listing_id: e.target.value }))
+                    }
+                  >
+                    <option value="">Select…</option>
+                    {jobs.map((j) => (
+                      <option key={j.id} value={j.id}>
+                        {j.label || j.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
 
               <label className="block text-sm font-semibold text-[#041b55]">
                 Issue category
