@@ -128,7 +128,13 @@ export function registerPublisher(input: {
   captcha_id: string;
   captcha_answer: string;
 }) {
-  return apiFetch<PublisherAuthPayload>("/api/v1/auth/publisher/register", {
+  return apiFetch<{
+    verification_required: boolean;
+    email: string;
+    message: string;
+    otp_sent?: boolean;
+    debug_otp?: string | null;
+  }>("/api/v1/auth/publisher/register", {
     method: "POST",
     body: JSON.stringify(input),
   });

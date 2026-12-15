@@ -134,17 +134,17 @@ class WithdrawalController extends Controller
 
         return match ($method) {
             'upi' => [
-                'holder_name' => $data['holder_name'] ?: $creator->payout_holder_name,
-                'upi_id' => $data['upi_id'] ?: $creator->payout_upi_id,
+                'holder_name' => ($data['holder_name'] ?? null) ?: $creator->payout_holder_name,
+                'upi_id' => ($data['upi_id'] ?? null) ?: $creator->payout_upi_id,
             ],
             'paypal' => [
-                'paypal_email' => $data['paypal_email'] ?: $creator->payout_paypal_email,
+                'paypal_email' => ($data['paypal_email'] ?? null) ?: $creator->payout_paypal_email,
             ],
             'bank_transfer' => [
-                'holder_name' => $data['holder_name'] ?: $creator->payout_holder_name,
-                'bank_name' => $data['bank_name'] ?: $creator->payout_bank_name,
-                'account_number' => $data['account_number'] ?: $creator->payout_account_number,
-                'ifsc' => isset($data['ifsc'])
+                'holder_name' => ($data['holder_name'] ?? null) ?: $creator->payout_holder_name,
+                'bank_name' => ($data['bank_name'] ?? null) ?: $creator->payout_bank_name,
+                'account_number' => ($data['account_number'] ?? null) ?: $creator->payout_account_number,
+                'ifsc' => ! empty($data['ifsc'])
                     ? strtoupper((string) $data['ifsc'])
                     : ($creator->payout_ifsc ? strtoupper((string) $creator->payout_ifsc) : null),
             ],

@@ -21,6 +21,7 @@ import {
   AdminPill,
 } from "@/components/admin/AdminDetailDrawer";
 import { AdminButton } from "@/components/admin/admin-ui";
+import UserDataModal, { type UserDataSpec } from "@/components/admin/UserDataModal";
 
 export default function AdminPublisherDetail({
   publisher,
@@ -31,6 +32,8 @@ export default function AdminPublisherDetail({
 }) {
   const [comms, setComms] = useState<AdminCommunityRow[]>([]);
   const [busy, setBusy] = useState(false);
+  const [dataSpec, setDataSpec] = useState<UserDataSpec | null>(null);
+  const ownerId = publisher.owner?.id ?? null;
 
   useEffect(() => {
     adminListCommunities({ publisher_id: publisher.id, limit: 20 })
@@ -68,15 +71,28 @@ export default function AdminPublisherDetail({
           {
             label: "Communities",
             value: publisher.communities_count ?? comms.length,
+            onClick: () =>
+              setDataSpec({ kind: "communities", title: "Communities", publisherId: publisher.id }),
           },
-          { label: "Members", value: publisher.members_count ?? 0 },
+          {
+            label: "Members",
+            value: publisher.members_count ?? 0,
+            onClick: () =>
+              setDataSpec({ kind: "communities", title: "Members by community", publisherId: publisher.id }),
+          },
           {
             label: "Payable",
             value: formatMoney(Number(publisher.payable_usd) || 0),
+            onClick: ownerId
+              ? () => setDataSpec({ kind: "earnings", title: "Payable earnings", status: "payable" })
+              : undefined,
           },
           {
             label: "Lifetime",
             value: formatMoney(Number(publisher.lifetime_net_usd) || 0),
+            onClick: ownerId
+              ? () => setDataSpec({ kind: "earnings", title: "Lifetime earnings" })
+              : undefined,
           },
         ]}
       />
@@ -132,7 +148,7 @@ export default function AdminPublisherDetail({
 
       <AdminDrawerSection title="Network">
         {comms.length === 0 ? (
-          <p className="text-[13px] text-[#7b8899]">No communities yet.</p>
+          <p className="text-[13px] text-[#8e8ca3]">No communities yet.</p>
         ) : (
           comms.map((c) => (
             <AdminDrawerRow
@@ -145,18 +161,20 @@ export default function AdminPublisherDetail({
         )}
       </AdminDrawerSection>
 
+      <UserDataModal spec={dataSpec} userId={ownerId} onClose={() => setDataSpec(null)} />
+
       <AdminDrawerActions>
         {publisher.status !== "activated" && publisher.status !== "rejected" ? (
-          <AdminButton variant="primary" disabled={busy} onClick={activate}>
-            {busy ? "Activating…" : "Activate publisher"}
-          </AdminButton>
+          publisher.onboarding_completed === false ? (
+            <p className="text-xs text-zinc-500">
+              Onboarding not finished yet. This publisher can be approved once it is completed.
+            </p>
+          ) : (
+            <AdminButton variant="primary" disabled={busy} onClick={activate}>
+              {busy ? "Activating…" : "Activate publisher"}
+            </AdminButton>
+          )
         ) : null}
-        <Link
-          href={adminPath("/admin/communities")}
-          className="inline-flex items-center rounded-lg border border-[#24303f] bg-[#101925] px-3.5 py-2 text-sm font-semibold text-[#8bb7ec] hover:border-[#5a3217]"
-        >
-          Communities
-        </Link>
       </AdminDrawerActions>
     </>
   );

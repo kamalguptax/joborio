@@ -380,6 +380,7 @@ class CommunityController extends Controller
             'program_ids.*' => ['integer', 'exists:programs,id'],
             'xml_job_refs' => ['nullable', 'array', 'max:500'],
             'xml_job_refs.*' => ['string', 'max:191'],
+            'allow_empty_campaigns' => ['nullable', 'boolean'],
         ]);
 
         $managerId = $this->resolveManagerId($publisher->id, $data['manager_user_id'] ?? null);
@@ -396,7 +397,7 @@ class CommunityController extends Controller
             $categoryList,
             $this->normalizeXmlJobRefs($data['xml_job_refs'] ?? []),
         );
-        if ($programIds === [] && $xmlJobRefs === []) {
+        if ($programIds === [] && $xmlJobRefs === [] && empty($data['allow_empty_campaigns'])) {
             return $this->error(
                 'VALIDATION_ERROR',
                 'Pick at least one campaign/job, or choose niches that match live feed jobs.',

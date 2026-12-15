@@ -409,6 +409,8 @@ export type AdminPayoutTxSummary = {
 
 export function adminPayoutTransactions(params?: {
   view?: "users";
+  /** Pricing model filter: ppc | ppr | ppl | ppa | ppe */
+  model?: "ppc" | "ppr" | "ppl" | "ppa" | "ppe" | string;
   page?: number;
   user_id?: number;
   search?: string;
@@ -419,6 +421,7 @@ export function adminPayoutTransactions(params?: {
 }) {
   const q = new URLSearchParams();
   if (params?.view) q.set("view", params.view);
+  if (params?.model) q.set("model", params.model);
   if (params?.page) q.set("page", String(params.page));
   if (params?.user_id) q.set("user_id", String(params.user_id));
   if (params?.search) q.set("search", params.search);
@@ -450,6 +453,32 @@ export const CAMPAIGN_TYPES = [
 
 export type CampaignTypeId = (typeof CAMPAIGN_TYPES)[number]["id"];
 
+export type AdminCountryCampaignSummary = {
+  /** ISO country code, or ALL for campaigns with no country set (worldwide). */
+  code: string;
+  total: number;
+  running: number;
+  paused: number;
+  other: number;
+  budget_total_usd: number;
+  budget_spent_usd: number;
+  campaigns: Array<{
+    id: number;
+    title: string;
+    status: string;
+    pricing_model?: string | null;
+    brand?: string | null;
+  }>;
+};
+
+export function adminProgramCountrySummary() {
+  return apiFetch<{
+    countries: AdminCountryCampaignSummary[];
+    running_total: number;
+    campaigns_total: number;
+  }>("/api/v1/admin/programs/countries", { auth: true });
+}
+
 export function adminListPrograms(
   pageOrParams:
     | number
@@ -461,6 +490,9 @@ export function adminListPrograms(
         company?: string;
         category?: string;
         search?: string;
+        /** 2-letter country code, or ALL for worldwide campaigns. */
+        country?: string;
+        status?: string;
       } = 1,
   promotionType?: string,
 ) {
@@ -475,6 +507,8 @@ export function adminListPrograms(
   if (params.company) q.set("company", params.company);
   if (params.category) q.set("category", params.category);
   if (params.search) q.set("search", params.search);
+  if (params.country) q.set("country", params.country);
+  if (params.status) q.set("status", params.status);
   return apiFetchWithMeta<Array<Record<string, unknown>>>(
     `/api/v1/admin/programs?${q}`,
     { auth: true },
@@ -521,8 +555,38 @@ export function adminCreateProgram(body: {
   });
 }
 
+/** Numbers shown in the campaign detail drawer (traffic, results, money). */
+export type AdminProgramStats = {
+  creators_joined: number;
+  publishers_assigned: number;
+  communities_assigned: number;
+  events: Array<{ type: string; total: number; counted: number; flagged: number }>;
+  registrations: Record<string, number>;
+  applications: Record<string, number>;
+  post_promote: Record<string, number>;
+  earnings: {
+    count: number;
+    gross_usd: number;
+    platform_fee_usd: number;
+    net_usd: number;
+    pending_usd: number;
+    approved_usd: number;
+    payable_usd: number;
+    paid_usd: number;
+  } | null;
+  top_creators: Array<{
+    creator_id: number;
+    handle: string;
+    results: number;
+    net_usd: number;
+  }>;
+};
+
 export function adminGetProgram(programId: number) {
-  return apiFetch<{ program: Record<string, unknown> }>(
+  return apiFetch<{
+    program: Record<string, unknown>;
+    stats?: AdminProgramStats;
+  }>(
     `/api/v1/admin/programs/${programId}`,
     { auth: true },
   );
@@ -826,6 +890,7 @@ export type AdminOpsSnapshot = {
   kpis: {
     clicks: number;
     unique_clicks: number;
+    duplicate_clicks?: number;
     unique_pct: number;
     raw_conversions: number;
     approved: number;
@@ -843,6 +908,8 @@ export type AdminOpsSnapshot = {
     cost_per_approved: number | null;
   };
   days: AdminOpsDay[];
+  /** Per-day numbers behind each KPI card sparkline. */
+  kpi_days?: Array<{ date: string; label: string } & Record<string, number | string>>;
   by_category: Array<{ label: string; amount: number }>;
   top_earners: Array<{
     rank?: number;
@@ -1010,7 +1077,10 @@ export type AdminAlerts = {
 };
 
 export function adminAlerts() {
-  return apiFetch<AdminAlerts>("/api/v1/admin/alerts", { auth: true });
+  return apiFetch<AdminAlerts>(`/api/v1/admin/alerts?_=${Date.now()}`, {
+    auth: true,
+    cache: "no-store",
+  });
 }
 
 export type TrackedWebsiteRow = {
@@ -1079,6 +1149,9 @@ export type AdminUserRow = {
   is_active: boolean;
   created_at: string;
   public_code?: string;
+  /** Set when the last warning before disabling was sent. */
+  final_warning_sent_at?: string | null;
+  final_warning_reason?: string | null;
   /** Global creator rank by lifetime net earnings (creators list). */
   earnings_rank?: number | null;
   /** Lifetime net earnings USD (creators list). */
@@ -1105,6 +1178,8 @@ export type AdminUserRow = {
     country_code?: string | null;
     entity_region?: string | null;
     prepaid_balance_usd?: number | string | null;
+    /** Brand logo URL (uploaded logo). Null when none uploaded. */
+    logo_url?: string | null;
     job_preferences?: {
       countries?: string[];
       niche_ids?: number[];
@@ -1157,11 +1232,93 @@ export function adminBulkApproveUsers(userIds: number[]) {
   });
 }
 
+export type AdminPublisherProfile = {
+  id: number;
+  code?: string | null;
+  username?: string | null;
+  display_name?: string | null;
+  country_code?: string | null;
+  network_type?: string | null;
+  social_url?: string | null;
+  website_url?: string | null;
+  integration_preference?: string | null;
+  status?: string | null;
+  email_verified_at?: string | null;
+  onboarding_completed_at?: string | null;
+  activated_at?: string | null;
+  review_notes?: string | null;
+  payout_method?: string | null;
+  commission_percent?: number | null;
+  communities_count?: number;
+  members_count?: number;
+  assignments_count?: number;
+};
+
+export type AdminPublisherRecord = {
+  id: number;
+  title: string;
+  detail: string;
+  status: string;
+  amount_usd: number | null;
+  created_at: string | null;
+};
+
+/** One page of a publisher's activity / campaigns / earnings / payouts. */
+export function adminPublisherRecords(
+  userId: number,
+  params: { kind: "activity" | "assignments" | "ledger" | "withdrawals"; page?: number; per_page?: number },
+) {
+  const q = new URLSearchParams({ kind: params.kind });
+  if (params.page) q.set("page", String(params.page));
+  if (params.per_page) q.set("per_page", String(params.per_page));
+  return apiFetchWithMeta<AdminPublisherRecord[]>(
+    `/api/v1/admin/users/${userId}/publisher-records?${q}`,
+    { auth: true },
+  );
+}
+
+export type AdminUserClickCountries = {
+  kind: "creator" | "publisher" | "none";
+  days: number;
+  total_clicks: number;
+  countries_count: number;
+  countries: Array<{
+    country_code: string;
+    country_name: string;
+    clicks: number;
+    counted: number;
+    percent: number;
+  }>;
+  note?: string | null;
+};
+
+/** Countries a creator's / publisher's clicks come from (days 0 = all time). */
+export function adminUserClickCountries(userId: number, days: number) {
+  return apiFetch<AdminUserClickCountries>(
+    `/api/v1/admin/users/${userId}/click-countries?days=${days}`,
+    { auth: true },
+  );
+}
+
 export function adminGetUser(id: number) {
   return apiFetch<{
     user: AdminUserRow & Record<string, unknown>;
+    /** Set for publisher accounts (they have no creator profile). */
+    publisher?: AdminPublisherProfile | null;
     recent_attribution_events: Array<Record<string, unknown>>;
     ppr_registrations: Array<Record<string, unknown>>;
+    models_summary?: Record<
+      "ppc" | "ppr" | "ppl" | "ppa" | "ppe",
+      {
+        records: number;
+        ledger_count: number;
+        net_usd: number;
+        pending_usd: number;
+        approved_usd: number;
+        payable_usd: number;
+        paid_usd: number;
+      }
+    > | null;
     activity_summary?: {
       clicks_total: number;
       clicks_counted: number;
@@ -1218,19 +1375,94 @@ export function adminDeleteUser(id: number, body: { force?: boolean; reason?: st
   });
 }
 
+/** Last warning (email + in-app notification) before an account is disabled. */
+export type AdminRiskReason = {
+  code: string;
+  label: string;
+  detail: string;
+  points: number;
+  /** Plain-English version that is safe to show to the user. */
+  user_text?: string;
+};
+
+export type AdminRiskAccount = {
+  kind: "creator" | "publisher";
+  user_id: number;
+  entity_id: number;
+  label: string;
+  code?: string | null;
+  name: string;
+  email: string;
+  is_active: boolean;
+  risk_score: number;
+  level: "high" | "medium" | "low";
+  reasons: AdminRiskReason[];
+  stats: Record<string, number | string | null>;
+  final_warning_sent_at: string | null;
+};
+
+export type AdminRiskAccounts = {
+  items: AdminRiskAccount[];
+  counts: { high: number; medium: number; low: number };
+  days: number;
+};
+
+/** Creators / publishers whose traffic looks like misuse, with the reasons. */
+export function adminRiskAccounts(params: {
+  type?: "all" | "creator" | "publisher";
+  days?: number;
+  level?: "all" | "high" | "medium" | "low";
+  includeDisabled?: boolean;
+}) {
+  const q = new URLSearchParams();
+  if (params.type) q.set("type", params.type);
+  if (params.days) q.set("days", String(params.days));
+  if (params.level && params.level !== "all") q.set("level", params.level);
+  if (params.includeDisabled) q.set("include_disabled", "1");
+  return apiFetch<AdminRiskAccounts>(`/api/v1/admin/risk-accounts?${q.toString()}`, {
+    auth: true,
+  });
+}
+
+export function adminSendFinalWarning(id: number, reason: string) {
+  return apiFetch<{
+    message: string;
+    id: number;
+    final_warning_sent_at: string | null;
+    can_disable_after: string | null;
+  }>(`/api/v1/admin/users/${id}/final-warning`, {
+    method: "POST",
+    auth: true,
+    body: JSON.stringify({ reason }),
+  });
+}
+
 export function adminUpdateUser(
   id: number,
   body: {
     is_active?: boolean;
     name?: string;
-    creator_approval_status?: "pending" | "approved" | "rejected";
+    creator_approval_status?: "incomplete" | "pending" | "approved" | "rejected";
     reason?: string | null;
+    publisher?: {
+      display_name?: string | null;
+      country_code?: string | null;
+      network_type?: string | null;
+      social_url?: string | null;
+      website_url?: string | null;
+      integration_preference?: string | null;
+    };
     creator?: {
       handle?: string;
       bio?: string | null;
       trust_tier?: string | null;
       accent_color?: string | null;
       audience_size_estimate?: number | null;
+      location?: string | null;
+      location_country_code?: string | null;
+      goals?: string[];
+      audience_countries?: string[];
+      prefer_remote?: boolean;
       social_links?: Record<string, string | null | undefined> | null;
     };
   },
@@ -1243,7 +1475,9 @@ export function adminUpdateUser(
 }
 
 export function adminActivity(params?: {
-  type?: "clicks" | "signups";
+  type?: "clicks" | "signups" | "model";
+  /** With type "model": ppc | ppr | ppl | ppa | ppe. */
+  model?: string;
   view?:
     | "users"
     | "jobs"
@@ -1520,20 +1754,63 @@ export type AdminPublisherRow = {
   payable_usd?: number;
   paid_usd?: number;
   lifetime_net_usd?: number;
-  owner?: { id: number; name?: string | null; email?: string | null } | null;
+  owner?: {
+    id: number;
+    name?: string | null;
+    email?: string | null;
+    is_active?: boolean;
+    final_warning_sent_at?: string | null;
+  } | null;
   created_at?: string | null;
   activated_at?: string | null;
+  /** False while the publisher has not finished onboarding (not in the approval queue yet). */
+  onboarding_completed?: boolean;
+  onboarding_completed_at?: string | null;
+  is_active?: boolean;
+  earnings_rank?: number | null;
+  earnings_month_usd?: number;
+  earnings_week_usd?: number;
+  earnings_today_usd?: number;
+  earnings_yesterday_usd?: number;
+  clicks_today?: number;
+  clicks_total?: number;
 };
 
-export function adminListPublishers(status = "all", search?: string) {
+export function adminListPublishersPage(
+  status = "all",
+  search?: string,
+  isActive?: "" | "1" | "0",
+  paging?: { page?: number; per_page?: number; sort?: string },
+) {
   const q = new URLSearchParams();
   if (status && status !== "all") q.set("status", status);
   if (search?.trim()) q.set("search", search.trim());
+  if (isActive) q.set("is_active", isActive);
+  if (paging?.page) q.set("page", String(paging.page));
+  if (paging?.per_page) q.set("per_page", String(paging.per_page));
+  if (paging?.sort) q.set("sort", paging.sort);
   const query = q.toString();
-  return apiFetch<{ publishers: AdminPublisherRow[]; total?: number }>(
+  return apiFetch<{ publishers: AdminPublisherRow[]; total?: number; last_page?: number }>(
     `/api/v1/admin/publishers${query ? `?${query}` : ""}`,
     { auth: true },
-  ).then((d) => d.publishers);
+  );
+}
+
+export function adminListPublishers(status = "all", search?: string) {
+  return adminListPublishersPage(status, search).then((d) => d.publishers);
+}
+
+export function adminBulkActivatePublishers(publisherIds: number[]) {
+  return apiFetch<{
+    approved: number;
+    skipped: number;
+    requested: number;
+    message?: string;
+  }>("/api/v1/admin/publishers/bulk-activate", {
+    method: "POST",
+    auth: true,
+    body: JSON.stringify({ publisher_ids: publisherIds }),
+  });
 }
 
 export type AdminCommunityRow = {
@@ -1619,6 +1896,12 @@ export type AdminBrandDetail = {
     business_email?: string | null;
     phone?: string | null;
     primary_contact?: string | null;
+    gst_number?: string | null;
+    pan_number?: string | null;
+    tax_id?: string | null;
+    billing_address?: string | null;
+    /** Uploaded brand logo URL (falls back to the account photo). */
+    logo_url?: string | null;
     prepaid_balance_usd?: number | string | null;
     verified_at?: string | null;
     created_at?: string;
@@ -1667,6 +1950,7 @@ export type AdminBrandDetail = {
 };
 
 export type AdminBrandListItem = {
+  country_code?: string | null;
   id: number;
   company_name: string;
   trading_name?: string | null;
@@ -1674,6 +1958,8 @@ export type AdminBrandListItem = {
   prepaid_balance_usd: number;
   user_id?: number;
   is_active?: boolean;
+  /** Brand logo (uploaded for the brand, or the brand account's photo). */
+  logo_url?: string | null;
 };
 
 export function adminListBrands(search?: string) {
@@ -1683,6 +1969,38 @@ export function adminListBrands(search?: string) {
   return apiFetch<{ brands: AdminBrandListItem[] }>(
     `/api/v1/admin/brands${query ? `?${query}` : ""}`,
     { auth: true },
+  );
+}
+
+export function adminUploadBrandLogo(employerId: number, file: File) {
+  const body = new FormData();
+  body.append("image", file);
+  return apiFetch<{ logo_url: string | null }>(
+    `/api/v1/admin/brands/${employerId}/logo`,
+    { method: "POST", auth: true, body },
+  );
+}
+
+export function adminRemoveBrandLogo(employerId: number) {
+  return apiFetch<{ logo_url: string | null }>(
+    `/api/v1/admin/brands/${employerId}/logo`,
+    { method: "DELETE", auth: true },
+  );
+}
+
+export function adminUploadProgramCreative(programId: number, file: File) {
+  const body = new FormData();
+  body.append("image", file);
+  return apiFetch<{ creative_url: string | null }>(
+    `/api/v1/admin/programs/${programId}/creative`,
+    { method: "POST", auth: true, body },
+  );
+}
+
+export function adminRemoveProgramCreative(programId: number) {
+  return apiFetch<{ creative_url: string | null }>(
+    `/api/v1/admin/programs/${programId}/creative`,
+    { method: "DELETE", auth: true },
   );
 }
 
@@ -1701,6 +2019,24 @@ export function adminCreateBrand(body: AdminBrandCreateInput) {
 export function adminGetBrand(employerId: number) {
   return apiFetch<AdminBrandDetail>(`/api/v1/admin/brands/${employerId}`, {
     auth: true,
+  });
+}
+
+export type AdminBrandUpdateInput = Partial<
+  Omit<AdminBrandCreateInput, "password" | "initial_wallet_usd" | "country_code">
+>;
+
+export function adminUpdateBrand(
+  employerId: number,
+  body: AdminBrandUpdateInput,
+) {
+  return apiFetch<{
+    employer: AdminBrandDetail["employer"];
+    user: AdminUserRow | null;
+  }>(`/api/v1/admin/brands/${employerId}`, {
+    method: "PATCH",
+    auth: true,
+    body: JSON.stringify(body),
   });
 }
 

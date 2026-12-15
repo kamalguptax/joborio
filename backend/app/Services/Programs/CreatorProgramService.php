@@ -8,6 +8,28 @@ use Illuminate\Validation\ValidationException;
 
 class CreatorProgramService
 {
+    /**
+     * Only brand fields safe to show creators (never billing / payout details).
+     * Columns are checked so a server that has not run every migration cannot 500.
+     *
+     * @return list<string>
+     */
+    public static function relations(): array
+    {
+        $cols = ['id', 'user_id', 'company_name'];
+        foreach (['trading_name', 'logo_path'] as $col) {
+            if (\Illuminate\Support\Facades\Schema::hasColumn('employers', $col)) {
+                $cols[] = $col;
+            }
+        }
+
+        return [
+            'listing',
+            'employer:'.implode(',', $cols),
+            'employer.user:id,avatar_path',
+        ];
+    }
+
     public function __construct(private ProgramMatchingService $matching) {}
 
     /**
@@ -17,7 +39,7 @@ class CreatorProgramService
     {
         return Program::query()
             ->where('status', 'active')
-            ->with(['listing', 'employer'])
+            ->with(self::relations())
             ->latest('id')
             ->get()
             ->filter(fn (Program $p) => $this->matching->creatorEligible($p, $creator))

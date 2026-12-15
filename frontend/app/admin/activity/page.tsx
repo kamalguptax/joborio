@@ -330,7 +330,7 @@ export default function AdminActivityPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">Conversions</h1>
-          <p className="mt-1 text-sm text-[#98a6b8]">
+          <p className="mt-1 text-sm text-[#b4b2c6]">
             Same jobs are merged into one row. Open a job to see every click and
             every creator involved.
           </p>
@@ -723,11 +723,11 @@ export default function AdminActivityPage() {
                   .map((row) => (
                   <tr
                     key={row.job_key}
-                    className="cursor-pointer border-t border-white/10 align-top hover:bg-[#0b131d]"
+                    className="cursor-pointer border-t border-white/10 align-top hover:bg-[#1c1b27]"
                     onClick={() => setDetail({ kind: "job", jobKey: row.job_key })}
                   >
                     <td className="px-4 py-3">
-                      <div className="font-semibold text-[#8bb7ec]">
+                      <div className="font-semibold text-[#aeabe8]">
                         {row.job_title || "Job"}
                       </div>
                       <div className="text-xs text-slate-400">
@@ -810,7 +810,7 @@ export default function AdminActivityPage() {
                   return (
                     <tr
                       key={row.id}
-                      className="cursor-pointer border-t border-white/10 align-top hover:bg-[#0b131d]"
+                      className="cursor-pointer border-t border-white/10 align-top hover:bg-[#1c1b27]"
                       onClick={() => setDetail({ kind: "conv", row })}
                     >
                       <td className="px-4 py-3">
@@ -819,7 +819,7 @@ export default function AdminActivityPage() {
                         </span>
                         <button
                           type="button"
-                          className="block text-left font-semibold text-[#8bb7ec]"
+                          className="block text-left font-semibold text-[#aeabe8]"
                           onClick={(e) => {
                             e.stopPropagation();
                             if (uid) setDetail({ kind: "partner", id: uid });
@@ -952,7 +952,7 @@ export default function AdminActivityPage() {
                       <span className="mb-1 inline-block rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-sky-300">
                         Publisher
                       </span>
-                      <div className="font-semibold text-[#8bb7ec]">
+                      <div className="font-semibold text-[#aeabe8]">
                         {row.partner_name ||
                           row.publisher?.display_name ||
                           row.publisher?.username ||

@@ -73,7 +73,7 @@ class AdminDashboardController extends Controller
         $counts = [
             'withdrawals' => $this->safeCount(fn () => WithdrawalRequest::where('status', 'pending')->count()),
             'creators' => $creatorsPending,
-            'publishers' => Publisher::whereIn('status', $publisherPendingStatuses)->count(),
+            'publishers' => Publisher::whereIn('status', $publisherPendingStatuses)->whereNotNull('onboarding_completed_at')->count(),
             'brands' => Employer::query()
                 ->whereHas('user', fn ($q) => $q->where('is_active', false))
                 ->count(),
@@ -85,7 +85,7 @@ class AdminDashboardController extends Controller
         $items = array_values(array_filter([
             $this->alertItem('withdrawals', 'Payment / payout requests', $counts['withdrawals'], '/admin/withdrawals', 'pending withdrawal requests waiting for approval'),
             $this->alertItem('creators', 'Creator signup approvals', $counts['creators'], '/admin/users/?approval=pending', 'creators waiting for approval'),
-            $this->alertItem('publishers', 'Publisher signup requests', $counts['publishers'], '/admin/publishers', 'publishers pending activation'),
+            $this->alertItem('publishers', 'Publisher signup requests', $counts['publishers'], '/admin/publishers/?status=under_review', 'publishers waiting for approval'),
             $this->alertItem('brands', 'Brand signup / inactive accounts', $counts['brands'], '/admin/brands', 'brand accounts waiting to be activated'),
             $this->alertItem('campaigns', 'Campaigns under review', $counts['campaigns'], '/admin/campaigns', 'campaigns waiting for review'),
             $this->alertItem('fraud', 'Open fraud alerts', $counts['fraud'], '/admin/fraud', 'fraud cases still open'),
@@ -175,6 +175,7 @@ class AdminDashboardController extends Controller
         foreach (
             Publisher::query()
                 ->whereIn('status', $publisherPendingStatuses)
+                ->whereNotNull('onboarding_completed_at')
                 ->orderByDesc('id')
                 ->limit(8)
                 ->get() as $p
@@ -185,7 +186,7 @@ class AdminDashboardController extends Controller
                 'type' => 'publisher',
                 'title' => 'Publisher signup',
                 'body' => $who.' · '.$p->status,
-                'href' => '/admin/publishers',
+                'href' => '/admin/publishers/?status=under_review',
                 'created_at' => optional($p->created_at)?->toIso8601String(),
             ]);
         }
@@ -282,7 +283,7 @@ class AdminDashboardController extends Controller
     public function overview(Request $request): JsonResponse
     {
         $filters = $this->resolveOverviewFilters($request);
-        $key = 'admin:overview:v3:'.md5(json_encode([
+        $key = 'admin:overview:v4:'.md5(json_encode([
             $filters['range'],
             $filters['date_from'],
             $filters['date_to'],
@@ -444,7 +445,7 @@ class AdminDashboardController extends Controller
             ->selectRaw(
                 'COUNT(*) as total,'
                 .' COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as activated,'
-                .' COALESCE(SUM(CASE WHEN status IN ('.$in($pendingPublisherStatuses).') THEN 1 ELSE 0 END), 0) as pending',
+                .' COALESCE(SUM(CASE WHEN status IN ('.$in($pendingPublisherStatuses).') AND onboarding_completed_at IS NOT NULL THEN 1 ELSE 0 END), 0) as pending',
                 [Publisher::STATUS_ACTIVATED, ...$pendingPublisherStatuses],
             )->first();
 
@@ -472,10 +473,20 @@ class AdminDashboardController extends Controller
             ." COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0) as pending",
         )->first());
 
+        // Creator totals must match the Creators list: live accounts holding the creator role.
+        $liveCreators = fn () => Creator::query()->whereHas('user', function ($q) {
+            $q->whereHas('roles', fn ($r) => $r->where('name', 'creator'));
+            if (Schema::hasColumn('users', 'deleted_at')) {
+                $q->whereNull('users.deleted_at');
+            }
+        });
+
         $counts = [
+            'tracked_websites' => $this->safeCount(fn () => \App\Models\TrackedWebsite::count()),
+            'brands_pending' => Employer::whereHas('user', fn ($q) => $q->where('is_active', false))->count(),
             'users' => User::count(),
-            'creators' => (int) ($creators?->total ?? Creator::count()),
-            'creators_pending' => (int) ($creators?->pending ?? 0),
+            'creators' => $liveCreators()->count(),
+            'creators_pending' => $creators ? $liveCreators()->where('approval_status', 'pending')->whereNotNull('onboarding_completed_at')->count() : 0,
             'employers' => Employer::count(),
             'listings_total' => (int) $listings->total,
             'listings_active' => (int) $listings->active,
@@ -567,8 +578,9 @@ class AdminDashboardController extends Controller
                 ." COALESCE(SUM(CASE WHEN {$eventType} IN ($typed) THEN 1 ELSE 0 END), 0) as typed,"
                 ." COUNT(DISTINCT CASE WHEN {$eventType} IN ($typed) THEN {$eventIp} END) as uniq_typed,"
                 ." COUNT(DISTINCT {$eventIp}) as uniq_all,"
-                ." COALESCE(SUM(CASE WHEN {$eventCounted} = 1 THEN 1 ELSE 0 END), 0) as counted",
-                [...self::CLICK_TYPES, ...self::CLICK_TYPES],
+                ." COALESCE(SUM(CASE WHEN {$eventCounted} = 1 THEN 1 ELSE 0 END), 0) as counted,"
+                ." COALESCE(SUM(CASE WHEN {$eventType} IN ($typed) AND attribution_events.fraud_status = 'dedup' THEN 1 ELSE 0 END), 0) as dup_typed",
+                [...self::CLICK_TYPES, ...self::CLICK_TYPES, ...self::CLICK_TYPES],
             )->first();
 
         // Same fallbacks as before: typed clicks, else any tracked event.
@@ -579,6 +591,11 @@ class AdminDashboardController extends Controller
             (int) $agg->counted > 0 => (int) $agg->counted,
             default => $clicks,
         };
+
+        // Duplicate clicks = repeat clicks flagged by dedup (counted inside total clicks).
+        // Job views / page views never get the 'dedup' flag, so repeats from the same IP
+        // (clicks minus unique) are counted as duplicates too — keeps clicks = unique + duplicate.
+        $duplicateClicks = max((int) $agg->dup_typed, max(0, $clicks - $uniqueClicks));
 
         $ledger = $this->ledgerScoped($campaignType, $from, $to);
 
@@ -708,9 +725,9 @@ class AdminDashboardController extends Controller
             ['label' => 'Campaigns under review', 'count' => $c['programs_review'], 'href' => '/admin/campaigns', 'tone' => 'warn'],
             ['label' => 'Creators waiting for approval', 'count' => $c['creators_pending'], 'href' => '/admin/users/?approval=pending', 'tone' => 'warn'],
             ['label' => 'Conversions awaiting a decision', 'count' => $pending, 'href' => '/admin/import', 'tone' => 'acc'],
-            ['label' => 'Payouts ready to approve', 'count' => $c['withdrawals_pending'], 'href' => '/admin/payouts', 'tone' => 'good'],
+            ['label' => 'Payouts ready to approve', 'count' => $c['withdrawals_pending'], 'href' => '/admin/withdrawals', 'tone' => 'good'],
             ['label' => 'Open fraud alerts', 'count' => $c['fraud_open'], 'href' => '/admin/fraud', 'tone' => 'bad'],
-            ['label' => 'Publishers pending activation', 'count' => $c['publishers_pending'], 'href' => '/admin/publishers', 'tone' => 'warn'],
+            ['label' => 'Publishers pending activation', 'count' => $c['publishers_pending'], 'href' => '/admin/publishers/?status=under_review', 'tone' => 'warn'],
             ['label' => 'Active XML feeds', 'count' => $c['syndication_feeds'], 'href' => '/admin/distribution', 'tone' => 'acc'],
         ];
 
@@ -727,6 +744,7 @@ class AdminDashboardController extends Controller
             'kpis' => [
                 'clicks' => $clicks,
                 'unique_clicks' => $uniqueClicks,
+                'duplicate_clicks' => $duplicateClicks,
                 'unique_pct' => $uniquePct,
                 'raw_conversions' => $rawConversions,
                 'approved' => $approved,
@@ -743,6 +761,7 @@ class AdminDashboardController extends Controller
                 'cost_per_approved' => $costPerApproved,
             ],
             'days' => $daysSeries,
+            'kpi_days' => $this->kpiDailySeries($from, $to, $campaignType),
             'by_category' => $byCategory,
             'top_earners' => $topEarners,
             'attention' => $attention,
@@ -953,6 +972,96 @@ class AdminDashboardController extends Controller
                 'label' => $cursor->format('d M'),
                 'clicks' => (int) ($clickRows[$key] ?? 0),
                 'conversions' => (int) ($convRows[$key] ?? 0),
+            ];
+            $cursor->addDay();
+        }
+
+        return $out;
+    }
+
+    /**
+     * Per-day numbers behind every KPI card sparkline on the ops overview.
+     * Keys are the card metrics; each row is one day in the range.
+     *
+     * @return array<int, array<string, int|float|string>>
+     */
+    private function kpiDailySeries(
+        CarbonInterface $from,
+        CarbonInterface $to,
+        string $campaignType,
+    ): array {
+        $typed = implode(',', array_fill(0, count(self::CLICK_TYPES), '?'));
+        $spam = implode(',', array_fill(0, count(self::SPAM_STATUSES), '?'));
+        $created = 'attribution_events.created_at';
+
+        $clickRows = $this->attributionScoped($campaignType)
+            ->where($created, '>=', $from)
+            ->where($created, '<=', $to)
+            ->selectRaw(
+                "DATE({$created}) as d,"
+                .' COUNT(DISTINCT attribution_events.id) as total,'
+                ." COALESCE(SUM(CASE WHEN attribution_events.event_type IN ($typed) THEN 1 ELSE 0 END), 0) as typed,"
+                ." COUNT(DISTINCT CASE WHEN attribution_events.event_type IN ($typed) THEN attribution_events.ip_address END) as uniq_typed,"
+                ." COUNT(DISTINCT attribution_events.ip_address) as uniq_all,"
+                ." COALESCE(SUM(CASE WHEN attribution_events.event_type IN ($typed) AND attribution_events.fraud_status = 'dedup' THEN 1 ELSE 0 END), 0) as dup,"
+                ." COALESCE(SUM(CASE WHEN attribution_events.fraud_status IN ($spam) THEN 1 ELSE 0 END), 0) as spam",
+                [...self::CLICK_TYPES, ...self::CLICK_TYPES, ...self::CLICK_TYPES, ...self::SPAM_STATUSES],
+            )
+            ->groupBy('d')
+            ->get()
+            ->keyBy(fn ($r) => (string) $r->d);
+
+        $ledgerRows = $this->ledgerScoped($campaignType, $from, $to)
+            ->select(
+                DB::raw('DATE(e.created_at) as d'),
+                'e.state',
+                DB::raw('COUNT(DISTINCT e.id) as n'),
+                DB::raw('COALESCE(SUM(e.gross_usd),0) as gross'),
+                DB::raw('COALESCE(SUM(e.platform_fee_usd),0) as fee'),
+                DB::raw('COALESCE(SUM(e.net_usd),0) as net'),
+            )
+            ->groupBy('d', 'e.state')
+            ->get()
+            ->groupBy(fn ($r) => (string) $r->d);
+
+        $out = [];
+        $cursor = $from->copy()->startOfDay();
+        $end = $to->copy()->startOfDay();
+        while ($cursor->lte($end)) {
+            $key = $cursor->toDateString();
+            $c = $clickRows->get($key);
+            $clicks = $c ? ((int) $c->typed > 0 ? (int) $c->typed : (int) $c->total) : 0;
+            $unique = $c ? ((int) $c->uniq_typed > 0 ? (int) $c->uniq_typed : (int) $c->uniq_all) : 0;
+            $unique = min($unique, $clicks);
+            $dup = $c ? max((int) $c->dup, max(0, $clicks - $unique)) : 0;
+
+            $byState = ($ledgerRows->get($key) ?? collect())->keyBy('state');
+            $n = fn (array $st) => (int) collect($st)->sum(fn ($x) => (int) ($byState->get($x)?->n ?? 0));
+            $m = fn (string $col, array $st) => round((float) collect($st)->sum(fn ($x) => (float) ($byState->get($x)?->{$col} ?? 0)), 2);
+
+            $approved = $n(['approved', 'payable', 'paid']);
+            $pending = $n(['pending']);
+            $rejected = $n(['rejected', 'void']);
+            $billable = $m('gross', ['approved', 'payable', 'paid']);
+
+            $out[] = [
+                'date' => $key,
+                'label' => $cursor->format('d M'),
+                'clicks' => $clicks,
+                'unique_clicks' => $unique,
+                'duplicate_clicks' => $dup,
+                'spam_traffic' => $c ? (int) $c->spam : 0,
+                'raw_conversions' => $approved + $pending + $rejected,
+                'approved' => $approved,
+                'pending' => $pending,
+                'rejected' => $rejected,
+                'advertiser_billable' => $billable,
+                'platform_commission' => $m('fee', ['approved', 'payable', 'paid']),
+                'creator_pool' => $m('net', ['approved', 'payable', 'paid']),
+                'pending_amount' => $m('gross', ['pending']),
+                'pending_payouts' => $m('net', ['approved', 'payable']),
+                'completed_payouts' => $m('net', ['paid']),
+                'cost_per_approved' => $approved > 0 ? round($billable / $approved, 2) : 0,
             ];
             $cursor->addDay();
         }

@@ -15,10 +15,10 @@ export default function PublisherLoginPage() {
     <GuestOnly role="publisher">
     <AuthShell
       title="Publisher login"
-      subtitle="Publishers manage communities and commissions. Network Members use the member portal after joining via invite."
-      topPrompt="Network Member?"
-      topLinkLabel="Member sign-in"
-      topLinkHref="/login"
+      subtitle="Manage your communities, campaigns and commissions."
+      topPrompt="New publisher?"
+      topLinkLabel="Create an account"
+      topLinkHref="/publisher/register"
       roleSwitch={{ mode: "login", current: "publisher" }}
       panelHeading="Run your private creator network."
       panelBody="Create communities, invite creators, track reports, and check your 10–15% pool commission."

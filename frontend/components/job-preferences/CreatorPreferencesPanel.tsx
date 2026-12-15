@@ -1,30 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import JobPreferencesForm, {
   type JobPreferencesValues,
 } from "@/components/job-preferences/JobPreferencesForm";
-import PreferredJobsList, {
-  type PreferredJobPreview,
-} from "@/components/job-preferences/PreferredJobsList";
+import Link from "next/link";
+import { Briefcase } from "lucide-react";
 import {
   fetchCreatorJobPreferences,
-  fetchCreatorPreferredJobs,
   updateCreatorJobPreferences,
 } from "@/lib/api/creator";
-import { fetchMe } from "@/lib/api/auth";
-import { rememberPublicCode } from "@/lib/auth/session";
 import { fetchPublicXmlJobs } from "@/lib/syndication/publicXmlFeed";
 import type { SyndicatedJob } from "@/lib/api/syndication";
-import { listingJobPath } from "@/lib/staticExport";
-import { mapOpportunityCategory } from "@/lib/home/opportunityCards";
-import { formatMoney } from "@/lib/money";
 import { SectionSkeleton } from "@/components/ui/Skeleton";
 import { jobMatchesPrefTerm, prefSearchQuery } from "@/lib/jobs/prefMatch";
 
-const PREVIEW_LIMIT = 3;
-const MAX_PREF_TERMS = 6;
-const DEFAULT_PPC_RATE = 0.01;
+const MAX_PREF_TERMS = 12;
+/** The feed API returns at most this many jobs per page. */
+const COUNT_PAGE_SIZE = 100;
 
 const emptyTargeting = {
   keywords: [] as string[],
@@ -72,57 +65,33 @@ function uniqueXmlJobs(jobs: SyndicatedJob[]): SyndicatedJob[] {
   return out;
 }
 
-function xmlToPreview(jobs: SyndicatedJob[]): PreferredJobPreview[] {
-  return jobs.slice(0, PREVIEW_LIMIT).map((job) => {
-    const cat = mapOpportunityCategory(
-      job.category,
-      job.jobtype,
-      job.title,
-      job.description_text,
-    );
-    const rate = Number(job.ppc_rate_usd ?? DEFAULT_PPC_RATE);
-    return {
-      id: job.reference_id || job.url || job.title,
-      referenceId: job.reference_id || null,
-      title: job.title,
-      company: job.company || "Company",
-      location:
-        job.location_label ||
-        [job.location, job.country].filter(Boolean).join(", ") ||
-        "—",
-      href: job.reference_id
-        ? null
-        : job.url || null,
-      jobtype: job.jobtype || null,
-      badge:
-        cat === "course" ? "Course" : cat === "tools" ? "Tools" : "Job",
-      rateLabel: `${formatMoney(rate)} / click`,
-    };
-  });
-}
-
-/** Job preferences form + preferred jobs. Used inside the Profile "Preferences" tab and on /creator/job-preferences. */
+/**
+ * Job preferences form + the total number of live jobs that match them.
+ * Used inside the Profile "Preferences" tab (the profile preview sits on the right).
+ */
 export default function CreatorPreferencesPanel() {
   const [initial, setInitial] = useState<JobPreferencesValues | null>(null);
-  const [jobs, setJobs] = useState<PreferredJobPreview[]>([]);
-  const [jobsLoading, setJobsLoading] = useState(true);
-  const [jobsError, setJobsError] = useState<string | null>(null);
-  const [publicCode, setPublicCode] = useState<string | null>(null);
+  const [total, setTotal] = useState<{ count: number; capped: boolean; allJobs: boolean } | null>(null);
+  const [countLoading, setCountLoading] = useState(true);
+  const [countError, setCountError] = useState<string | null>(null);
 
-  const loadJobs = useCallback(async (values?: JobPreferencesValues | null) => {
-    setJobsLoading(true);
-    setJobsError(null);
+  const latestValues = useRef<JobPreferencesValues | null>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const loadCount = useCallback(async (values?: JobPreferencesValues | null) => {
+    latestValues.current = values ?? null;
+    setCountLoading(true);
+    setCountError(null);
     let lastError: string | null = null;
     const note = (e: unknown) => {
       lastError = e instanceof Error ? e.message : "Could not reach the jobs feed.";
     };
     try {
-      const industry = cleanTerms(values?.opportunity_targeting?.industry);
-      const keywords = cleanTerms(values?.opportunity_targeting?.keywords);
-      // Newest industry first so preview leans on what they just picked.
       const terms = cleanTerms([
-        ...[...industry].reverse(),
-        ...keywords,
+        ...cleanTerms(values?.opportunity_targeting?.industry),
+        ...cleanTerms(values?.opportunity_targeting?.keywords),
+        // Every skill added widens the match, so the count grows as skills are picked.
+        ...cleanTerms(values?.opportunity_preferences?.skills),
       ]).slice(0, MAX_PREF_TERMS);
 
       if (terms.length > 0) {
@@ -131,14 +100,14 @@ export default function CreatorPreferencesPanel() {
           terms.map((term) =>
             fetchPublicXmlJobs({
               page: 1,
-              per_page: 30,
+              per_page: COUNT_PAGE_SIZE,
               search: prefSearchQuery(term),
               auth: true,
               for_creator: false,
             })
               .then((res) => ({
-                term,
                 jobs: res.jobs.filter((job) => jobMatchesPrefTerm(job, term)),
+                more: res.meta.has_more,
               }))
               .catch((e) => {
                 note(e);
@@ -146,75 +115,48 @@ export default function CreatorPreferencesPanel() {
               }),
           ),
         );
-        // Round-robin so every picked industry is represented in the preview.
-        const picked: SyndicatedJob[] = [];
         const lists = results.filter(
-          (r): r is { term: string; jobs: SyndicatedJob[] } => Boolean(r),
+          (r): r is { jobs: SyndicatedJob[]; more: boolean } => Boolean(r),
         );
-        for (let i = 0; picked.length < PREVIEW_LIMIT * 3 && i < 30; i++) {
-          let added = false;
-          for (const r of lists) {
-            if (r.jobs[i]) {
-              picked.push(r.jobs[i]);
-              added = true;
-            }
-          }
-          if (!added) break;
+        if (lists.length > 0) {
+          const unique = uniqueXmlJobs(lists.flatMap((r) => r.jobs));
+          setTotal({
+            count: unique.length,
+            // More pages exist than one request returns: the real total is at least this.
+            capped: lists.some((r) => r.more),
+            allJobs: false,
+          });
+          return;
         }
-        const unique = uniqueXmlJobs(picked);
-        if (unique.length > 0) {
-          setJobs(xmlToPreview(unique));
+      } else {
+        // No industry / keyword picked yet: everything in the live feed.
+        const res = await fetchPublicXmlJobs({
+          page: 1,
+          per_page: 1,
+          auth: true,
+          for_creator: false,
+        }).catch((e) => {
+          note(e);
+          return null;
+        });
+        if (res) {
+          setTotal({
+            count: res.meta.total_in_feed ?? res.meta.total ?? res.jobs.length,
+            capped: false,
+            allJobs: true,
+          });
           return;
         }
       }
 
-      // Fallback: platform preferred listings (niches / countries).
-      const listings = await fetchCreatorPreferredJobs().catch((e) => {
-        note(e);
-        return [];
-      });
-      if (listings.length > 0) {
-        setJobs(
-          listings.slice(0, PREVIEW_LIMIT).map((job) => ({
-            id: String(job.id),
-            title: job.title,
-            company: job.company_name ?? "Company",
-            location:
-              job.location_label ??
-              (job.is_remote ? "Remote" : job.country_code ?? "—"),
-            href: listingJobPath(job.id),
-          })),
-        );
-        return;
-      }
-
-      // Last resort: a few unfiltered feed jobs so the section is never empty.
-      const res = await fetchPublicXmlJobs({
-        page: 1,
-        per_page: PREVIEW_LIMIT,
-        auth: true,
-        for_creator: false,
-      }).catch((e) => {
-        note(e);
-        return null;
-      });
-      if (res?.jobs?.length) {
-        setJobs(xmlToPreview(res.jobs));
-        return;
-      }
-
-      setJobs([]);
-      if (lastError) setJobsError(lastError);
+      setTotal(null);
+      if (lastError) setCountError(lastError);
     } finally {
-      setJobsLoading(false);
+      setCountLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    fetchMe()
-      .then((user) => setPublicCode(rememberPublicCode(user)))
-      .catch(() => setPublicCode(null));
-
     fetchCreatorJobPreferences()
       .then((p) => {
         const values: JobPreferencesValues = {
@@ -237,7 +179,7 @@ export default function CreatorPreferencesPanel() {
           },
         };
         setInitial(values);
-        void loadJobs(values);
+        void loadCount(values);
       })
       .catch(() => {
         const values: JobPreferencesValues = {
@@ -250,9 +192,30 @@ export default function CreatorPreferencesPanel() {
           opportunity_preferences: emptyPrefs,
         };
         setInitial(values);
-        void loadJobs(values);
+        void loadCount(values);
       });
-  }, [loadJobs]);
+  }, [loadCount]);
+
+  // Live count: refresh every minute, and shortly after any (unsaved) change in the form.
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible" && latestValues.current) {
+        void loadCount(latestValues.current);
+      }
+    }, 60_000);
+    return () => {
+      clearInterval(id);
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, [loadCount]);
+
+  const onFormChange = useCallback(
+    (values: JobPreferencesValues) => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      debounceRef.current = setTimeout(() => void loadCount(values), 500);
+    },
+    [loadCount],
+  );
 
   const onSave = async (values: JobPreferencesValues) => {
     await updateCreatorJobPreferences({
@@ -265,14 +228,14 @@ export default function CreatorPreferencesPanel() {
       opportunity_preferences: values.opportunity_preferences,
     });
     setInitial(values);
-    await loadJobs(values);
+    await loadCount(values);
   };
 
   return (
     <>
       <p className="mb-6 max-w-2xl text-slate-500">
-        Set location, industry, and experience level for the opportunities you
-        promote. Campaigns use these after you save.
+        Set location, industry, skills, and experience level for the opportunities you
+        promote. Skills are shown based on the industry you pick. Campaigns use these after you save.
       </p>
 
       {initial ? (
@@ -280,31 +243,37 @@ export default function CreatorPreferencesPanel() {
           initial={initial}
           remoteLabel="Remote jobs only"
           onSave={onSave}
+          onChange={onFormChange}
         />
       ) : (
         <SectionSkeleton />
       )}
-
-      <div className="mt-8">
-        <h2 className="text-lg font-bold">Preferred jobs for you</h2>
-        <p className="mt-1 text-sm text-slate-500">
-          A few jobs matching your saved industry. Open Campaigns for the full
-          list.
-        </p>
-        <div className="mt-4">
-          <PreferredJobsList
-            jobs={jobs}
-            loading={jobsLoading}
-            publicCode={publicCode}
-            emptyHint={
-              jobsError
-                ? `Jobs could not be loaded (${jobsError}). Please try again in a minute.`
-                : "No jobs in the live feed right now. Try another industry or check back soon."
-            }
-            viewMoreHref="/creator/campaigns"
-          />
+      {/* Live total, pinned to the bottom of the screen while scrolling */}
+      <div className="sticky bottom-3 z-20 mt-6 flex items-center gap-4 rounded-2xl border border-violet-200 bg-violet-50 p-4 shadow-[0_-8px_24px_-12px_rgba(15,23,42,0.25)] sm:p-5">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-violet-600 shadow-sm">
+          <Briefcase size={22} aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            {total?.allJobs ? "Total jobs available" : "Total jobs matching your preferences"}
+          </p>
+          <p className="mt-0.5 text-3xl font-bold leading-none text-[#041b55]">
+            {countLoading ? "…" : total ? `${total.count.toLocaleString()}${total.capped ? "+" : ""}` : "—"}
+          </p>
+          {countError && !countLoading ? (
+            <p className="mt-1 text-xs text-rose-600">
+              Could not load the count ({countError}). Please try again in a minute.
+            </p>
+          ) : null}
         </div>
+        <Link
+          href="/creator/campaigns"
+          className="shrink-0 text-sm font-semibold text-violet-700 hover:underline"
+        >
+          View jobs
+        </Link>
       </div>
+
     </>
   );
 }

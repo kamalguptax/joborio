@@ -64,7 +64,7 @@ export default function CreatorProfilePreview({
   }
 
   return (
-    <aside className="min-w-0 space-y-4 xl:sticky xl:top-6" aria-label="Public profile preview">
+    <aside className="min-w-0 space-y-4 lg:sticky lg:top-6" aria-label="Public profile preview">
       <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
         <Eye size={14} aria-hidden="true" />
         Live preview

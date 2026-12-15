@@ -4,6 +4,7 @@ namespace App\Services\Auth;
 
 use App\Mail\AccountApprovedMail;
 use App\Mail\AccountStatusChangedMail;
+use App\Mail\OnboardingCompleteMail;
 use App\Mail\WelcomeMail;
 use App\Models\User;
 use App\Models\UserNotification;
@@ -33,6 +34,30 @@ class AccountApprovalNotifier
                 Mail::to($email)->send(new WelcomeMail($name, $email, $kind));
             } catch (Throwable $e) {
                 Log::warning('upclift.welcome_email_failed', [
+                    'user_id' => $user->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        })->afterResponse();
+    }
+
+    /**
+     * "Your profile is complete" email, sent right after creator onboarding is saved.
+     * Runs after the response so a slow mail server never delays onboarding.
+     */
+    public function onboardingComplete(User $user, ?string $handle = null): void
+    {
+        $name = (string) $user->name;
+        $email = (string) $user->email;
+        if ($email === '') {
+            return;
+        }
+
+        dispatch(function () use ($name, $email, $handle, $user) {
+            try {
+                Mail::to($email)->send(new OnboardingCompleteMail($name, $email, $handle));
+            } catch (Throwable $e) {
+                Log::warning('upclift.onboarding_complete_email_failed', [
                     'user_id' => $user->id,
                     'error' => $e->getMessage(),
                 ]);
@@ -89,8 +114,8 @@ class AccountApprovalNotifier
     /**
      * Any admin change to an account: in-app notification + email to the user.
      *
-     * @param  'activated'|'disabled'|'rejected'|'pending'|'name_changed'  $event
-     * @param  array{reason?: ?string, old_name?: ?string, new_name?: ?string}  $extra
+     * @param  'final_warning'|'activated'|'disabled'|'rejected'|'pending'|'name_changed'  $event
+     * @param  array{reason?: ?string, old_name?: ?string, new_name?: ?string, grace_hours?: ?int}  $extra
      */
     public function statusChanged(User $user, string $event, array $extra = []): void
     {
@@ -105,7 +130,19 @@ class AccountApprovalNotifier
             ? trim((string) $extra['reason'])
             : null;
 
+        $graceHours = (int) ($extra['grace_hours'] ?? 0);
+
         [$title, $message, $buttonLabel, $buttonUrl] = match ($event) {
+            'final_warning' => [
+                'Final warning: your account may be disabled',
+                'This is a last warning about your '.$kind.' account. If the issue below is not fixed, '
+                    .'our team will disable your account'
+                    .($graceHours > 0 ? ' after '.$graceHours.' hours' : ' without further notice')
+                    .'. You will not be able to sign in or earn while it is disabled. '
+                    .'If you think this is a mistake, please contact support right away.',
+                'Contact support',
+                $base.'/contact',
+            ],
             'activated' => [
                 'Your account is active',
                 'Your '.$kind.' account has been activated by our team. You can sign in and use your dashboard again.',
@@ -114,7 +151,7 @@ class AccountApprovalNotifier
             ],
             'disabled' => [
                 'Your account has been disabled',
-                'Your '.$kind.' account has been disabled by our team. You will not be able to sign in until it is enabled again.',
+                'Your '.$kind.' account has been disabled by our team, after the final warning we sent you. You will not be able to sign in until it is enabled again. The reason is shown below.',
                 'Contact support',
                 $base.'/contact',
             ],

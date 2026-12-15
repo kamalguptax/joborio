@@ -886,8 +886,23 @@ function ProfileSettingsInner({ variant }: { variant: Variant }) {
         ) : null}
 
         {tab === "preferences" && isCreator ? (
-          <div className="lg:col-span-2">
-            <CreatorPreferencesPanel />
+          <div className="grid items-start gap-5 lg:col-span-2 lg:grid-cols-[minmax(0,1fr)_22rem]">
+            <div className="min-w-0">
+              <CreatorPreferencesPanel />
+            </div>
+            {/* The creator's own profile always stays on the right */}
+            <CreatorProfilePreview
+              name={name}
+              handle={username}
+              bio={bio}
+              accent={accent}
+              avatarUrl={avatar}
+              coverUrl={cover}
+              niches={niches}
+              socialLinks={socialLinks}
+              savedHandle={savedHandle}
+              loaded={loaded}
+            />
           </div>
         ) : null}
 

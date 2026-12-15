@@ -10,8 +10,11 @@ export default function SocialAuthButtons({
   // kept for call-site compatibility; both intents now read "Continue with …"
   intent: _intent = "continue",
   role,
+  signupAs,
 }: {
   intent?: "login" | "continue";
+  /** Publisher signup page: a new Google / LinkedIn user becomes a publisher (not a creator). */
+  signupAs?: "publisher";
   /** Login page used (creator / brand). Remembered so /auth/callback can enforce it. */
   role?: LoginRole;
 }) {
@@ -25,7 +28,11 @@ export default function SocialAuthButtons({
       /* storage blocked: the user simply lands on their own dashboard */
     }
     // The server also checks the account type (login_as) after Google / LinkedIn returns.
-    const query = role && role !== "publisher" ? `?login_as=${role}` : "";
+    const query = signupAs
+      ? `?signup_as=${signupAs}`
+      : role && role !== "publisher"
+        ? `?login_as=${role}`
+        : "";
     window.location.href = `${getApiBaseUrl()}/api/v1/auth/${provider}/redirect${query}`;
   };
 

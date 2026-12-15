@@ -123,7 +123,7 @@ class WithdrawalService
             ]);
         });
 
-        $this->notifications->notify(
+        $this->safeNotify(
             $user,
             'withdrawal_requested',
             'Withdrawal requested',
@@ -262,7 +262,7 @@ class WithdrawalService
         });
 
         if ($request->user) {
-            $this->notifications->notify(
+            $this->safeNotify(
                 $request->user,
                 'withdrawal_rejected',
                 'Withdrawal rejected',
@@ -324,7 +324,7 @@ class WithdrawalService
             ]);
 
             if ($request->user) {
-                $this->notifications->notify(
+                $this->safeNotify(
                     $request->user,
                     'withdrawal_paid',
                     'Withdrawal paid',
@@ -712,6 +712,26 @@ class WithdrawalService
             'state' => 'paid',
             'paid_at' => now(),
         ]);
+    }
+
+    /**
+     * A failed notification (mail server down, slow SMTP, etc.) must never turn an
+     * already-saved withdrawal action into a "Server Error" for the admin or user.
+     *
+     * @param  array<string, mixed>  $meta
+     */
+    private function safeNotify(User $user, string $type, string $title, string $body, array $meta = []): void
+    {
+        try {
+            $this->notifications->notify($user, $type, $title, $body, $meta);
+        } catch (\Throwable $e) {
+            // report() rethrows when the logger itself is broken (e.g. storage/logs not
+            // writable), which would turn a harmless notification failure into a 500.
+            try {
+                report($e);
+            } catch (\Throwable) {
+            }
+        }
     }
 
     /** Lock the wallet owner's row so balance checks for one account run one at a time. */

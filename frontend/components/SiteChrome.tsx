@@ -18,6 +18,7 @@ const AUTH_ROUTES = new Set([
   "/brand/login",
   "/brand/register",
   "/brand/verify",
+  "/publisher/verify",
 ]);
 
 /** True for `/base` and anything under `/base/…`, but not `/base-something` (e.g. `/creators`). */
@@ -47,10 +48,11 @@ export default function SiteChrome({
   const hideChrome =
     !isPublisherLanding &&
     (AUTH_ROUTES.has(pathname) ||
-    ["/onboarding", "/auth", "/admin", "/creator", "/brand", "/publisher", "/network", "/p", "/verify", "/ppr"].some(
+    ["/onboarding", "/auth", "/admin", "/creator", "/brand", "/publisher", "/network", "/p", "/profile", "/go", "/verify", "/ppr"].some(
       (base) => inArea(pathname, base),
     ));
-  if (hideChrome) {
+  // Shared job links (/@name/job-slug) open a pop-up page with its own layout.
+  if (hideChrome || pathname.startsWith("/@")) {
     return <>{children}</>;
   }
 

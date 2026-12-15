@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  BrandLogo,
+  CampaignCreative,
+  programMedia,
+} from "@/components/campaigns/CampaignMedia";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Check, Pin, EyeOff } from "lucide-react";
@@ -1170,9 +1175,28 @@ export default function CreatorCampaignsPage() {
                   const model = String(p.pricing_model ?? "ppc").toLowerCase();
                   const promo = String(p.promotion_type ?? "job");
                   const url = trackUrls[p.id] ?? "";
+                  const media = programMedia(p);
                   return (
                     <li key={`camp-${p.id}`} className="h-full">
                       <article className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                        <CampaignCreative
+                          src={media.creativeUrl}
+                          alt={`${p.title} creative`}
+                          className="mb-4 aspect-[16/9]"
+                        />
+                        {media.brandName || media.logoUrl ? (
+                          <div className="mb-3 flex items-center gap-2.5">
+                            <BrandLogo
+                              src={media.logoUrl}
+                              name={media.brandName || "Brand"}
+                              size={36}
+                              tone="light"
+                            />
+                            <span className="truncate text-sm font-semibold text-slate-600">
+                              {media.brandName}
+                            </span>
+                          </div>
+                        ) : null}
                         <div className="flex flex-wrap gap-2">
                           <span className="rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-bold uppercase text-purple-700">
                             {model}

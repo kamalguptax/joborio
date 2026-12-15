@@ -38,6 +38,11 @@ class Employer extends Model
         'verified_at',
         'billing_completed_at',
         'prepaid_balance_usd',
+        'logo_path',
+    ];
+
+    protected $appends = [
+        'logo_url',
     ];
 
     protected function casts(): array
@@ -50,6 +55,24 @@ class Employer extends Model
             'portal_settings' => 'array',
             'prepaid_balance_usd' => 'decimal:4',
         ];
+    }
+
+    /**
+     * Brand logo shown on campaign cards. Uses the logo uploaded for the brand, and falls
+     * back to the brand account's profile photo when that relation is already loaded.
+     */
+    public function getLogoUrlAttribute(): ?string
+    {
+        $path = trim((string) ($this->attributes['logo_path'] ?? ''));
+        if ($path !== '') {
+            return url('/api/v1/media/'.ltrim($path, '/'));
+        }
+
+        if ($this->relationLoaded('user')) {
+            return $this->user?->avatar_url;
+        }
+
+        return null;
     }
 
     public function user(): BelongsTo

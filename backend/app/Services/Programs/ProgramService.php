@@ -121,9 +121,9 @@ class ProgramService
                 $programPayload['auto_pause_on_budget'] = (bool) $data['auto_pause_on_budget'];
             }
             if (Schema::hasColumn('programs', 'brand_category') && array_key_exists('brand_category', $data)) {
-                $programPayload['brand_category'] = $data['brand_category'] ?: null;
+                $programPayload['brand_category'] = self::fitCategory($data['brand_category'] ?? null);
             } elseif (Schema::hasColumn('programs', 'brand_category') && ! empty($data['category'])) {
-                $programPayload['brand_category'] = $data['category'];
+                $programPayload['brand_category'] = self::fitCategory($data['category']);
             }
             if (Schema::hasColumn('programs', 'conversion_model_code') && array_key_exists('conversion_model_code', $data)) {
                 $programPayload['conversion_model_code'] = $data['conversion_model_code'] ?: null;
@@ -271,9 +271,9 @@ class ProgramService
                 $payload['auto_pause_on_budget'] = (bool) $data['auto_pause_on_budget'];
             }
             if (Schema::hasColumn('programs', 'brand_category') && array_key_exists('brand_category', $data)) {
-                $payload['brand_category'] = $data['brand_category'] ?: null;
+                $payload['brand_category'] = self::fitCategory($data['brand_category'] ?? null);
             } elseif (Schema::hasColumn('programs', 'brand_category') && array_key_exists('category', $data)) {
-                $payload['brand_category'] = $data['category'] ?: null;
+                $payload['brand_category'] = self::fitCategory($data['category'] ?? null);
             }
             if (Schema::hasColumn('programs', 'conversion_model_code') && array_key_exists('conversion_model_code', $data)) {
                 $payload['conversion_model_code'] = $data['conversion_model_code'] ?: null;
@@ -367,5 +367,13 @@ class ProgramService
                 'linkedin_configured' => app(\App\Services\Ads\LinkedInAdsService::class)->isConfigured(),
             ],
         ];
+    }
+
+    /** Category text can be several niche names joined together; keep it within the column. */
+    private static function fitCategory(mixed $value): ?string
+    {
+        $text = trim((string) $value);
+
+        return $text === '' ? null : mb_substr($text, 0, 255);
     }
 }

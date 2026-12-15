@@ -25,7 +25,7 @@ import PasswordInput from "@/components/auth/PasswordInput";
 const ADMIN_HOME = "/admin/dashboard/";
 
 const field =
-  "h-12 w-full rounded-xl border border-[#243244] bg-[#070d15] pl-11 pr-3.5 text-sm text-white placeholder:text-[#4f5d70] transition focus:border-[#2a7de1] focus:outline-none focus:ring-4 focus:ring-[#2a7de1]/20";
+  "h-12 w-full rounded-xl border border-[#34324a] bg-[#15141e] pl-11 pr-3.5 text-sm text-white placeholder:text-[#4f5d70] transition focus:border-[#6664a8] focus:outline-none focus:ring-4 focus:ring-[#6664a8]/20";
 
 const behindTheDoor = [
   { icon: Megaphone, title: "Campaigns", note: "Review, approve and pause live campaigns" },
@@ -128,14 +128,14 @@ export default function AdminLoginForm() {
 
   if (checking) {
     return (
-      <div className="admin-console flex min-h-svh items-center justify-center bg-[#04080d]">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#24303f] border-t-[#2a7de1]" />
+      <div className="admin-console flex min-h-svh items-center justify-center bg-[#0e0d15]">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#34324a] border-t-[#6664a8]" />
       </div>
     );
   }
 
   return (
-    <div className="admin-console relative min-h-svh overflow-hidden bg-[#04080d]">
+    <div className="admin-console relative min-h-svh overflow-hidden bg-[#0e0d15]">
       {/* faint grid + one blue glow behind the form */}
       <div
         aria-hidden="true"
@@ -150,14 +150,14 @@ export default function AdminLoginForm() {
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -right-40 top-1/4 h-[560px] w-[560px] rounded-full bg-[#2a7de1]/20 blur-[140px]"
+        className="pointer-events-none absolute -right-40 top-1/4 h-[560px] w-[560px] rounded-full bg-[#6664a8]/20 blur-[140px]"
       />
 
       <div className="relative mx-auto grid min-h-svh w-full max-w-6xl items-center gap-12 px-5 py-10 sm:px-8 lg:grid-cols-[1.05fr_minmax(0,440px)] lg:gap-20">
         {/* Left: what this door opens */}
         <section className="hidden lg:block">
           <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#2a7de1] text-white shadow-[0_10px_30px_-8px_rgba(42,125,225,0.8)]">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#6664a8] text-white shadow-[0_10px_30px_-8px_rgba(42,125,225,0.8)]">
               <ShieldCheck size={22} aria-hidden="true" />
             </span>
             <span className="text-lg font-semibold tracking-tight text-white">Upclift</span>
@@ -174,7 +174,7 @@ export default function AdminLoginForm() {
           <ul className="mt-12 max-w-md divide-y divide-[#142030] border-y border-[#142030]">
             {behindTheDoor.map(({ icon: Icon, title, note }) => (
               <li key={title} className="flex items-center gap-4 py-4">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#0c1522] text-[#5aa0f0] ring-1 ring-[#1b2a3d]">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#0c1522] text-[#9a97d8] ring-1 ring-[#1b2a3d]">
                   <Icon size={18} aria-hidden="true" />
                 </span>
                 <span>
@@ -189,22 +189,22 @@ export default function AdminLoginForm() {
         {/* Right: sign-in */}
         <section className="mx-auto w-full max-w-[440px]">
           <div className="mb-7 flex items-center gap-3 lg:hidden">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#2a7de1] text-white">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#6664a8] text-white">
               <ShieldCheck size={20} aria-hidden="true" />
             </span>
             <span>
               <span className="block text-base font-semibold text-white">Master dashboard</span>
-              <span className="block text-xs text-[#7b8899]">Admin access only</span>
+              <span className="block text-xs text-[#8e8ca3]">Admin access only</span>
             </span>
           </div>
 
-          <div className="rounded-2xl border border-[#1c2a3b] bg-[#0a121c]/90 p-6 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)] backdrop-blur sm:p-8">
+          <div className="rounded-2xl border border-[#2a2839] bg-[#15141e]/90 p-6 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)] backdrop-blur sm:p-8">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 className="text-xl font-bold tracking-tight text-white">Admin sign in</h2>
-                <p className="mt-1 text-sm text-[#7b8899]">Use your admin email and password.</p>
+                <p className="mt-1 text-sm text-[#8e8ca3]">Use your admin email and password.</p>
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#2a7de1]/12 px-2.5 py-1 text-xs font-medium text-[#6fb0ff] ring-1 ring-[#2a7de1]/30">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#6664a8]/12 px-2.5 py-1 text-xs font-medium text-[#aeabe8] ring-1 ring-[#6664a8]/30">
                 <BadgeCheck size={13} aria-hidden="true" />
                 Secure
               </span>
@@ -273,7 +273,7 @@ export default function AdminLoginForm() {
               <div className="-mt-1 text-right">
                 <Link
                   href="/admin/login/forgot-password/"
-                  className="text-[13px] font-medium text-[#8fbff5] hover:text-white"
+                  className="text-[13px] font-medium text-[#bcbaf0] hover:text-white"
                 >
                   Forgot password?
                 </Link>
@@ -286,7 +286,7 @@ export default function AdminLoginForm() {
               <button
                 type="submit"
                 disabled={loading}
-                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#2a7de1] px-5 text-sm font-semibold text-white shadow-[0_14px_30px_-12px_rgba(42,125,225,0.9)] transition hover:bg-[#3a8bee] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6fb0ff] disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#6664a8] px-5 text-sm font-semibold text-white shadow-[0_14px_30px_-12px_rgba(42,125,225,0.9)] transition hover:bg-[#7775bb] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#aeabe8] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {loading ? (
                   <>
@@ -302,15 +302,15 @@ export default function AdminLoginForm() {
 
           <p className="mt-6 text-center text-[13px] leading-relaxed text-[#6d7c90]">
             Not an admin? Use your own login:{" "}
-            <Link href="/creator/login" className="font-medium text-[#8fbff5] hover:text-white">
+            <Link href="/creator/login" className="font-medium text-[#bcbaf0] hover:text-white">
               Creator
             </Link>
             ,{" "}
-            <Link href="/brand/login" className="font-medium text-[#8fbff5] hover:text-white">
+            <Link href="/brand/login" className="font-medium text-[#bcbaf0] hover:text-white">
               Brand
             </Link>{" "}
             or{" "}
-            <Link href="/publisher/login" className="font-medium text-[#8fbff5] hover:text-white">
+            <Link href="/publisher/login" className="font-medium text-[#bcbaf0] hover:text-white">
               Publisher
             </Link>
             .

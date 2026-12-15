@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 
@@ -30,7 +31,7 @@ class AdminBrandController extends Controller
     {
         $search = trim((string) $request->query('search', ''));
         $query = Employer::query()
-            ->with(['user:id,email,name,is_active'])
+            ->with(['user:id,email,name,is_active,avatar_path'])
             ->orderBy('company_name');
 
         if ($search !== '') {
@@ -59,6 +60,7 @@ class AdminBrandController extends Controller
                 'email' => $e->business_email ?: $e->user?->email,
                 'prepaid_balance_usd' => round((float) ($e->prepaid_balance_usd ?? 0), 4),
                 'user_id' => $e->user_id,
+                'logo_url' => $e->logo_url,
                 'is_active' => (bool) ($e->user?->is_active ?? true),
                 'country_code' => $e->country_code,
                 'entity_region' => $e->entity_region,
@@ -290,6 +292,106 @@ class AdminBrandController extends Controller
                 'events' => $recentEvents,
             ],
             'ledger' => $ledger,
+        ]);
+    }
+
+    /**
+     * Edit a brand's company, contact, tax and login details (admin).
+     * Tax fields are only format-checked when filled, so older brands can still be edited.
+     */
+    public function update(Request $request, Employer $employer): JsonResponse
+    {
+        $employer->loadMissing('user');
+        $user = $employer->user;
+
+        $data = $request->validate([
+            'company_name' => ['sometimes', 'required', 'string', 'max:255'],
+            'trading_name' => ['sometimes', 'required', 'string', 'max:255'],
+            'email' => [
+                'sometimes', 'required', 'email', 'max:255',
+                Rule::unique('users', 'email')->ignore($employer->user_id),
+            ],
+            'website' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'entity_region' => ['sometimes', 'nullable', 'string', 'max:16'],
+            'primary_contact' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'phone' => ['sometimes', 'nullable', 'string', 'max:40'],
+            'business_email' => ['sometimes', 'nullable', 'email', 'max:255'],
+            'billing_address' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'gst_number' => ['sometimes', 'nullable', 'string', 'max:32'],
+            'pan_number' => ['sometimes', 'nullable', 'string', 'max:20'],
+            'tax_id' => ['sometimes', 'nullable', 'string', 'max:64'],
+        ]);
+
+        if (! empty($data['gst_number'])) {
+            $data['gst_number'] = strtoupper(trim($data['gst_number']));
+            if (! EmployerBilling::validGst($data['gst_number'])) {
+                throw ValidationException::withMessages([
+                    'gst_number' => ['Enter a valid 15-character GSTIN.'],
+                ]);
+            }
+        }
+        if (! empty($data['pan_number'])) {
+            $data['pan_number'] = strtoupper(trim($data['pan_number']));
+            if (! preg_match('/^[A-Z]{5}[0-9]{4}[A-Z]$/', $data['pan_number'])) {
+                throw ValidationException::withMessages([
+                    'pan_number' => ['Enter a valid 10-character company PAN.'],
+                ]);
+            }
+        }
+        if (! empty($data['tax_id']) && strlen(trim($data['tax_id'])) < 4) {
+            throw ValidationException::withMessages([
+                'tax_id' => ['Tax ID / EIN / VAT looks too short.'],
+            ]);
+        }
+
+        DB::transaction(function () use ($data, $employer, $user) {
+            $payload = [];
+            foreach ([
+                'company_name', 'trading_name', 'website', 'primary_contact', 'phone',
+                'business_email', 'billing_address', 'gst_number', 'pan_number', 'tax_id',
+            ] as $key) {
+                if (! array_key_exists($key, $data)) {
+                    continue;
+                }
+                $value = is_string($data[$key]) ? trim($data[$key]) : $data[$key];
+                $payload[$key] = $value === '' ? null : $value;
+            }
+            if (isset($payload['business_email'])) {
+                $payload['business_email'] = strtolower($payload['business_email']);
+            }
+
+            if (! empty($data['entity_region'])) {
+                $region = strtoupper(trim($data['entity_region']));
+                $payload['entity_region'] = $region;
+                $payload['country_code'] = $region === 'UK' ? 'GB' : ($region === 'OTHER' ? 'XX' : $region);
+            }
+
+            foreach (array_keys($payload) as $col) {
+                if (! Schema::hasColumn('employers', $col)) {
+                    unset($payload[$col]);
+                }
+            }
+            if ($payload !== []) {
+                $employer->forceFill($payload)->save();
+            }
+
+            if ($user) {
+                $userPayload = [];
+                if (! empty($data['email'])) {
+                    $userPayload['email'] = strtolower(trim($data['email']));
+                }
+                if (! empty($payload['trading_name'])) {
+                    $userPayload['name'] = $payload['trading_name'];
+                }
+                if ($userPayload !== []) {
+                    $user->forceFill($userPayload)->save();
+                }
+            }
+        });
+
+        return $this->success([
+            'employer' => $employer->fresh(),
+            'user' => $employer->user?->fresh(),
         ]);
     }
 

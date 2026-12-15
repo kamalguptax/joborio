@@ -1,8 +1,17 @@
 /** Shared admin destinations — keep shell + dashboard in sync with Admin_Room.html. */
+export type AdminNavChild = {
+  href: string;
+  label: string;
+};
+
 export type AdminNavItem = {
   href: string;
   label: string;
   desc: string;
+  /** Sidebar sub-menu (expands under the item). */
+  children?: AdminNavChild[];
+  /** Other routes that belong to this item (redirect targets / detail pages). */
+  aliases?: string[];
 };
 
 export type AdminNavGroup = {
@@ -47,7 +56,6 @@ export const adminNavGroups: AdminNavGroup[] = [
     items: [
       { href: "/admin/users/?role=creator", label: "Creators", desc: "Creator profiles" },
       { href: "/admin/publishers", label: "Publishers", desc: "Publisher network" },
-      { href: "/admin/communities", label: "Communities", desc: "Publisher communities" },
     ],
   },
   {
@@ -78,6 +86,7 @@ export const adminNavGroups: AdminNavGroup[] = [
     items: [
       { href: "/admin/blog", label: "Blog", desc: "Publish guides & posts" },
       { href: "/admin/reports", label: "Reports", desc: "Brand job & campaign reports" },
+      { href: "/admin/risk", label: "Risky accounts", desc: "Who to warn or disable" },
       { href: "/admin/fraud", label: "Fraud & complaints", desc: "Review flags" },
       { href: "/admin/disputes", label: "Disputes", desc: "Open cases" },
       { href: "/admin/users/?roles=admin,sub_admin", label: "Users", desc: "Admins & sub-admins" },
@@ -101,8 +110,26 @@ export const adminSidebarGroups: AdminNavGroup[] = [
     label: "Business",
     items: [
       { href: "/admin/brands", label: "Brands", desc: "Employer brands" },
-      { href: "/admin/campaigns", label: "Campaigns", desc: "Manual campaigns" },
-      { href: "/admin/distribution", label: "Distribution", desc: "XML feeds" },
+      {
+        href: "/admin/campaigns",
+        label: "Campaigns",
+        desc: "Manual campaigns",
+        children: [
+          { href: "/admin/campaigns", label: "All campaigns" },
+          { href: "/admin/campaigns/?view=launch", label: "Launch campaign" },
+          { href: "/admin/campaigns/?view=launch&mode=trial", label: "Trial post (no IP)" },
+        ],
+      },
+      {
+        href: "/admin/distribution",
+        label: "Distribution",
+        desc: "XML feeds",
+        aliases: ["/admin/syndication-feeds"],
+        children: [
+          { href: "/admin/syndication-feeds", label: "XML feeds" },
+          { href: "/admin/import", label: "Data import" },
+        ],
+      },
       { href: "/admin/jobs", label: "Jobs catalog", desc: "Cached XML jobs" },
       { href: "/admin/listings", label: "Listings", desc: "Active listings" },
       { href: "/admin/programs", label: "Programs", desc: "Employer programs" },
@@ -111,9 +138,12 @@ export const adminSidebarGroups: AdminNavGroup[] = [
   {
     label: "Partners",
     items: [
-      { href: "/admin/users/?role=creator", label: "Creators", desc: "Creator profiles" },
-      { href: "/admin/publishers", label: "Publishers", desc: "Publisher network" },
-      { href: "/admin/communities", label: "Communities", desc: "Publisher communities" },
+      {
+        href: "/admin/users/?role=creator",
+        label: "Creators",
+        desc: "Creator profiles",
+      },
+      { href: "/admin/publishers", label: "Publishers", desc: "Publisher network", aliases: ["/admin/portals"] },
     ],
   },
   {
@@ -144,11 +174,124 @@ export const adminSidebarGroups: AdminNavGroup[] = [
     items: [
       { href: "/admin/blog", label: "Blog", desc: "Publish guides" },
       { href: "/admin/reports", label: "Reports", desc: "Brand job & campaign reports" },
+      { href: "/admin/risk", label: "Risky accounts", desc: "Who to warn or disable" },
       { href: "/admin/fraud", label: "Fraud & complaints", desc: "Fraud queue" },
       { href: "/admin/disputes", label: "Disputes", desc: "Open cases" },
-      { href: "/admin/users/?roles=admin,sub_admin", label: "Users", desc: "Admins & sub-admins" },
+      { href: "/admin/users/?roles=admin,sub_admin", label: "Users", desc: "Admins & sub-admins", aliases: ["/admin/sub-admins"] },
       { href: "/admin/settings", label: "Platform settings", desc: "Rates & currency" },
       { href: "/admin/audit", label: "Audit log", desc: "Change history" },
     ],
   },
 ];
+
+function stripSlash(p: string) {
+  return p.replace(/\/+$/, "") || "/";
+}
+
+function parseHref(href: string) {
+  const [path, query = ""] = href.split("#")[0].split("?");
+  return { path: stripSlash(path), params: new URLSearchParams(query) };
+}
+
+const ROLE_KEYS = new Set(["role", "roles"]);
+
+function isCreatorView(params: URLSearchParams): boolean {
+  const role = (params.get("role") ?? "").toLowerCase();
+  const roles = (params.get("roles") ?? "").toLowerCase();
+  return (
+    role === "creator" ||
+    roles.split(",").map((r) => r.trim()).includes("creator") ||
+    ["pending", "approved", "rejected"].includes(
+      (params.get("approval") ?? "").toLowerCase(),
+    )
+  );
+}
+
+export type ActiveNav = {
+  /** Top-level sidebar item that owns the current page. */
+  itemHref: string | null;
+  /** Sub-menu entry that is active (null when only the parent matches). */
+  childHref: string | null;
+  label: string | null;
+};
+
+/**
+ * Works out which sidebar entry (and sub-entry) matches the page that is
+ * open right now: pathname + query string, most specific match wins.
+ */
+export function resolveActiveNav(
+  groups: AdminNavGroup[],
+  pathname: string | null,
+  search: string,
+): ActiveNav {
+  const here = stripSlash(pathname ?? "");
+  const hereParams = new URLSearchParams(search.replace(/^\?/, ""));
+  const hereCreator = isCreatorView(hereParams);
+
+  let best: (ActiveNav & { score: number }) | null = null;
+
+  const consider = (
+    owner: AdminNavItem,
+    entry: { href: string; label: string },
+    isChild: boolean,
+    siblingKeys: Set<string>,
+    extraPaths: string[] = [],
+  ) => {
+    const paths = [entry.href, ...extraPaths];
+    for (const raw of paths) {
+      const { path, params } = parseHref(raw);
+      if (!(here === path || here.startsWith(`${path}/`))) continue;
+
+      if (path === "/admin/users" && isCreatorView(params) !== hereCreator) {
+        continue;
+      }
+
+      let matched = 0;
+      let ok = true;
+      params.forEach((value, key) => {
+        if (path === "/admin/users" && ROLE_KEYS.has(key)) return;
+        if ((hereParams.get(key) ?? "") !== value) ok = false;
+        else matched += 1;
+      });
+      if (!ok) continue;
+
+      if (isChild) {
+        // "All …" entries (no params) must not win while a sibling's filter is on.
+        for (const key of siblingKeys) {
+          if (params.has(key)) continue;
+          if (path === "/admin/users" && ROLE_KEYS.has(key)) continue;
+          if ((hereParams.get(key) ?? "") !== "") ok = false;
+        }
+        if (!ok) continue;
+      }
+
+      const score = path.length * 10 + matched * 5 + (isChild ? 1 : 0);
+      if (!best || score >= best.score) {
+        best = {
+          score,
+          itemHref: owner.href,
+          childHref: isChild ? entry.href : null,
+          label: owner.label,
+        };
+      }
+    }
+  };
+
+  for (const group of groups) {
+    for (const item of group.items) {
+      const siblingKeys = new Set<string>();
+      item.children?.forEach((child) => {
+        parseHref(child.href).params.forEach((_, key) => siblingKeys.add(key));
+      });
+      consider(item, item, false, siblingKeys, item.aliases ?? []);
+      item.children?.forEach((child) =>
+        consider(item, child, true, siblingKeys),
+      );
+    }
+  }
+
+  const found = best as (ActiveNav & { score: number }) | null;
+  return found
+    ? { itemHref: found.itemHref, childHref: found.childHref, label: found.label }
+    : { itemHref: null, childHref: null, label: null };
+}

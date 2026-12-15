@@ -50,6 +50,7 @@ class User extends Authenticatable
             'is_active' => 'boolean',
             'terms_accepted_at' => 'datetime',
             'deleted_at' => 'datetime',
+            'final_warning_sent_at' => 'datetime',
         ];
     }
 

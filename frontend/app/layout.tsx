@@ -4,6 +4,7 @@ import "./globals.css";
 import SiteChrome from "@/components/SiteChrome";
 import CookieConsent from "@/components/cookies/CookieConsent";
 import ChatWidget from "@/components/chatbot/ChatWidget";
+import HideOnAdmin from "@/components/common/HideOnAdmin";
 import { APP_NAME } from "@/lib/config";
 import { SITE_URL } from "@/lib/site";
 
@@ -55,8 +56,10 @@ export default function RootLayout({
     >
       <body className="flex min-h-full flex-col font-body antialiased">
         <SiteChrome>{children}</SiteChrome>
-        <ChatWidget />
-        <CookieConsent />
+        <HideOnAdmin>
+          <ChatWidget />
+          <CookieConsent />
+        </HideOnAdmin>
       </body>
     </html>
   );

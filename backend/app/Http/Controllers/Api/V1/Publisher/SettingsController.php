@@ -99,6 +99,46 @@ class SettingsController extends Controller
         ]);
     }
 
+    /**
+     * Final onboarding step. Only now does the publisher enter the admin approval queue.
+     * Requires the profile basics and at least one social media link.
+     */
+    public function completeOnboarding(Request $request): JsonResponse
+    {
+        PublisherAccess::assertOwner($request->user(), 'Only the publisher owner can complete onboarding.');
+        $publisher = PublisherAccess::membership($request->user())->publisher;
+
+        $errors = [];
+        if (! $publisher->country_code) {
+            $errors['country_code'] = ['Select a country.'];
+        }
+        if (! $publisher->network_type) {
+            $errors['network_type'] = ['Select a network type.'];
+        }
+        if (empty($publisher->niche_ids)) {
+            $errors['niche_ids'] = ['Select at least one audience niche.'];
+        }
+        if (empty($publisher->job_preferences)) {
+            $errors['job_preferences'] = ['Select at least one job preference.'];
+        }
+        if (! filled($publisher->social_url)) {
+            $errors['social_url'] = ['Add your social media link.'];
+        }
+        if ($errors !== []) {
+            return $this->error('VALIDATION_ERROR', 'Complete your profile before finishing onboarding.', 422, $errors);
+        }
+
+        if ($publisher->onboarding_completed_at === null) {
+            $publisher->onboarding_completed_at = now();
+            $publisher->save();
+        }
+
+        return $this->success([
+            'publisher' => $this->serializePublisher($publisher->fresh()),
+            'message' => 'Onboarding complete. Your account is now under review.',
+        ]);
+    }
+
     /** Platform listings matching this publisher's niches + job preferences. */
     public function preferredJobs(Request $request, JobPreferenceMatchingService $matching): JsonResponse
     {
@@ -214,6 +254,7 @@ class SettingsController extends Controller
             'notification_preferences' => $prefs,
             'status' => $publisher->status,
             'status_label' => $publisher->statusLabel(),
+            'onboarding_completed_at' => optional($publisher->onboarding_completed_at)?->toIso8601String(),
             'is_activated' => $publisher->isActivated(),
         ];
     }

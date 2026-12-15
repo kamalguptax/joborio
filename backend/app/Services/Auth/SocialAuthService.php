@@ -63,6 +63,49 @@ class SocialAuthService
         return $created;
     }
 
+    /**
+     * Google / LinkedIn on the PUBLISHER signup page.
+     * An existing account is returned as-is (the controller checks it really is a
+     * publisher); a brand-new email becomes a publisher, never a creator.
+     *
+     * @return array{0: User, 1: bool} the user and whether it was just created
+     */
+    public function findOrCreatePublisherUser(string $provider, SocialiteUser $socialUser): array
+    {
+        $column = $this->idColumn($provider);
+        $providerId = (string) $socialUser->getId();
+        $email = $socialUser->getEmail();
+
+        $user = User::query()->where($column, $providerId)->first();
+        if (! $user && $email) {
+            $user = User::query()->where('email', $email)->first();
+            if ($user) {
+                $user->update([
+                    $column => $providerId,
+                    'email_verified_at' => $user->email_verified_at ?? now(),
+                ]);
+            }
+        }
+
+        if ($user) {
+            if (! $user->is_active) {
+                throw new InvalidArgumentException('This account is disabled. Contact support if you need help.');
+            }
+
+            return [$user, false];
+        }
+
+        if (! $email) {
+            throw new InvalidArgumentException('Email is required from the provider to create an account.');
+        }
+
+        $created = app(PublisherRegistrationService::class)
+            ->registerFromSocial((string) ($socialUser->getName() ?? ''), $email);
+        $created->update([$column => $providerId]);
+
+        return [$created, true];
+    }
+
     private function idColumn(string $provider): string
     {
         return match ($provider) {

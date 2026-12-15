@@ -54,46 +54,17 @@ class ProgramMatchingService
         return $query->limit(500)->get();
     }
 
+    /**
+     * Every launched (active) campaign is visible to every creator. Niche / country targeting
+     * only affects fit score and brand-side reach previews, never visibility.
+     */
     public function creatorEligible(Program $program, Creator $creator): bool
     {
         if ($program->status !== 'active') {
             return false;
         }
 
-        if (! $program->isWithinSchedule()) {
-            return false;
-        }
-
-        // Country targeting is strict when set: creator audience must overlap.
-        $countries = collect($program->target_countries ?? [])
-            ->filter()
-            ->map(fn ($c) => strtoupper((string) $c));
-        if ($countries->isNotEmpty()) {
-            $audience = collect($creator->audience_countries ?? [])
-                ->filter()
-                ->map(fn ($c) => strtoupper((string) $c));
-            if ($audience->isEmpty() || $audience->intersect($countries)->isEmpty()) {
-                return false;
-            }
-        }
-
-        $creator->loadMissing('niches');
-        $target = collect($program->target_niche_ids ?? [])
-            ->map(fn ($id) => (int) $id)
-            ->filter()
-            ->values();
-
-        // No category targeting → visible to every active creator (country rules still apply).
-        if ($target->isEmpty()) {
-            return true;
-        }
-
-        // Strict category match: only creators in the selected niche(s).
-        return $creator->niches
-            ->pluck('id')
-            ->map(fn ($id) => (int) $id)
-            ->intersect($target)
-            ->isNotEmpty();
+        return $program->isWithinSchedule();
     }
 
     public function fitScore(Program $program, Creator $creator): float

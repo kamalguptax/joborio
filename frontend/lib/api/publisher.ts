@@ -198,6 +198,8 @@ export function createPublisherCommunity(body: {
   manager_user_id?: number | null;
   program_ids?: number[];
   xml_job_refs?: string[];
+  /** Create the community even when no campaign / feed job matches yet. */
+  allow_empty_campaigns?: boolean;
 }) {
   return apiFetch<{
     community: PublisherCommunity;
@@ -333,6 +335,9 @@ export type MarketplaceCampaign = {
   budget_total_usd?: string | number;
   status: string;
   employer?: string | null;
+  /** Brand logo + campaign creative uploaded by admin. */
+  brand_logo_url?: string | null;
+  creative_url?: string | null;
   category?: string | null;
   country_code?: string | null;
   listing_title?: string | null;
@@ -965,6 +970,14 @@ export function fetchPublisherPreferredJobs() {
       prefer_remote: boolean;
     };
   }>("/api/v1/publisher/preferred-jobs", { auth: true });
+}
+
+/** Final onboarding step: puts the publisher in the admin approval queue. */
+export function completePublisherOnboarding() {
+  return apiFetch<{ message?: string }>("/api/v1/publisher/settings/onboarding/complete", {
+    method: "POST",
+    auth: true,
+  });
 }
 
 export function updatePublisherProfile(input: {

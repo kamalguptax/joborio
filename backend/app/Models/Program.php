@@ -39,6 +39,11 @@ class Program extends Model
         'starts_at',
         'ends_at',
         'launch_notified_at',
+        'creative_path',
+    ];
+
+    protected $appends = [
+        'creative_url',
     ];
 
     protected function casts(): array
@@ -80,8 +85,21 @@ class Program extends Model
                 return;
             }
 
-            \App\Jobs\NotifyCampaignLaunchedJob::dispatch($program->id)->afterCommit();
+            // A queue problem (missing jobs table, DB hiccup...) must never block saving a campaign.
+            try {
+                \App\Jobs\NotifyCampaignLaunchedJob::dispatch($program->id)->afterCommit();
+            } catch (\Throwable $e) {
+                report($e);
+            }
         });
+    }
+
+    /** Creative (banner / ad image) uploaded for this campaign. */
+    public function getCreativeUrlAttribute(): ?string
+    {
+        $path = trim((string) ($this->attributes['creative_path'] ?? ''));
+
+        return $path === '' ? null : url('/api/v1/media/'.ltrim($path, '/'));
     }
 
     public function postPromoteSubmissions(): \Illuminate\Database\Eloquent\Relations\HasMany

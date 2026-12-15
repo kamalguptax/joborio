@@ -150,7 +150,7 @@ export default function AdminBreadcrumb({
 
   return (
     <nav aria-label="Breadcrumb" className="mb-4">
-      <ol className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-[#7b8899]">
+      <ol className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-[#8e8ca3]">
         {items.map((item, index) => {
           const isLast = index === items.length - 1;
           return (
@@ -164,13 +164,13 @@ export default function AdminBreadcrumb({
               ) : (
                 <Home
                   size={14}
-                  className="shrink-0 text-[#8bb7ec]"
+                  className="shrink-0 text-[#aeabe8]"
                   aria-hidden="true"
                 />
               )}
               {isLast || !item.href ? (
                 <span
-                  className={isLast ? "text-[#ecf0f5]" : undefined}
+                  className={isLast ? "text-[#f4f3fa]" : undefined}
                   aria-current={isLast ? "page" : undefined}
                 >
                   {item.label}
@@ -178,7 +178,7 @@ export default function AdminBreadcrumb({
               ) : (
                 <Link
                   href={item.href}
-                  className="transition hover:text-[#8bb7ec]"
+                  className="transition hover:text-[#aeabe8]"
                 >
                   {item.label}
                 </Link>

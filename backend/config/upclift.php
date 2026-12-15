@@ -82,6 +82,20 @@ return [
         'monthly_cap' => (int) env('UPCLIFT_AI_STUDIO_MONTHLY_CAP', 5),
     ],
 
+    /*
+     * Last warning before an admin disables a creator / publisher account.
+     *  - required:     disabling needs a warning that was sent earlier.
+     *  - min_hours:    hours the user gets between the warning and the disable (0 = no wait).
+     *  - allow_skip:   lets an admin pass skip_warning=true for emergencies (off by default).
+     *  - valid_days:   a warning older than this no longer counts (user must be warned again).
+     */
+    'final_warning' => [
+        'required' => (bool) env('UPCLIFT_FINAL_WARNING_REQUIRED', true),
+        'min_hours' => (int) env('UPCLIFT_FINAL_WARNING_MIN_HOURS', 24),
+        'allow_skip' => (bool) env('UPCLIFT_FINAL_WARNING_ALLOW_SKIP', false),
+        'valid_days' => (int) env('UPCLIFT_FINAL_WARNING_VALID_DAYS', 30),
+    ],
+
     'notifications' => [
         'email_enabled' => (bool) env('UPCLIFT_NOTIFICATION_EMAIL_ENABLED', true),
         'email_skip_types' => [],

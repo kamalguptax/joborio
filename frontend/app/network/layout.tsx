@@ -12,6 +12,8 @@ import DashboardBreadcrumb, {
 } from "@/components/layout/DashboardBreadcrumb";
 import type { DashboardNavItem } from "@/components/layout/DashboardShell";
 import { ShellSkeleton } from "@/components/ui/Skeleton";
+import AuthUnreachable from "@/components/auth/AuthUnreachable";
+import { classifyAuthError } from "@/lib/auth/authFailure";
 import { isOnboardingPending, ONBOARDING_PATHS } from "@/lib/auth/onboardingFlag";
 import { fetchNetworkWallet } from "@/lib/api/network";
 
@@ -90,6 +92,7 @@ export default function NetworkLayout({
   const isOnboarding = path === ONBOARDING_PATHS.network;
   const [name, setName] = useState<string>("Member");
   const [ready, setReady] = useState(false);
+  const [unreachable, setUnreachable] = useState(false);
   const breadcrumbs = useMemo(
     () => buildDashboardBreadcrumbs(pathname, networkNav),
     [pathname],
@@ -120,7 +123,13 @@ export default function NetworkLayout({
         setName(u.name || "Member");
         setReady(true);
       })
-      .catch(() => router.replace("/login?next=/network/dashboard"));
+      .catch((err) => {
+        if (classifyAuthError(err) === "signed-out") {
+          router.replace("/login?next=/network/dashboard");
+        } else {
+          setUnreachable(true);
+        }
+      });
   }, [router, isOnboarding]);
 
   async function signOut() {
@@ -132,6 +141,8 @@ export default function NetworkLayout({
     clearAuthToken();
     window.location.href = "/login";
   }
+
+  if (unreachable) return <AuthUnreachable />;
 
   if (!ready) {
     return (

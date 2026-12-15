@@ -110,6 +110,15 @@ export default function PublisherLoginForm() {
         nextForRole(nextAfterLogin, me, "publisher") ?? homePathForRole(me, "publisher"),
       );
     } catch (err) {
+      // Email not verified yet: the server just sent a fresh code, so go enter it.
+      if (err instanceof ApiClientError && err.code === "EMAIL_NOT_VERIFIED") {
+        const d = (err.details ?? {}) as { email?: string; debug_otp?: string | null };
+        const target = (d.email || email).trim();
+        sessionStorage.setItem("upclift_publisher_verify_email", target);
+        if (d.debug_otp) sessionStorage.setItem("upclift_publisher_debug_otp", d.debug_otp);
+        router.push(`/publisher/verify?email=${encodeURIComponent(target)}`);
+        return;
+      }
       const message =
         err instanceof ApiClientError
           ? err.message
@@ -204,12 +213,6 @@ export default function PublisherLoginForm() {
         <Link href="/forgot-password" className={authLink}>
           Forgot password?
         </Link>
-        <Link
-          href="/login"
-          className="font-semibold text-slate-500 transition hover:text-violet-600"
-        >
-          Network Member sign-in
-        </Link>
       </div>
 
       <button
@@ -221,16 +224,9 @@ export default function PublisherLoginForm() {
       </button>
 
       <p className="text-center text-sm text-slate-500">
-        Joining a community? Use{" "}
-        <Link href="/login" className={authLink}>
-          Network Member
-        </Link>{" "}
-        sign-in after you accept an invite.
-      </p>
-      <p className="text-center text-sm text-slate-500">
-        New publisher?{" "}
+        Don&apos;t have an account?{" "}
         <Link href="/publisher/register" className={authLink}>
-          Apply Now
+          Sign up as a publisher
         </Link>
       </p>
     </form>

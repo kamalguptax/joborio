@@ -22,8 +22,6 @@ import SocialAuthButtons from "@/components/auth/SocialAuthButtons";
 import { register } from "@/lib/api/auth";
 import { ApiClientError } from "@/lib/api/client";
 import { getReferralCode, saveReferralCode } from "@/lib/auth/referralStorage";
-import { rememberPublicCode, setAuthToken } from "@/lib/auth/session";
-import { markOnboardingPending } from "@/lib/auth/onboardingFlag";
 import { useEmailAvailability } from "@/components/auth/useEmailAvailability";
 import {
   apiFieldErrors,
@@ -167,13 +165,14 @@ export default function CreatorRegisterForm() {
         captcha_answer: captcha.captcha_answer,
         ...(code ? { referral_code: code } : {}),
       });
-      setAuthToken(data.token);
-      rememberPublicCode(data.user);
-
-      markOnboardingPending(data.user.id, "creator");
+      // The account is locked until the emailed code is entered on /creator/verify.
+      // Terms were accepted on this form; remember that for after verification.
+      sessionStorage.setItem("upclift_creator_verify_email", data.email);
+      sessionStorage.setItem("upclift_creator_terms_accepted", "1");
+      if (data.debug_otp) sessionStorage.setItem("upclift_creator_debug_otp", data.debug_otp);
       // Profile links, niches and the rest are collected in /onboarding.
       sessionStorage.setItem("upclift_signup_role", "creator");
-      router.push("/onboarding");
+      router.push(`/creator/verify?email=${encodeURIComponent(data.email)}`);
     } catch (err) {
       if (err instanceof ApiClientError) {
         const mapped = apiFieldErrors(err, apiFieldMap);

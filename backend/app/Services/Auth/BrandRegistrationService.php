@@ -4,6 +4,7 @@ namespace App\Services\Auth;
 
 use App\Mail\BrandVerificationOtpMail;
 use App\Models\Employer;
+use App\Models\Publisher;
 use App\Models\User;
 use App\Support\EmployerBilling;
 use Illuminate\Support\Facades\Cache;
@@ -116,7 +117,9 @@ class BrandRegistrationService
         Cache::put($this->otpKey($user->email), Hash::make($otp), now()->addMinutes(15));
 
         $frontend = rtrim((string) config('upclift.frontend_url', 'https://upclift.com'), '/');
-        $verifyUrl = $frontend.'/brand/verify?email='.urlencode($user->email);
+        $isBrand = $user->hasRole('employer') || $user->employer()->exists();
+        $label = $isBrand ? 'brand' : ($user->hasRole('publisher') ? 'publisher' : 'creator');
+        $verifyUrl = $frontend.'/'.$label.'/verify?email='.urlencode($user->email);
 
         $sent = true;
         try {
@@ -124,6 +127,7 @@ class BrandRegistrationService
                 $user->name ?: 'there',
                 $otp,
                 $verifyUrl,
+                $label,
             ));
         } catch (\Throwable) {
             $sent = false;
@@ -154,10 +158,25 @@ class BrandRegistrationService
 
         Cache::forget($this->otpKey($email));
 
+        $isPublisher = $user->hasRole('publisher');
+        $firstTime = $user->email_verified_at === null;
+
         $user->forceFill([
             'email_verified_at' => now(),
-            'is_active' => true,
+            // A publisher an admin disabled must stay disabled.
+            'is_active' => $isPublisher ? $user->is_active : true,
         ])->save();
+
+        if ($isPublisher && $firstTime) {
+            $membership = $user->publisherUsers()->where('role', 'owner')->with('publisher')->first();
+            if ($membership?->publisher?->status === Publisher::STATUS_SUBMITTED) {
+                $membership->publisher->update([
+                    'status' => Publisher::STATUS_EMAIL_VERIFIED,
+                    'email_verified_at' => now(),
+                ]);
+            }
+            app(AccountApprovalNotifier::class)->welcome($user, 'publisher');
+        }
 
         return $user->fresh()->load('employer', 'roles');
     }

@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function PublisherRegisterPage() {
   return (
-    <GuestOnly>
+    <GuestOnly wide fields={6}>
     <AuthShell
       title="Join Upclift as a Publisher"
       subtitle="Create your publisher account, complete your profile, and start building communities with creators."

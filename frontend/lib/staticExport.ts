@@ -10,9 +10,13 @@ export function listingJobPath(id: string | number): string {
   return `/jobs/static/?id=${encodeURIComponent(String(id))}`;
 }
 
-/** Static-export-safe public profile. Pretty `/p/{handle}` paths 404 on Nginx. */
+/**
+ * Public creator profile: `/profile/@{handle}`.
+ * The web server rewrites `/profile/@anything` to the exported `/profile/static/` shell
+ * (see public/_hostinger.htaccess); the page reads the handle from the URL.
+ */
 export function creatorProfilePath(handle: string): string {
-  return `/p/static/?handle=${encodeURIComponent(handle)}`;
+  return `/profile/@${encodeURIComponent(handle.trim().replace(/^@+/, ""))}`;
 }
 
 /**
@@ -32,7 +36,7 @@ export function joinInvitePath(pub: string, com: string, token: string): string 
 /** Static-export-safe admin user detail. Pretty `/admin/users/{id}` 404s without Apache rewrite. */
 export function adminUserPath(
   id: string | number,
-  tab?: "activity" | "earnings" | "payouts" | "profile",
+  tab?: "activity" | "campaigns" | "countries" | "earnings" | "payouts" | "profile",
 ): string {
   const q = new URLSearchParams({ id: String(id) });
   if (tab) q.set("tab", tab);

@@ -199,7 +199,7 @@ export default function AdminConversionDetail({
               value: camp ? (
                 <button
                   type="button"
-                  className="text-left text-[#8bb7ec] hover:underline"
+                  className="text-left text-[#aeabe8] hover:underline"
                   onClick={() => onOpenCampaign?.(camp.id)}
                 >
                   {camp.title}
@@ -217,7 +217,7 @@ export default function AdminConversionDetail({
                 uid && onOpenPartner ? (
                   <button
                     type="button"
-                    className="text-left text-[#8bb7ec] hover:underline"
+                    className="text-left text-[#aeabe8] hover:underline"
                     onClick={() => onOpenPartner(uid)}
                   >
                     {name}
@@ -304,7 +304,7 @@ export default function AdminConversionDetail({
                   href={destination}
                   target="_blank"
                   rel="noreferrer"
-                  className="break-all text-[#8bb7ec] hover:underline"
+                  className="break-all text-[#aeabe8] hover:underline"
                 >
                   {destination}
                 </a>
@@ -373,7 +373,7 @@ export default function AdminConversionDetail({
         {uid ? (
           <Link
             href={adminUserPath(uid)}
-            className="inline-flex items-center rounded-lg border border-[#24303f] bg-[#101925] px-3.5 py-2 text-sm font-semibold text-[#8bb7ec] hover:border-[#5a3217]"
+            className="inline-flex items-center rounded-lg border border-[#34324a] bg-[#232231] px-3.5 py-2 text-sm font-semibold text-[#aeabe8] hover:border-[#4a4870]"
           >
             Partner detail →
           </Link>
@@ -382,13 +382,13 @@ export default function AdminConversionDetail({
           href={adminPath(
             `/admin/activity/?panel=creator_clicks&search=${encodeURIComponent(String(clickId))}`,
           )}
-          className="inline-flex items-center rounded-lg border border-[#24303f] bg-[#101925] px-3.5 py-2 text-sm font-semibold text-[#98a6b8] hover:text-[#ecf0f5]"
+          className="inline-flex items-center rounded-lg border border-[#34324a] bg-[#232231] px-3.5 py-2 text-sm font-semibold text-[#b4b2c6] hover:text-[#f4f3fa]"
         >
           Related clicks
         </Link>
         <Link
           href={adminPath("/admin/fraud")}
-          className="inline-flex items-center rounded-lg border border-[#24303f] bg-[#101925] px-3.5 py-2 text-sm font-semibold text-[#98a6b8] hover:text-[#ecf0f5]"
+          className="inline-flex items-center rounded-lg border border-[#34324a] bg-[#232231] px-3.5 py-2 text-sm font-semibold text-[#b4b2c6] hover:text-[#f4f3fa]"
         >
           Fraud queue
         </Link>

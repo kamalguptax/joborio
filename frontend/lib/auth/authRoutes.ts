@@ -10,7 +10,7 @@ import { roleFlags } from "@/lib/auth/redirect";
  *
  * Extra entry points (kept so old links / shared referral links keep working):
  *   /signup  -> creator signup (referral links use /signup/?ref=CODE)
- *   /login   -> universal login (any account type; Network Members use this)
+ *   /login   -> universal login (any account type)
  */
 export type AuthRole = "creator" | "publisher" | "brand";
 
@@ -25,7 +25,7 @@ export const AUTH_ROUTES: Record<
   brand: { label: "Brand", login: "/brand/login", signup: "/brand/register" },
 };
 
-/** Universal login (any account type). Network Members sign in here. */
+/** Universal login (any account type). */
 export const MEMBER_LOGIN_PATH = "/login";
 
 /** Which login page a user should land on after signing out / losing their session. */

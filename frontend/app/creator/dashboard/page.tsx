@@ -1316,12 +1316,14 @@ export default function CreatorDashboardPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {filteredTraffic.map((row) => {
-                          const rowKey = `${row.event_type}-${row.title}`;
+                        {filteredTraffic.map((row, rowIndex) => {
                           const listingId = Number(
                             (row.listing as { id?: number } | undefined)?.id ??
                               0,
                           );
+                          // Two listings can share a title, so the key must include the
+                          // listing id (index as the last resort) to stay unique.
+                          const rowKey = `${row.event_type}-${listingId || `row${rowIndex}`}-${row.title}`;
                           const copied = copiedKey === rowKey;
                           const busy = copyBusyKey === rowKey;
                           return (

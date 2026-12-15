@@ -76,9 +76,17 @@ class OnboardingController extends Controller
             'referral_code' => ['nullable', 'string', 'max:32'],
             'promote_job_types' => ['array'],
             'promote_job_types.*' => ['string', Rule::in(PromoteJobTypes::IDS)],
+            'location' => ['nullable', 'string', 'max:160'],
+            'location_country_code' => ['nullable', 'string', 'size:2'],
+            'goals' => ['nullable', 'array'],
+            'goals.*' => ['string', Rule::in(\App\Services\Creators\CreatorOnboardingService::GOALS)],
         ]);
 
         $creator = $this->onboarding->register($request->user(), $data);
+
+        // register() refuses a second completion, so this goes out once per account.
+        app(\App\Services\Auth\AccountApprovalNotifier::class)
+            ->onboardingComplete($request->user(), $creator->handle);
 
         return $this->success([
             'creator' => $creator,
@@ -111,6 +119,10 @@ class OnboardingController extends Controller
             'audience_countries' => ['array'],
             'audience_countries.*' => ['string', 'size:2'],
             'audience_size_estimate' => ['nullable', 'integer', 'min:0'],
+            'location' => ['nullable', 'string', 'max:160'],
+            'location_country_code' => ['nullable', 'string', 'size:2'],
+            'goals' => ['nullable', 'array'],
+            'goals.*' => ['string', Rule::in(\App\Services\Creators\CreatorOnboardingService::GOALS)],
         ]);
 
         $creator = $this->onboarding->completeOnboarding($creator, $data);

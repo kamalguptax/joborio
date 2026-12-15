@@ -58,7 +58,7 @@ function FilterSelect({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="rounded-lg border border-white/15 bg-[#0b131d] px-2.5 py-2 text-sm font-medium normal-case text-zinc-100"
+        className="rounded-lg border border-white/15 bg-[#1c1b27] px-2.5 py-2 text-sm font-medium normal-case text-zinc-100"
       >
         <option value="">All</option>
         {options.map((opt) => (
@@ -680,7 +680,7 @@ export default function AdminJobsPage() {
                 value={filters.search}
                 onChange={(e) => applyFilterField("search", e.target.value)}
                 placeholder="Title, company, location…"
-                className="rounded-lg border border-white/15 bg-[#0b131d] px-2.5 py-2 text-sm font-medium normal-case text-zinc-100 placeholder:text-slate-500"
+                className="rounded-lg border border-white/15 bg-[#1c1b27] px-2.5 py-2 text-sm font-medium normal-case text-zinc-100 placeholder:text-slate-500"
               />
             </label>
             <FilterSelect
@@ -775,7 +775,7 @@ export default function AdminJobsPage() {
                     <button
                       type="button"
                       onClick={() => void shareJob(j)}
-                      className="rounded border border-white/15 px-2 py-0.5 text-[11px] font-semibold text-[#8bb7ec] hover:border-[#8bb7ec]/50"
+                      className="rounded border border-white/15 px-2 py-0.5 text-[11px] font-semibold text-[#aeabe8] hover:border-[#aeabe8]/50"
                     >
                       Share
                     </button>

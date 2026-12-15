@@ -5,11 +5,14 @@ import { usePathname, useRouter } from "next/navigation";
 import { fetchMe } from "@/lib/api/auth";
 import PublisherShell from "@/components/publisher/PublisherShell";
 import PendingApprovalGate from "@/components/common/PendingApprovalGate";
+import AuthUnreachable from "@/components/auth/AuthUnreachable";
+import { CenteredCardSkeleton } from "@/components/ui/Skeleton";
+import { classifyAuthError } from "@/lib/auth/authFailure";
 import { getAuthToken } from "@/lib/auth/session";
-import { homePathForUser, navigateTo } from "@/lib/auth/redirect";
-import { isOnboardingPending, ONBOARDING_PATHS } from "@/lib/auth/onboardingFlag";
+import { homePathForUser, navigateTo, publisherOnboardingPending } from "@/lib/auth/redirect";
+import { ONBOARDING_PATHS } from "@/lib/auth/onboardingFlag";
 
-const PUBLIC_PATHS = new Set(["/publisher", "/publisher/register", "/publisher/login"]);
+const PUBLIC_PATHS = new Set(["/publisher", "/publisher/register", "/publisher/login", "/publisher/verify"]);
 
 function normalizePath(path: string | null): string {
   if (!path) return "";
@@ -31,6 +34,9 @@ export default function PublisherLayout({
   const [role, setRole] = useState<"owner" | "manager" | undefined>();
   // null = not checked yet, otherwise the publisher account status.
   const [status, setStatus] = useState<string | null>(null);
+  const [account, setAccount] = useState({ name: "", email: "" });
+  // The session could not be checked (API down / slow): not the same as "signed out".
+  const [unreachable, setUnreachable] = useState(false);
   const path = normalizePath(pathname);
   const isPublic = PUBLIC_PATHS.has(path);
   const isOnboarding = path === ONBOARDING_PATHS.publisher;
@@ -61,8 +67,9 @@ export default function PublisherLayout({
           return;
         }
 
-        // Publisher that just registered: finish onboarding first.
-        if (!isOnboarding && isOnboardingPending(u.id, "publisher")) {
+        // Onboarding not finished (server says so): nothing else opens until it is done,
+        // and the account is not sent to admin for approval before that.
+        if (!isOnboarding && publisherOnboardingPending(u)) {
           router.replace(ONBOARDING_PATHS.publisher);
           return;
         }
@@ -70,22 +77,35 @@ export default function PublisherLayout({
         const active = u.publisher_users?.find((m) => m.is_active);
         setUsername(active?.publisher?.username ?? u.name);
         setRole(active?.role === "manager" ? "manager" : "owner");
+        setAccount({ name: u.name, email: u.email });
         setStatus(active?.publisher?.status ?? "activated");
       })
-      .catch(() => router.replace("/publisher/login"));
-  }, [router, isPublic, isOnboarding, pathname]);
+      .catch((err) => {
+        // Only a rejected login goes back to the login page. A network hiccup must
+        // not bounce a signed-in publisher there (login -> dashboard -> login flicker).
+        if (classifyAuthError(err) === "signed-out") router.replace("/publisher/login");
+        else setUnreachable(true);
+      });
+    // `pathname` is not a dependency: isPublic / isOnboarding already follow it, and
+    // re-checking the session on every sub-page click only adds chances to fail.
+  }, [router, isPublic, isOnboarding]);
 
   if (isPublic || isOnboarding) {
     return <>{children}</>;
   }
 
+  if (unreachable) return <AuthUnreachable />;
+
+  // Until we know the account is verified, show nothing of the dashboard: no sidebar,
+  // no header. Not-yet-verified accounts get the full-screen verification page.
+  if (status === null) return <CenteredCardSkeleton />;
+  if (status !== "activated") {
+    return <PendingApprovalGate kind="publisher" rejected={status === "rejected"} {...account} />;
+  }
+
   return (
     <PublisherShell username={username} role={role}>
-      {status === null ? null : status === "activated" ? (
-        children
-      ) : (
-        <PendingApprovalGate kind="publisher" rejected={status === "rejected"} />
-      )}
+      {children}
     </PublisherShell>
   );
 }

@@ -36,7 +36,8 @@ class CampaignAssignmentController extends Controller
         $programsQuery = Program::query()
             ->where('status', 'active')
             ->with([
-                'employer:id,company_name',
+                'employer:id,user_id,company_name,logo_path',
+                'employer.user:id,avatar_path',
                 'listing:id,title,category,country_code,company_name,type,description,location_label,is_remote',
             ]);
 
@@ -49,7 +50,7 @@ class CampaignAssignmentController extends Controller
             });
         }
 
-        $matchPreferences = $request->boolean('match_preferences', true);
+        $matchPreferences = $request->boolean('match_preferences', false);
 
         $programs = $programsQuery
             ->latest()
@@ -102,6 +103,8 @@ class CampaignAssignmentController extends Controller
                     'budget_total_usd' => $showRates ? $p->budget_total_usd : null,
                     'status' => $p->status,
                     'employer' => $p->employer?->company_name ?? $listing?->company_name,
+                    'brand_logo_url' => $p->employer?->logo_url,
+                    'creative_url' => $p->creative_url,
                     'category' => $listing?->category,
                     'country_code' => $listing?->country_code,
                     'listing_title' => $listing?->title,

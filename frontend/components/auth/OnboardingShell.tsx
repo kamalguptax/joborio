@@ -28,8 +28,17 @@ type Props = {
   /** Right-side link in the top bar. */
   exitHref?: string;
   exitLabel?: string;
+  /** Hide the top-right exit link (onboarding that cannot be skipped). */
+  hideExit?: boolean;
+  /** Neutral hint above the buttons, e.g. what is still missing on this step. */
+  hint?: string | null;
   /** Runs when the exit link is clicked (e.g. to mark onboarding as skipped). */
   onExit?: () => void;
+  /**
+   * Show the Terms & Conditions popup before the first step. Creator and publisher
+   * accounts already accepted the terms on their signup form, so they pass `false`.
+   */
+  requireTerms?: boolean;
 };
 
 /**
@@ -48,21 +57,26 @@ export default function OnboardingShell({
   nextDisabled,
   exitHref = "/",
   exitLabel = "Save & Exit",
+  hideExit = false,
+  hint,
   onExit,
+  requireTerms = true,
 }: Props) {
   const step = steps[current];
   return (
     <div className="flex min-h-svh flex-col bg-[#f8f9fb] text-slate-900">
-      <TermsAcceptanceModal />
+      {requireTerms ? <TermsAcceptanceModal /> : null}
       <header className="flex shrink-0 items-center justify-between border-b border-slate-200/70 bg-white px-5 py-3.5 sm:px-8">
         <Logo tone="dark" compact />
-        <Link
-          href={exitHref}
-          onClick={onExit}
-          className="rounded-lg px-3 py-1.5 text-[13px] font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-        >
-          {exitLabel}
-        </Link>
+        {hideExit ? null : (
+          <Link
+            href={exitHref}
+            onClick={onExit}
+            className="rounded-lg px-3 py-1.5 text-[13px] font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+          >
+            {exitLabel}
+          </Link>
+        )}
       </header>
 
       <div className="grid flex-1 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]">
@@ -129,6 +143,9 @@ export default function OnboardingShell({
               <p role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
                 {error}
               </p>
+            ) : null}
+            {!error && hint ? (
+              <p className="mb-3 text-[13px] text-slate-500">{hint}</p>
             ) : null}
             <div className="flex items-center gap-3">
               <button

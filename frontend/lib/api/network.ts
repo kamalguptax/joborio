@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api/client";
+import { getAuthToken } from "@/lib/auth/session";
 import type { User } from "@/lib/api/types";
 
 export type JoinInvitation = {
@@ -158,10 +159,7 @@ export function acceptJoinInvitation(input: {
     redirect: string;
   }>("/api/v1/join/invitation/accept", {
     method: "POST",
-    auth: Boolean(
-      typeof window !== "undefined" &&
-        localStorage.getItem("upclift_auth_token"),
-    ),
+    auth: Boolean(getAuthToken()),
     body: JSON.stringify(input),
   });
 }

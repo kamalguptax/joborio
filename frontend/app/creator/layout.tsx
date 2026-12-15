@@ -6,10 +6,12 @@ import { fetchMe } from "@/lib/api/auth";
 import { claimCreatorReferral } from "@/lib/api/creator";
 import CreatorShell from "@/components/creator/CreatorShell";
 import PendingApprovalGate from "@/components/common/PendingApprovalGate";
+import AuthUnreachable from "@/components/auth/AuthUnreachable";
+import { CenteredCardSkeleton } from "@/components/ui/Skeleton";
+import { classifyAuthError } from "@/lib/auth/authFailure";
 import { clearReferralCode, getReferralCode } from "@/lib/auth/referralStorage";
 import { getAuthToken } from "@/lib/auth/session";
-import { isOnboardingPending } from "@/lib/auth/onboardingFlag";
-import { homePathForUser, navigateTo } from "@/lib/auth/redirect";
+import { creatorOnboardingPending, homePathForUser, navigateTo } from "@/lib/auth/redirect";
 
 export default function CreatorLayout({
   children,
@@ -21,6 +23,9 @@ export default function CreatorLayout({
   const [handle, setHandle] = useState<string | undefined>();
   // null = not checked yet, otherwise the creator's approval status.
   const [approval, setApproval] = useState<string | null>(null);
+  const [account, setAccount] = useState({ name: "", email: "" });
+  // The session could not be checked (API down / slow): not the same as "signed out".
+  const [unreachable, setUnreachable] = useState(false);
   const path =
     pathname && pathname.length > 1 && pathname.endsWith("/")
       ? pathname.slice(0, -1)
@@ -28,6 +33,8 @@ export default function CreatorLayout({
   const isPublicAuth =
     path === "/creator/register" ||
     path === "/creator/login" ||
+    // Email-code step right after signup: the visitor has no session until the code is entered.
+    path === "/creator/verify" ||
     path === "/creator/pending";
 
   useEffect(() => {
@@ -52,12 +59,13 @@ export default function CreatorLayout({
           return;
         }
         // Just signed up: finish onboarding before the dashboard.
-        if (isOnboardingPending(u.id, "creator")) {
+        if (creatorOnboardingPending(u)) {
           router.replace("/onboarding");
           return;
         }
         const status = u.creator.approval_status ?? "pending";
         setHandle(u.creator.handle);
+        setAccount({ name: u.name, email: u.email });
         setApproval(status);
         // Not verified yet: show the blurred "under verification" screen, no data calls.
         if (status !== "approved") return;
@@ -73,20 +81,26 @@ export default function CreatorLayout({
             .catch(() => undefined);
         }
       })
-      .catch(() => router.replace("/creator/login"));
+      .catch((err) => {
+        // Only a rejected login goes back to the login page. A network hiccup must
+        // not bounce a signed-in creator there (login -> dashboard -> login flicker).
+        if (classifyAuthError(err) === "signed-out") router.replace("/creator/login");
+        else setUnreachable(true);
+      });
   }, [router, isPublicAuth]);
 
   if (isPublicAuth) {
     return <>{children}</>;
   }
 
-  return (
-    <CreatorShell handle={handle}>
-      {approval === null ? null : approval === "approved" ? (
-        children
-      ) : (
-        <PendingApprovalGate kind="creator" rejected={approval === "rejected"} />
-      )}
-    </CreatorShell>
-  );
+  if (unreachable) return <AuthUnreachable />;
+
+  // Until we know the account is verified, show nothing of the dashboard: no sidebar,
+  // no header. Not-yet-verified accounts get the full-screen verification page.
+  if (approval === null) return <CenteredCardSkeleton />;
+  if (approval !== "approved") {
+    return <PendingApprovalGate kind="creator" rejected={approval === "rejected"} {...account} />;
+  }
+
+  return <CreatorShell handle={handle}>{children}</CreatorShell>;
 }

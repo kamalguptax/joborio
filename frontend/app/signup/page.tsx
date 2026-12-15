@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function SignupPage() {
   return (
-    <GuestOnly>
+    <GuestOnly wide fields={5}>
     <AuthShell
       title="Sign up to start earning"
       subtitle="It's completely free. Create your creator account in a minute."

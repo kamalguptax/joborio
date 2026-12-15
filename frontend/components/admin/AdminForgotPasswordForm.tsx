@@ -11,10 +11,10 @@ import PasswordInput from "@/components/auth/PasswordInput";
 const RESEND_SECONDS = 30;
 
 const field =
-  "h-12 w-full rounded-xl border border-[#243244] bg-[#070d15] px-3.5 text-sm text-white placeholder:text-[#4f5d70] transition focus:border-[#2a7de1] focus:outline-none focus:ring-4 focus:ring-[#2a7de1]/20";
+  "h-12 w-full rounded-xl border border-[#34324a] bg-[#15141e] px-3.5 text-sm text-white placeholder:text-[#4f5d70] transition focus:border-[#6664a8] focus:outline-none focus:ring-4 focus:ring-[#6664a8]/20";
 const label = "mb-1.5 block text-[13px] font-medium text-[#c3cedc]";
 const primaryBtn =
-  "inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#2a7de1] px-5 text-sm font-semibold text-white transition hover:bg-[#3a8bee] disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#6664a8] px-5 text-sm font-semibold text-white transition hover:bg-[#7775bb] disabled:cursor-not-allowed disabled:opacity-60";
 
 /** Master dashboard "forgot password": 1) email + captcha → OTP mail, 2) OTP + new password. */
 export default function AdminForgotPasswordForm() {
@@ -92,24 +92,24 @@ export default function AdminForgotPasswordForm() {
   }
 
   return (
-    <div className="admin-console flex min-h-svh items-center justify-center bg-[#04080d] px-5 py-10">
+    <div className="admin-console flex min-h-svh items-center justify-center bg-[#0e0d15] px-5 py-10">
       <div className="w-full max-w-[440px]">
         <div className="mb-7 flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#2a7de1] text-white">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#6664a8] text-white">
             <ShieldCheck size={20} aria-hidden="true" />
           </span>
           <span>
             <span className="block text-base font-semibold text-white">Master dashboard</span>
-            <span className="block text-xs text-[#7b8899]">Admin access only</span>
+            <span className="block text-xs text-[#8e8ca3]">Admin access only</span>
           </span>
         </div>
 
-        <div className="rounded-2xl border border-[#1c2a3b] bg-[#0a121c]/90 p-6 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)] sm:p-8">
+        <div className="rounded-2xl border border-[#2a2839] bg-[#15141e]/90 p-6 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)] sm:p-8">
           {step === "done" ? (
             <div className="text-center">
               <CheckCircle2 size={40} className="mx-auto text-emerald-400" aria-hidden="true" />
               <h1 className="mt-4 text-xl font-bold text-white">Password updated</h1>
-              <p className="mt-1 text-sm text-[#7b8899]">Sign in with your new password.</p>
+              <p className="mt-1 text-sm text-[#8e8ca3]">Sign in with your new password.</p>
               <Link href="/admin/login/" className={`${primaryBtn} mt-6`}>
                 Go to admin sign in
               </Link>
@@ -117,7 +117,7 @@ export default function AdminForgotPasswordForm() {
           ) : (
             <>
               <h1 className="text-xl font-bold tracking-tight text-white">Forgot password</h1>
-              <p className="mt-1 text-sm text-[#7b8899]">
+              <p className="mt-1 text-sm text-[#8e8ca3]">
                 {step === "email"
                   ? "Enter your admin email. We will email you a 6-digit code."
                   : `Enter the code sent to ${email.trim()} and choose a new password.`}
@@ -209,7 +209,7 @@ export default function AdminForgotPasswordForm() {
                           setInfo(null);
                           freshCaptcha();
                         }}
-                        className="font-medium text-[#8fbff5] hover:text-white disabled:cursor-not-allowed disabled:text-[#4f5d70]"
+                        className="font-medium text-[#bcbaf0] hover:text-white disabled:cursor-not-allowed disabled:text-[#4f5d70]"
                       >
                         {cooldown > 0 ? `Resend code in ${cooldown}s` : "Resend code"}
                       </button>
@@ -223,7 +223,7 @@ export default function AdminForgotPasswordForm() {
 
         {step !== "done" ? (
           <p className="mt-6 text-center text-[13px]">
-            <Link href="/admin/login/" className="inline-flex items-center gap-1.5 font-medium text-[#8fbff5] hover:text-white">
+            <Link href="/admin/login/" className="inline-flex items-center gap-1.5 font-medium text-[#bcbaf0] hover:text-white">
               <ArrowLeft size={14} aria-hidden="true" />
               Back to admin sign in
             </Link>

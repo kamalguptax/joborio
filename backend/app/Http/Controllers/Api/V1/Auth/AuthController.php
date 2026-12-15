@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Auth\BrandRegistrationService;
 use App\Services\Auth\CaptchaService;
 use App\Services\Auth\LoginRoleGuard;
 use App\Services\Creators\CreatorOnboardingService;
@@ -48,7 +49,11 @@ class AuthController extends Controller
         ]);
     }
 
-    public function register(Request $request, CaptchaService $captcha): JsonResponse
+    public function register(
+        Request $request,
+        CaptchaService $captcha,
+        BrandRegistrationService $otps,
+    ): JsonResponse
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
@@ -74,13 +79,16 @@ class AuthController extends Controller
         app(\App\Services\Referrals\ReferralService::class)
             ->attachReferrerOnSignup($creator, $data['referral_code'] ?? null);
 
-        app(\App\Services\Auth\AccountApprovalNotifier::class)->welcome($user, 'creator');
-
-        $token = $user->createToken('api')->plainTextToken;
+        // No token yet: the email must be verified (6-digit code) before onboarding.
+        // The "profile complete" email is sent when onboarding finishes.
+        $otp = $otps->issueOtp($user);
 
         return $this->success([
-            'user' => $user,
-            'token' => $token,
+            'verification_required' => true,
+            'email' => $user->email,
+            'message' => 'Account created. Check your email for the verification code.',
+            'otp_sent' => $otp['sent'],
+            'debug_otp' => $otp['debug_otp'],
         ], 201);
     }
 
@@ -100,13 +108,18 @@ class AuthController extends Controller
 
         $user = User::where('email', $data['email'])->first();
 
-        if (! $user || ! Hash::check($data['password'], $user->password)) {
+        if (! $user || ! $this->passwordMatches($data['password'], $user->password)) {
             return $this->error('INVALID_CREDENTIALS', 'Invalid email or password.', 401);
         }
 
         if (! $user->is_active) {
             $user->loadMissing('employer', 'roles:id,name');
             $isBrand = $user->hasRole('employer') || $user->employer !== null;
+
+            // A brand that never entered its code is sent to the verify page, not told to wait.
+            if ($isBrand && $user->email_verified_at === null) {
+                return $this->verifyFirst($user, '/brand/verify');
+            }
 
             return $this->error(
                 $isBrand ? 'ACCOUNT_PENDING_APPROVAL' : 'ACCOUNT_DISABLED',
@@ -145,7 +158,19 @@ class AuthController extends Controller
                 ->where('status', 'active')
                 ->exists();
 
+        if (
+            $user->email_verified_at === null
+            && $user->publisherUsers()->where('is_active', true)->where('role', 'owner')->exists()
+        ) {
+            return $this->verifyFirst($user, '/publisher/verify');
+        }
+
         if (! $isPublisher && ! $isNetworkMember && ! $user->hasRole('employer')) {
+            // Creators must confirm their email before they can sign in / onboard.
+            if ($user->email_verified_at === null) {
+                return $this->verifyFirst($user, '/creator/verify');
+            }
+
             app(CreatorOnboardingService::class)->ensureForUser($user);
         }
 
@@ -171,17 +196,53 @@ class AuthController extends Controller
 
         $user->load('creator', 'publisherUsers.publisher');
         if ($user->creator && $request->ip()) {
-            \Illuminate\Support\Facades\Cache::put(
-                'upclift:creator:self_ip:'.$user->creator->id,
-                $request->ip(),
-                now()->addDays(90),
-            );
+            // Only used to spot self-clicks. A broken cache (missing table, unwritable
+            // folder) must never stop someone from signing in.
+            try {
+                \Illuminate\Support\Facades\Cache::put(
+                    'upclift:creator:self_ip:'.$user->creator->id,
+                    $request->ip(),
+                    now()->addDays(90),
+                );
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
 
         return $this->success([
             'user' => $user->load('creator.niches', 'employer', 'roles', 'publisherUsers.publisher'),
             'token' => $token,
         ]);
+    }
+
+    /**
+     * Hash::check throws (instead of returning false) when a stored hash is not bcrypt,
+     * which turned a normal wrong-password / imported-account login into a 500.
+     */
+    private function passwordMatches(string $plain, ?string $hash): bool
+    {
+        if ($hash === null || $hash === '') {
+            return false;
+        }
+
+        try {
+            return Hash::check($plain, $hash);
+        } catch (\Throwable) {
+            return password_verify($plain, $hash);
+        }
+    }
+
+    /** Sends a fresh code and tells the frontend which verify page to open. */
+    private function verifyFirst(User $user, string $verifyPath): JsonResponse
+    {
+        $otp = app(BrandRegistrationService::class)->issueOtp($user);
+
+        return $this->error(
+            'EMAIL_NOT_VERIFIED',
+            'Please verify your email first. We sent a new code to '.$user->email.'.',
+            403,
+            ['email' => $user->email, 'verify_path' => $verifyPath, 'debug_otp' => $otp['debug_otp']],
+        );
     }
 
     /**
@@ -201,7 +262,7 @@ class AuthController extends Controller
 
         $user = User::where('email', $data['email'])->first();
 
-        if (! $user || ! Hash::check($data['password'], $user->password)) {
+        if (! $user || ! $this->passwordMatches($data['password'], $user->password)) {
             return $this->error('INVALID_CREDENTIALS', 'Invalid email or password.', 401);
         }
 
@@ -232,6 +293,8 @@ class AuthController extends Controller
     {
         $user = $request->user()->load('creator.niches', 'employer', 'roles', 'publisherUsers.publisher');
         // True only for a token issued by /auth/admin/login (master dashboard).
+        // Clone so this display-only flag can never be saved as a users column.
+        $user = clone $user;
         $user->setAttribute('admin_session', \App\Http\Middleware\EnsureAdminSession::isAdminSession($request));
 
         return $this->success($user);

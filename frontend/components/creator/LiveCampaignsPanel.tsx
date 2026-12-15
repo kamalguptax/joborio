@@ -3,6 +3,11 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Check, Copy } from "lucide-react";
+import {
+  BrandLogo,
+  CampaignCreative,
+  programMedia,
+} from "@/components/campaigns/CampaignMedia";
 import ShareLinkButton from "@/components/share/ShareLinkButton";
 import {
   fetchCreatorCampaigns,
@@ -221,11 +226,30 @@ export default function LiveCampaignsPanel({
               const p = row.program;
               const model = String(p.pricing_model).toUpperCase();
               const shareUrl = trackUrls[p.id] ?? "";
+              const media = programMedia(p);
               return (
                 <li
                   key={p.id}
                   className="flex h-full flex-col rounded-2xl border border-slate-200 bg-slate-50/80 p-4"
                 >
+                  <CampaignCreative
+                    src={media.creativeUrl}
+                    alt={`${p.title} creative`}
+                    className="mb-3 aspect-[16/9]"
+                  />
+                  {media.brandName || media.logoUrl ? (
+                    <div className="mb-2 flex items-center gap-2.5">
+                      <BrandLogo
+                        src={media.logoUrl}
+                        name={media.brandName || "Brand"}
+                        size={32}
+                        tone="light"
+                      />
+                      <span className="truncate text-xs font-semibold text-slate-500">
+                        {media.brandName}
+                      </span>
+                    </div>
+                  ) : null}
                   <h3 className="line-clamp-2 font-bold text-[#2a4570]">{p.title}</h3>
                   <p className="mt-2 text-sm text-slate-500">
                     {model} {formatMoney(campaignRateUsd(p), currency)} /{" "}

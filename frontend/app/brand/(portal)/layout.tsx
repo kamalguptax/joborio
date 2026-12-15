@@ -25,6 +25,8 @@ import DashboardShell, { type DashboardNavItem } from "@/components/layout/Dashb
 import { clearAuthToken, getAuthToken } from "@/lib/auth/session";
 import { homePathForUser, navigateTo, roleFlags } from "@/lib/auth/redirect";
 import { ShellSkeleton } from "@/components/ui/Skeleton";
+import AuthUnreachable from "@/components/auth/AuthUnreachable";
+import { classifyAuthError } from "@/lib/auth/authFailure";
 import { isOnboardingPending, ONBOARDING_PATHS } from "@/lib/auth/onboardingFlag";
 import { fetchEmployerBilling } from "@/lib/api/employer";
 
@@ -148,6 +150,7 @@ export default function EmployerLayout({
       : pathname;
   const isOnboarding = path === "/brand/setup";
   const [ok, setOk] = useState(isOnboarding);
+  const [unreachable, setUnreachable] = useState(false);
 
   useEffect(() => {
     if (isOnboarding) {
@@ -181,12 +184,17 @@ export default function EmployerLayout({
         }
         setOk(true);
       })
-      .catch(() => router.replace("/brand/login"));
+      .catch((err) => {
+        if (classifyAuthError(err) === "signed-out") router.replace("/brand/login");
+        else setUnreachable(true);
+      });
   }, [router, isOnboarding]);
 
   if (isOnboarding) {
     return <>{children}</>;
   }
+
+  if (unreachable) return <AuthUnreachable />;
 
   if (!ok) {
     return <ShellSkeleton />;

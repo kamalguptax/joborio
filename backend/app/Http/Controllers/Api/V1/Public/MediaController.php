@@ -18,7 +18,7 @@ class MediaController extends Controller
     use ApiResponse;
 
     /** Folders users can upload to; nothing else is served from here. */
-    private const ALLOWED_FOLDERS = ['avatars', 'covers'];
+    private const ALLOWED_FOLDERS = ['avatars', 'covers', 'brands', 'creatives'];
 
     public function coverPresets(): JsonResponse
     {

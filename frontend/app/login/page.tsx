@@ -43,9 +43,6 @@ export default function LoginPage() {
           Brand
         </Link>
       </p>
-      <p className="mt-2 text-center text-xs text-slate-400">
-        Network Member (joined via a publisher invite)? Sign in above.
-      </p>
     </AuthShell>
     </GuestOnly>
   );

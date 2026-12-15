@@ -159,9 +159,9 @@ export default function AdminFraudPage() {
           {stats.by_reason.map((row) => (
             <span
               key={row.reason}
-              className="rounded-full border border-[#24303f] bg-[#0b131d] px-3 py-1 text-[12px] text-[#98a6b8]"
+              className="rounded-full border border-[#34324a] bg-[#1c1b27] px-3 py-1 text-[12px] text-[#b4b2c6]"
             >
-              <span className="font-semibold text-[#ecf0f5]">{row.reason}</span>
+              <span className="font-semibold text-[#f4f3fa]">{row.reason}</span>
               {" · "}
               {row.count}
             </span>
@@ -172,10 +172,10 @@ export default function AdminFraudPage() {
       <section id="spam-traffic" className="mt-10 scroll-mt-24">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold text-[#ecf0f5]">
+            <h2 className="text-sm font-semibold text-[#f4f3fa]">
               Spam traffic by creator
             </h2>
-            <p className="mt-1 text-xs text-[#7b8899]">
+            <p className="mt-1 text-xs text-[#8e8ca3]">
               Last 30 days — creators with the most blocked / suspicious
               events. Click a row to filter the event log.
             </p>
@@ -184,7 +184,7 @@ export default function AdminFraudPage() {
             <button
               type="button"
               onClick={() => setCreatorFilter(null)}
-              className="rounded-full border border-[#24303f] bg-[#0b131d] px-3 py-1.5 text-xs font-semibold text-[#98a6b8] hover:text-[#ecf0f5]"
+              className="rounded-full border border-[#34324a] bg-[#1c1b27] px-3 py-1.5 text-xs font-semibold text-[#b4b2c6] hover:text-[#f4f3fa]"
             >
               Clear creator filter
             </button>
@@ -193,7 +193,7 @@ export default function AdminFraudPage() {
 
         <div className="mt-4">
           <AdminTableWrap>
-            <thead className="border-b border-[#182433] text-[10.5px] uppercase tracking-[0.06em] text-[#98a6b8]">
+            <thead className="border-b border-[#2a2839] text-[10.5px] uppercase tracking-[0.06em] text-[#b4b2c6]">
               <tr>
                 <th className="px-3 py-2 text-left font-medium">Creator</th>
                 <th className="px-3 py-2 text-left font-medium">Email</th>
@@ -208,7 +208,7 @@ export default function AdminFraudPage() {
                 <tr>
                   <td
                     colSpan={6}
-                    className="px-3 py-8 text-center text-sm text-[#7b8899]"
+                    className="px-3 py-8 text-center text-sm text-[#8e8ca3]"
                   >
                     No spam traffic attributed to creators in the last 30 days.
                   </td>
@@ -219,7 +219,7 @@ export default function AdminFraudPage() {
                   return (
                     <tr
                       key={row.creator_id}
-                      className={`cursor-pointer border-t border-[#182433] hover:bg-[#0b131d] ${
+                      className={`cursor-pointer border-t border-[#2a2839] hover:bg-[#1c1b27] ${
                         active ? "bg-[#1a0a0e]" : ""
                       }`}
                       onClick={() =>
@@ -228,26 +228,26 @@ export default function AdminFraudPage() {
                         )
                       }
                     >
-                      <td className="px-3 py-2.5 text-[13px] text-[#ecf0f5]">
+                      <td className="px-3 py-2.5 text-[13px] text-[#f4f3fa]">
                         {row.creator?.handle
                           ? `@${row.creator.handle}`
                           : row.creator?.name || `Creator #${row.creator_id}`}
                         {row.creator?.approval_status ? (
-                          <span className="ml-2 rounded-full bg-[#24303f] px-1.5 py-0.5 text-[10px] uppercase text-[#98a6b8]">
+                          <span className="ml-2 rounded-full bg-[#34324a] px-1.5 py-0.5 text-[10px] uppercase text-[#b4b2c6]">
                             {row.creator.approval_status}
                           </span>
                         ) : null}
                       </td>
-                      <td className="px-3 py-2.5 text-[12px] text-[#7b8899]">
+                      <td className="px-3 py-2.5 text-[12px] text-[#8e8ca3]">
                         {row.creator?.email || "—"}
                       </td>
                       <td className="px-3 py-2.5 text-right text-[13px] font-semibold tabular-nums text-[#ff8a96]">
                         {row.spam_count.toLocaleString()}
                       </td>
-                      <td className="px-3 py-2.5 text-right text-[13px] tabular-nums text-[#98a6b8]">
+                      <td className="px-3 py-2.5 text-right text-[13px] tabular-nums text-[#b4b2c6]">
                         {row.unique_ips.toLocaleString()}
                       </td>
-                      <td className="px-3 py-2.5 font-mono text-[12px] text-[#7b8899]">
+                      <td className="px-3 py-2.5 font-mono text-[12px] text-[#8e8ca3]">
                         {row.last_seen_at
                           ? String(row.last_seen_at)
                               .slice(0, 16)
@@ -261,12 +261,12 @@ export default function AdminFraudPage() {
                               `/admin/users/${row.creator.user_id}`,
                             )}
                             onClick={(e) => e.stopPropagation()}
-                            className="text-[12px] font-semibold text-[#8fbff5] hover:underline"
+                            className="text-[12px] font-semibold text-[#bcbaf0] hover:underline"
                           >
                             Open
                           </Link>
                         ) : (
-                          <span className="text-[12px] text-[#7b8899]">—</span>
+                          <span className="text-[12px] text-[#8e8ca3]">—</span>
                         )}
                       </td>
                     </tr>
@@ -279,11 +279,11 @@ export default function AdminFraudPage() {
       </section>
 
       <section className="mt-10">
-        <h2 className="text-sm font-semibold text-[#ecf0f5]">
+        <h2 className="text-sm font-semibold text-[#f4f3fa]">
           Spam event log
           {creatorFilter != null ? " (filtered)" : ""}
         </h2>
-        <p className="mt-1 text-xs text-[#7b8899]">
+        <p className="mt-1 text-xs text-[#8e8ca3]">
           Recent blocked or suspicious events
           {creatorFilter != null
             ? " for the selected creator"
@@ -293,7 +293,7 @@ export default function AdminFraudPage() {
 
         <div className="mt-4">
           <AdminTableWrap>
-            <thead className="border-b border-[#182433] text-[10.5px] uppercase tracking-[0.06em] text-[#98a6b8]">
+            <thead className="border-b border-[#2a2839] text-[10.5px] uppercase tracking-[0.06em] text-[#b4b2c6]">
               <tr>
                 <th className="px-3 py-2 text-left font-medium">When</th>
                 <th className="px-3 py-2 text-left font-medium">Creator</th>
@@ -307,7 +307,7 @@ export default function AdminFraudPage() {
                 <tr>
                   <td
                     colSpan={5}
-                    className="px-3 py-8 text-center text-sm text-[#7b8899]"
+                    className="px-3 py-8 text-center text-sm text-[#8e8ca3]"
                   >
                     {creatorFilter != null
                       ? "No flagged events for this creator in the loaded log."
@@ -318,35 +318,35 @@ export default function AdminFraudPage() {
                 filteredFlagged.map((row) => (
                   <tr
                     key={row.id}
-                    className="border-t border-[#182433] hover:bg-[#0b131d]"
+                    className="border-t border-[#2a2839] hover:bg-[#1c1b27]"
                   >
-                    <td className="px-3 py-2.5 font-mono text-[12px] text-[#7b8899]">
+                    <td className="px-3 py-2.5 font-mono text-[12px] text-[#8e8ca3]">
                       {row.created_at?.slice(0, 16).replace("T", " ") || "—"}
                     </td>
-                    <td className="px-3 py-2.5 text-[13px] text-[#ecf0f5]">
+                    <td className="px-3 py-2.5 text-[13px] text-[#f4f3fa]">
                       {row.creator?.handle
                         ? `@${row.creator.handle}`
                         : row.creator?.name || "—"}
                       {row.creator?.email ? (
-                        <span className="block text-[11px] text-[#7b8899]">
+                        <span className="block text-[11px] text-[#8e8ca3]">
                           {row.creator.email}
                         </span>
                       ) : null}
                     </td>
                     <td className="px-3 py-2.5">
-                      <span className="rounded-full bg-[#ff5d6c]/15 px-2 py-0.5 text-[11px] font-semibold uppercase text-[#ff5d6c]">
+                      <span className="rounded-full bg-[#e5484d]/15 px-2 py-0.5 text-[11px] font-semibold uppercase text-[#e5484d]">
                         {row.fraud_status || "flagged"}
                       </span>
                     </td>
-                    <td className="px-3 py-2.5 text-[13px] text-[#98a6b8]">
+                    <td className="px-3 py-2.5 text-[13px] text-[#b4b2c6]">
                       {row.listing?.title || "—"}
                       {row.listing?.company_name ? (
-                        <span className="block text-[11px] text-[#7b8899]">
+                        <span className="block text-[11px] text-[#8e8ca3]">
                           {row.listing.company_name}
                         </span>
                       ) : null}
                     </td>
-                    <td className="px-3 py-2.5 font-mono text-[12px] text-[#7b8899]">
+                    <td className="px-3 py-2.5 font-mono text-[12px] text-[#8e8ca3]">
                       {row.ip_address || "—"}
                     </td>
                   </tr>
@@ -358,14 +358,14 @@ export default function AdminFraudPage() {
       </section>
 
       <section className="mt-10">
-        <h2 className="text-sm font-semibold text-[#ecf0f5]">Open reviews</h2>
-        <p className="mt-1 text-xs text-[#7b8899]">
+        <h2 className="text-sm font-semibold text-[#f4f3fa]">Open reviews</h2>
+        <p className="mt-1 text-xs text-[#8e8ca3]">
           Self-clicks, velocity spikes, datacenter IPs, and repeat dedup abuse.
         </p>
 
         <ul className="mt-4 space-y-3">
           {items.length === 0 ? (
-            <li className="rounded-xl border border-[#182433] bg-[#070d15] px-4 py-6 text-sm text-[#7b8899]">
+            <li className="rounded-xl border border-[#2a2839] bg-[#15141e] px-4 py-6 text-sm text-[#8e8ca3]">
               No open reviews right now. Check spam traffic above — duplicate
               clicks are blocked automatically and usually do not create a
               review.
@@ -379,20 +379,20 @@ export default function AdminFraudPage() {
               return (
                 <li
                   key={String(row.id)}
-                  className="rounded-xl border border-[#182433] bg-[#070d15] p-4"
+                  className="rounded-xl border border-[#2a2839] bg-[#15141e] p-4"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p className="font-semibold text-[#ecf0f5]">
+                      <p className="font-semibold text-[#f4f3fa]">
                         Review #{String(row.id)} · {String(row.reason)}
                       </p>
-                      <p className="mt-1 text-sm text-[#98a6b8]">
+                      <p className="mt-1 text-sm text-[#b4b2c6]">
                         {creator?.handle
                           ? `@${creator.handle}`
                           : creator?.name || "Unknown creator"}
                         {creator?.email ? ` · ${creator.email}` : ""}
                       </p>
-                      <p className="mt-1 font-mono text-[12px] text-[#7b8899]">
+                      <p className="mt-1 font-mono text-[12px] text-[#8e8ca3]">
                         {String(row.created_at ?? "")
                           .slice(0, 19)
                           .replace("T", " ")}

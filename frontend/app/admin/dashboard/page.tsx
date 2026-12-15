@@ -1,5 +1,6 @@
 "use client";
 
+import ClickGeoPanel from "@/components/admin/ClickGeoPanel";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -14,6 +15,20 @@ import { PageSkeleton } from "@/components/ui/Skeleton";
 import { adminPath } from "@/lib/adminNav";
 import { adminUserPath } from "@/lib/staticExport";
 import { formatMoney } from "@/lib/money";
+import {
+  AdminBarList,
+  AdminLineChart,
+  AdminSparkline,
+  AdminStackBar,
+  CHART_CARD,
+  CHART_TITLE,
+  ChartLegend,
+  CLICK_COLOR,
+  CONV_COLOR,
+  BAD_COLOR,
+  WARN_COLOR,
+  type ChartSeries,
+} from "@/components/admin/charts";
 
 const RANGE_OPTIONS: Array<{ id: AdminOpsRange; label: string }> = [
   { id: "today", label: "Today" },
@@ -33,8 +48,8 @@ const CAMPAIGN_OPTIONS: Array<{ id: AdminOpsCampaignType; label: string }> = [
 
 function filterChipClass(active: boolean) {
   return active
-    ? "border-[#2a7de1] bg-[#122033] text-[#ecf0f5]"
-    : "border-[#24303f] bg-[#070d15] text-[#98a6b8] hover:border-[#2a7de1]/hover:text-[#ecf0f5]";
+    ? "border-[#6664a8] bg-[#2b2940] text-[#f4f3fa]"
+    : "border-[#34324a] bg-[#15141e] text-[#b4b2c6] hover:border-[#6664a8]/hover:text-[#f4f3fa]";
 }
 
 function fmt(n: number) {
@@ -54,6 +69,8 @@ function Kpi({
   hero,
   sm,
   tone,
+  spark,
+  color,
 }: {
   label: string;
   value: string | number;
@@ -62,67 +79,36 @@ function Kpi({
   hero?: boolean;
   sm?: boolean;
   tone?: "bad" | "warn";
+  spark?: number[];
+  color?: string;
 }) {
   const toneClass =
     tone === "bad"
-      ? "border-[#4a1c24] bg-[linear-gradient(180deg,#1a0a0e,#070d15)] hover:border-[#6b2430]"
+      ? "border-[#4a1c24] bg-[linear-gradient(180deg,#1a0a0e,#15141e)] hover:border-[#6b2430]"
       : tone === "warn"
-        ? "border-[#3a3212] bg-[linear-gradient(180deg,#161206,#070d15)] hover:border-[#5a4a18]"
+        ? "border-[#3a3212] bg-[linear-gradient(180deg,#161206,#15141e)] hover:border-[#5a4a18]"
         : hero
-          ? "border-[#3a2412] bg-[linear-gradient(180deg,#160d06,#070d15)] hover:border-[#24303f]"
-          : "border-[#182433] bg-[#070d15] hover:border-[#24303f]";
+          ? "border-[#3a2412] bg-[linear-gradient(180deg,#160d06,#15141e)] hover:border-[#34324a]"
+          : "border-[#2a2839] bg-[#15141e] hover:border-[#34324a]";
 
   return (
     <Link
       href={adminPath(href)}
-      className={`flex flex-col gap-0.5 rounded-lg border px-3 py-2.5 text-left transition hover:bg-[#0b131d] ${toneClass}`}
+      className={`flex flex-col gap-0.5 rounded-xl border px-3.5 pb-2.5 pt-3 text-left transition hover:bg-[#1c1b27] ${toneClass}`}
     >
-      <span className="text-[11.5px] text-[#98a6b8]">{label}</span>
+      <span className="truncate text-[12.5px] font-medium text-[#b4b2c6]">{label}</span>
       <span
         className={`font-[family-name:var(--font-admin-display)] font-semibold tabular-nums tracking-tight ${
-          tone === "bad" ? "text-[#ff8a96]" : "text-[#ecf0f5]"
-        } ${sm ? "text-[17px]" : "text-[22px]"}`}
+          tone === "bad" ? "text-[#ff8a96]" : "text-[#f4f3fa]"
+        } ${sm ? "text-[22px]" : "text-[24px]"}`}
       >
         {value}
       </span>
-      <span className="text-[11px] text-[#7b8899]">{hint || "\u00a0"}</span>
+      <span className="truncate text-[11.5px] text-[#8e8ca3]">{hint || "\u00a0"}</span>
+      <div className="mt-1.5">
+        <AdminSparkline values={spark ?? []} color={color} height={38} />
+      </div>
     </Link>
-  );
-}
-
-function HBar({
-  rows,
-  format = (v) => String(v),
-}: {
-  rows: Array<[string, number]>;
-  format?: (v: number) => string;
-}) {
-  const max = Math.max(...rows.map((r) => r[1]), 1);
-  if (rows.length === 0) {
-    return <p className="text-[13px] text-[#7b8899]">No data in this range.</p>;
-  }
-  return (
-    <div className="flex flex-col gap-2">
-      {rows.map(([label, value]) => (
-        <div key={label} className="flex items-center gap-2">
-          <span
-            className="w-24 shrink-0 truncate text-[13px] text-[#98a6b8]"
-            title={label}
-          >
-            {label}
-          </span>
-          <span className="h-2 flex-1 overflow-hidden rounded bg-[#101925]">
-            <i
-              className="block h-full bg-[#2a7de1]"
-              style={{ width: `${(value / max) * 100}%` }}
-            />
-          </span>
-          <span className="w-[70px] shrink-0 text-right text-[12px] tabular-nums text-[#ecf0f5]">
-            {format(value)}
-          </span>
-        </div>
-      ))}
-    </div>
   );
 }
 
@@ -145,218 +131,19 @@ function buildEmptyDays(period = 30): DayPoint[] {
   return out;
 }
 
-function tickIndexes(n: number, count = 7): number[] {
-  if (n <= 1) return [0];
-  const out: number[] = [];
-  for (let i = 0; i < count; i++) {
-    out.push(Math.round((i / (count - 1)) * (n - 1)));
-  }
-  return [...new Set(out)];
-}
-
-const CLICK_COLOR = "#f0b429";
-const CONV_COLOR = "#3dd68c";
-
-function LineChart({ days }: { days: DayPoint[] }) {
-  const [hover, setHover] = useState<number | null>(null);
-  const series = days.length > 0 ? days : buildEmptyDays(30);
-  const W = 720;
-  const H = 240;
-  const pl = 48;
-  const pr = 44;
-  const pt = 18;
-  const pb = 26;
-  const n = series.length;
-  const maxC = Math.max(...series.map((d) => d.clicks), 1);
-  const maxV = Math.max(...series.map((d) => d.conversions), 1);
-  const nice = (v: number, steps: number) => {
-    const x = Math.max(v, 1) / steps;
-    const p = 10 ** Math.floor(Math.log10(x));
-    const m = x / p;
-    const s = (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
-    return Math.max(1, s) * steps;
-  };
-  const mc = nice(maxC, 4);
-  const mv = nice(maxV, 4);
-  const X = (i: number) =>
-    pl + (n > 1 ? (i / (n - 1)) * (W - pl - pr) : 0.5 * (W - pl - pr));
-  const Yc = (v: number) => H - pb - (v / mc) * (H - pb - pt);
-  const Yv = (v: number) => H - pb - (v / mv) * (H - pb - pt);
-  const pc = series
-    .map((d, i) => `${X(i).toFixed(1)},${Yc(d.clicks).toFixed(1)}`)
-    .join(" ");
-  const pv = series
-    .map((d, i) => `${X(i).toFixed(1)},${Yv(d.conversions).toFixed(1)}`)
-    .join(" ");
-  const hasSignal = series.some((d) => d.clicks > 0 || d.conversions > 0);
-  const active = hover != null && series[hover] ? hover : null;
-  const tip = active != null ? series[active] : null;
-  const tipX = active != null ? X(active) : 0;
-  const tipLeftPct = Math.min(78, Math.max(8, (tipX / W) * 100));
-
-  const grid = [0, 1, 2, 3, 4].map((i) => {
-    const y = H - pb - (i / 4) * (H - pb - pt);
-    return (
-      <g key={i}>
-        <line
-          x1={pl}
-          x2={W - pr}
-          y1={y}
-          y2={y}
-          stroke="#182433"
-          strokeDasharray={i === 0 ? undefined : "3 4"}
-        />
-        <text x={pl - 6} y={y + 3} textAnchor="end" fill="#98a6b8" fontSize="10">
-          {fmt(Math.round((mc * i) / 4))}
-        </text>
-        <text x={W - pr + 6} y={y + 3} fill={CONV_COLOR} fontSize="10">
-          {fmt(Math.round((mv * i) / 4))}
-        </text>
-      </g>
-    );
-  });
-  const labs = tickIndexes(n, 7)
-    .filter((i) => series[i])
-    .map((i) => (
-      <text
-        key={i}
-        x={X(i)}
-        y={H - 8}
-        textAnchor={
-          i === 0 && n > 1 ? "start" : i === n - 1 && n > 1 ? "end" : "middle"
-        }
-        fill="#98a6b8"
-        fontSize="10"
-      >
-        {series[i].label}
-      </text>
-    ));
-
-  return (
-    <div className="relative w-full" onMouseLeave={() => setHover(null)}>
-      <svg
-        className="block h-auto min-h-[200px] w-full"
-        viewBox={`0 0 ${W} ${H}`}
-        role="img"
-        aria-label="Clicks and conversions per day"
-      >
-        {grid}
-        {n > 1 ? (
-          <polygon
-            points={`${pl},${H - pb} ${pc} ${X(n - 1)},${H - pb}`}
-            fill={CLICK_COLOR}
-            opacity={0.1}
-          />
-        ) : null}
-        <polyline
-          points={pc}
-          fill="none"
-          stroke={CLICK_COLOR}
-          strokeWidth="2.2"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
-        <polyline
-          points={pv}
-          fill="none"
-          stroke={CONV_COLOR}
-          strokeWidth="2.4"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
-        {series.map((d, i) => (
-          <g key={d.date} opacity={active == null || active === i ? 1 : 0.35}>
-            <circle
-              cx={X(i)}
-              cy={Yc(d.clicks)}
-              r={active === i ? 5 : 2.5}
-              fill={CLICK_COLOR}
-              stroke="#070d15"
-              strokeWidth={active === i ? 2 : 1}
-            />
-            <circle
-              cx={X(i)}
-              cy={Yv(d.conversions)}
-              r={active === i ? 5 : 2.5}
-              fill={CONV_COLOR}
-              stroke="#070d15"
-              strokeWidth={active === i ? 2 : 1}
-            />
-          </g>
-        ))}
-        {active != null && tip ? (
-          <line
-            x1={X(active)}
-            x2={X(active)}
-            y1={pt}
-            y2={H - pb}
-            stroke="#98a6b8"
-            strokeDasharray="3 3"
-            opacity={0.55}
-          />
-        ) : null}
-        {labs}
-        {series.map((d, i) => {
-          const left = n > 1 ? X(Math.max(0, i - 0.5)) : pl;
-          const right = n > 1 ? X(Math.min(n - 1, i + 0.5)) : W - pr;
-          return (
-            <rect
-              key={`hit-${d.date}`}
-              x={left}
-              y={pt}
-              width={Math.max(8, right - left)}
-              height={H - pb - pt}
-              fill="transparent"
-              onMouseEnter={() => setHover(i)}
-              onFocus={() => setHover(i)}
-              style={{ cursor: "crosshair" }}
-            />
-          );
-        })}
-      </svg>
-      {tip ? (
-        <div
-          className="pointer-events-none absolute top-2 z-10 min-w-[132px] rounded-lg border border-[#24303f] bg-[#0b131d]/95 px-2.5 py-2 shadow-lg backdrop-blur-sm"
-          style={{ left: `${tipLeftPct}%`, transform: "translateX(-50%)" }}
-        >
-          <p className="text-[11px] font-medium text-[#98a6b8]">{tip.label}</p>
-          <p className="mt-1 flex items-center justify-between gap-3 text-[12.5px] tabular-nums text-[#ecf0f5]">
-            <span className="inline-flex items-center gap-1.5">
-              <i
-                className="inline-block h-2 w-2 rounded-full"
-                style={{ background: CLICK_COLOR }}
-              />
-              Clicks
-            </span>
-            <strong>{fmt(tip.clicks)}</strong>
-          </p>
-          <p className="mt-0.5 flex items-center justify-between gap-3 text-[12.5px] tabular-nums text-[#ecf0f5]">
-            <span className="inline-flex items-center gap-1.5">
-              <i
-                className="inline-block h-2 w-2 rounded-full"
-                style={{ background: CONV_COLOR }}
-              />
-              Conv.
-            </span>
-            <strong>{fmt(tip.conversions)}</strong>
-          </p>
-        </div>
-      ) : null}
-      {!hasSignal ? (
-        <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-[13px] text-[#7b8899]">
-          No click / conversion activity in this range yet
-        </p>
-      ) : null}
-    </div>
-  );
-}
+const CLICK_CONV_SERIES: ChartSeries[] = [
+  { key: "clicks", name: "Clicks", color: CLICK_COLOR, axis: "left" },
+  { key: "conversions", name: "Conv.", color: CONV_COLOR, axis: "right" },
+];
 
 function toneDot(tone: string) {
-  if (tone === "good") return "#3dd68c";
-  if (tone === "bad") return "#ff5d6c";
+  if (tone === "good") return "#3ee08f";
+  if (tone === "bad") return "#e5484d";
   if (tone === "warn") return "#f2c94c";
-  return "#2a7de1";
+  return "#6664a8";
 }
+
+import DashboardHero from "@/components/admin/DashboardHero";
 
 export default function AdminDashboardPage() {
   const [data, setData] = useState<AdminOverview | null>(null);
@@ -429,6 +216,7 @@ export default function AdminDashboardPage() {
       return {
         clicks: o.clicks ?? 0,
         unique_clicks: o.unique_clicks ?? 0,
+        duplicate_clicks: o.duplicate_clicks ?? 0,
         unique_pct: o.unique_pct ?? 0,
         raw_conversions: o.raw_conversions ?? 0,
         approved: o.approved ?? 0,
@@ -459,6 +247,7 @@ export default function AdminDashboardPage() {
     return {
       clicks: clicksResolved,
       unique_clicks: unique,
+      duplicate_clicks: Number(c.clicks_duplicate ?? 0),
       unique_pct:
         clicksResolved > 0 ? Math.round((unique / clicksResolved) * 100) : 0,
       raw_conversions: raw,
@@ -477,10 +266,33 @@ export default function AdminDashboardPage() {
     };
   }, [ops, chartDays, c]);
 
-  const statusTotal = useMemo(
-    () => Math.max(1, k.approved + k.pending + k.rejected),
-    [k],
-  );
+  // Per-day numbers for each KPI card sparkline (backend `kpi_days`,
+  // falling back to the clicks/conversions series when it is missing).
+  const spark = useMemo(() => {
+    const rows = ops?.kpi_days ?? [];
+    const pick = (key: string, fallback?: (d: DayPoint) => number) =>
+      rows.length > 0
+        ? rows.map((r) => Number(r[key] ?? 0))
+        : fallback
+          ? chartDays.map(fallback)
+          : [];
+    return {
+      clicks: pick("clicks", (d) => d.clicks),
+      unique_clicks: pick("unique_clicks", (d) => d.clicks),
+      duplicate_clicks: pick("duplicate_clicks"),
+      raw_conversions: pick("raw_conversions", (d) => d.conversions),
+      approved: pick("approved"),
+      advertiser_billable: pick("advertiser_billable"),
+      platform_commission: pick("platform_commission"),
+      spam_traffic: pick("spam_traffic"),
+      pending_amount: pick("pending_amount"),
+      rejected: pick("rejected"),
+      creator_pool: pick("creator_pool"),
+      pending_payouts: pick("pending_payouts"),
+      completed_payouts: pick("completed_payouts"),
+      cost_per_approved: pick("cost_per_approved"),
+    };
+  }, [ops, chartDays]);
 
   if (error && !data) {
     return <AdminAlert tone="error">{error}</AdminAlert>;
@@ -503,10 +315,10 @@ export default function AdminDashboardPage() {
     <>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-[family-name:var(--font-admin-display)] text-[22px] font-semibold tracking-tight text-[#ecf0f5]">
+          <h1 className="font-[family-name:var(--font-admin-display)] text-[22px] font-semibold tracking-tight text-[#f4f3fa]">
             Operations overview
           </h1>
-          <p className="mt-1 text-[13px] text-[#98a6b8]">
+          <p className="mt-1 text-[13px] text-[#b4b2c6]">
             {periodLabel}
             {campaignType !== "all" ? ` · ${campaignLabel}` : ""}
             {" · "}reporting timezone {tz}
@@ -526,9 +338,9 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      <div className="mb-4 flex flex-col gap-3 rounded-[10px] border border-[#182433] bg-[#070d15] p-3.5">
+      <div className="mb-4 flex flex-col gap-3 rounded-[10px] border border-[#2a2839] bg-[#15141e] p-3.5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="mr-1 text-[11.5px] font-medium uppercase tracking-wide text-[#7b8899]">
+          <span className="mr-1 text-[11.5px] font-medium uppercase tracking-wide text-[#8e8ca3]">
             Date
           </span>
           {RANGE_OPTIONS.map((opt) => (
@@ -555,29 +367,29 @@ export default function AdminDashboardPage() {
           ))}
           {range === "custom" ? (
             <div className="flex flex-wrap items-center gap-2">
-              <label className="flex items-center gap-1.5 text-[12px] text-[#98a6b8]">
+              <label className="flex items-center gap-1.5 text-[12px] text-[#b4b2c6]">
                 From
                 <input
                   type="date"
                   value={customFrom}
                   onChange={(e) => setCustomFrom(e.target.value)}
-                  className="rounded-md border border-[#24303f] bg-[#0b131d] px-2 py-1 text-[12.5px] text-[#ecf0f5]"
+                  className="rounded-md border border-[#34324a] bg-[#1c1b27] px-2 py-1 text-[12.5px] text-[#f4f3fa]"
                 />
               </label>
-              <label className="flex items-center gap-1.5 text-[12px] text-[#98a6b8]">
+              <label className="flex items-center gap-1.5 text-[12px] text-[#b4b2c6]">
                 To
                 <input
                   type="date"
                   value={customTo}
                   onChange={(e) => setCustomTo(e.target.value)}
-                  className="rounded-md border border-[#24303f] bg-[#0b131d] px-2 py-1 text-[12.5px] text-[#ecf0f5]"
+                  className="rounded-md border border-[#34324a] bg-[#1c1b27] px-2 py-1 text-[12.5px] text-[#f4f3fa]"
                 />
               </label>
             </div>
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="mr-1 text-[11.5px] font-medium uppercase tracking-wide text-[#7b8899]">
+          <span className="mr-1 text-[11.5px] font-medium uppercase tracking-wide text-[#8e8ca3]">
             Campaign
           </span>
           {CAMPAIGN_OPTIONS.map((opt) => (
@@ -598,33 +410,60 @@ export default function AdminDashboardPage() {
         ) : null}
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <DashboardHero
+        counts={c as unknown as Record<string, number>}
+        billable={k.advertiser_billable}
+        quality={k.quality_pct}
+        approved={k.approved}
+        days={chartDays}
+        attention={ops?.attention ?? []}
+      />
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <Kpi
-          label="Clicks"
+          spark={spark.clicks}
+          color={CLICK_COLOR}
+          label="Total clicks"
           value={fmt(k.clicks)}
           hint="all tracked links"
           href="/admin/activity/?panel=conversions"
           hero
         />
         <Kpi
+          spark={spark.unique_clicks}
+          color={CLICK_COLOR}
           label="Unique clicks"
           value={fmt(k.unique_clicks)}
           hint={`${k.unique_pct}% of clicks`}
           href="/admin/activity/?panel=conversions"
         />
         <Kpi
+          spark={spark.duplicate_clicks}
+          color={WARN_COLOR}
+          label="Duplicate clicks"
+          value={fmt(k.duplicate_clicks)}
+          hint="repeat clicks (dedup)"
+          href="/admin/activity/?panel=conversions"
+        />
+        <Kpi
+          spark={spark.raw_conversions}
+          color={CONV_COLOR}
           label="Raw conversions"
           value={fmt(k.raw_conversions)}
           hint="before validation"
           href="/admin/activity/?panel=conversions"
         />
         <Kpi
+          spark={spark.approved}
+          color={CONV_COLOR}
           label="Approved"
           value={fmt(k.approved)}
           hint={`${k.quality_pct}% quality`}
           href="/admin/activity/?panel=conversions"
         />
         <Kpi
+          spark={spark.advertiser_billable}
+          color={CONV_COLOR}
           label="Advertiser billable"
           value={money(k.advertiser_billable)}
           hint="approved only"
@@ -632,228 +471,134 @@ export default function AdminDashboardPage() {
           hero
         />
         <Kpi
+          spark={spark.platform_commission}
+          color={CLICK_COLOR}
           label="Upclift commission"
           value={money(k.platform_commission)}
           hint={`${ops?.commission_percent ?? 30}% default`}
           href="/admin/ledger"
         />
-      </div>
-
-      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <Kpi
+          spark={spark.spam_traffic}
+          color={BAD_COLOR}
           label="Spam traffic"
           value={fmt(k.spam_traffic)}
           hint="dedup, self-click, velocity…"
           href="/admin/fraud#spam-traffic"
-          sm
           tone="bad"
         />
         <Kpi
+          spark={spark.pending_amount}
+          color={WARN_COLOR}
           label="Pending amount"
           value={money(k.pending_amount)}
           hint={`${fmt(k.pending)} awaiting decision`}
           href="/admin/activity/?panel=conversions"
-          sm
           tone="warn"
         />
         <Kpi
+          spark={spark.rejected}
+          color={BAD_COLOR}
           label="Rejected"
           value={fmt(k.rejected)}
           hint="with reasons"
           href="/admin/fraud"
-          sm
         />
         <Kpi
+          spark={spark.creator_pool}
+          color={CLICK_COLOR}
           label="Creator-side pool"
           value={money(k.creator_pool)}
           hint={`${ops?.creator_percent ?? 70}% default`}
           href="/admin/payouts"
-          sm
         />
         <Kpi
+          spark={spark.pending_payouts}
+          color={WARN_COLOR}
           label="Pending payouts"
           value={money(k.pending_payouts)}
           hint="approved, not paid"
           href="/admin/payouts"
-          sm
         />
         <Kpi
+          spark={spark.completed_payouts}
+          color={CONV_COLOR}
           label="Completed payouts"
           value={money(k.completed_payouts)}
           hint="in this range"
           href="/admin/withdrawals"
-          sm
         />
         <Kpi
+          spark={spark.cost_per_approved}
+          color={CLICK_COLOR}
           label="Cost per approved"
           value={
             k.cost_per_approved != null ? money(k.cost_per_approved) : "—"
           }
           hint="advertiser side"
           href="/admin/reports"
-          sm
         />
       </div>
 
-      <div className="mt-4 grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <section className="rounded-[10px] border border-[#182433] bg-[#070d15] p-4 sm:p-5">
-          <h3 className="mb-3 flex flex-wrap items-center gap-3 font-[family-name:var(--font-admin-display)] text-[15px] font-semibold text-[#ecf0f5]">
+      <div className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <section className={CHART_CARD}>
+          <h3 className={`${CHART_TITLE} mb-4 flex flex-wrap items-center gap-3`}>
             Clicks and conversions
-            <span className="flex flex-wrap gap-3 text-[12px] font-normal text-[#98a6b8]">
-              <span className="inline-flex items-center gap-1.5">
-                <b
-                  className="inline-block h-2 w-2 rounded-full"
-                  style={{ background: CLICK_COLOR }}
-                />
-                Clicks (left)
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <b
-                  className="inline-block h-2 w-2 rounded-full"
-                  style={{ background: CONV_COLOR }}
-                />
-                Conversions (right)
-              </span>
-            </span>
+            <ChartLegend
+              items={[
+                { name: "Clicks (left)", color: CLICK_COLOR },
+                { name: "Conversions (right)", color: CONV_COLOR },
+              ]}
+            />
           </h3>
-          <LineChart days={chartDays} />
+          <AdminLineChart
+            points={chartDays}
+            series={CLICK_CONV_SERIES}
+            height={340}
+            emptyText="No click / conversion activity in this range yet"
+          />
         </section>
 
-        <section className="rounded-[10px] border border-[#182433] bg-[#070d15] p-3.5">
-          <div className="mb-2.5 flex items-center justify-between gap-2">
-            <h3 className="font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecf0f5]">
-              Conversion status
-            </h3>
+        <section className={CHART_CARD}>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h3 className={CHART_TITLE}>Conversion status</h3>
             <Link
               href={adminPath("/admin/activity")}
-              className="text-[12px] font-medium text-[#8bb7ec] hover:underline"
+              className="text-[12px] font-medium text-[#aeabe8] hover:underline"
             >
               Open
             </Link>
           </div>
-          <div className="mb-2.5 flex h-3 gap-0.5 overflow-hidden rounded-md">
-            <i
-              className="block min-w-[2px] bg-[#3dd68c]"
-              style={{
-                width: `${(k.approved / statusTotal) * 100}%`,
-              }}
-              title={`approved ${k.approved}`}
-            />
-            <i
-              className="block min-w-[2px] bg-[#f2c94c]"
-              style={{
-                width: `${(k.pending / statusTotal) * 100}%`,
-              }}
-              title={`pending ${k.pending}`}
-            />
-            <i
-              className="block min-w-[2px] bg-[#ff5d6c]"
-              style={{
-                width: `${(k.rejected / statusTotal) * 100}%`,
-              }}
-              title={`rejected ${k.rejected}`}
-            />
-          </div>
-          <div className="mb-3.5 flex flex-wrap gap-3 text-[12px] text-[#98a6b8]">
-            <span className="inline-flex items-center gap-1.5">
-              <b className="inline-block h-2 w-2 rounded-sm bg-[#3dd68c]" />
-              Approved {k.approved}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <b className="inline-block h-2 w-2 rounded-sm bg-[#f2c94c]" />
-              Pending {k.pending}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <b className="inline-block h-2 w-2 rounded-sm bg-[#ff5d6c]" />
-              Rejected {k.rejected}
-            </span>
-          </div>
-          <h3 className="mb-2.5 mt-3.5 font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecf0f5]">
-            Billable by category
-          </h3>
-          <HBar
+          <AdminStackBar
+            parts={[
+              { label: `Approved ${k.approved}`, value: k.approved, color: CONV_COLOR },
+              { label: `Pending ${k.pending}`, value: k.pending, color: WARN_COLOR },
+              { label: `Rejected ${k.rejected}`, value: k.rejected, color: BAD_COLOR },
+            ]}
+          />
+          <h3 className={`${CHART_TITLE} mb-3 mt-6`}>Billable by category</h3>
+          <AdminBarList
             rows={(ops?.by_category ?? []).map((r) => [r.label, r.amount])}
             format={(v) => money(v)}
           />
         </section>
       </div>
 
-      <div className="mt-3 grid gap-3 lg:grid-cols-3">
-        <section className="rounded-[10px] border border-[#182433] bg-[#070d15] p-3.5">
-          <h3 className="mb-2.5 font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecf0f5]">
-            Needs attention
-          </h3>
-          <div>
-            {(ops?.attention?.length
-              ? ops.attention
-              : [
-                  {
-                    label: "Creators waiting for approval",
-                    count: Number(c.creators_pending ?? 0),
-                    href: "/admin/users/?approval=pending",
-                    tone: "warn",
-                  },
-                  {
-                    label: "Campaigns under review",
-                    count: Number(c.programs_review ?? 0),
-                    href: "/admin/campaigns",
-                    tone: "warn",
-                  },
-                  {
-                    label: "Publishers pending activation",
-                    count: Number(c.publishers_pending ?? 0),
-                    href: "/admin/publishers",
-                    tone: "warn",
-                  },
-                  {
-                    label: "Payouts ready to approve",
-                    count: Number(c.withdrawals_pending ?? 0),
-                    href: "/admin/payouts",
-                    tone: "good",
-                  },
-                  {
-                    label: "Open fraud alerts",
-                    count: Number(c.fraud_open ?? 0),
-                    href: "/admin/fraud",
-                    tone: "bad",
-                  },
-                ]
-            ).map((a) => (
-              <Link
-                key={a.label}
-                href={adminPath(a.href)}
-                className="flex w-full items-center gap-2.5 border-t border-[#182433] py-2 text-left text-[13px] first:border-t-0 hover:bg-[#0b131d]"
-              >
-                <span
-                  className="h-1.5 w-1.5 shrink-0 rounded-full"
-                  style={{
-                    background: a.count > 0 ? toneDot(a.tone) : "#24303f",
-                  }}
-                />
-                <span className="min-w-[30px] font-[family-name:var(--font-admin-display)] text-[15px] font-semibold tabular-nums text-[#ecf0f5]">
-                  {a.count}
-                </span>
-                <span className="min-w-0 flex-1 text-[#98a6b8]">{a.label}</span>
-                <span className="text-[#7b8899]">›</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-
-        <section className="rounded-[10px] border border-[#182433] bg-[#070d15] p-3.5">
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <section className={CHART_CARD}>
           <div className="mb-2.5 flex items-center justify-between gap-2">
-            <h3 className="font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecf0f5]">
+            <h3 className="font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#f4f3fa]">
               Top 10 creators by earning
             </h3>
             <Link
               href={adminPath("/admin/users/?role=creator")}
-              className="text-[12px] font-medium text-[#8bb7ec] hover:underline"
+              className="text-[12px] font-medium text-[#aeabe8] hover:underline"
             >
               All
             </Link>
           </div>
           {(ops?.top_earners ?? []).length === 0 ? (
-            <p className="text-[13px] text-[#7b8899]">No data in this range.</p>
+            <p className="text-[13px] text-[#8e8ca3]">No data in this range.</p>
           ) : (
             <ol className="flex flex-col gap-1.5">
               {(ops?.top_earners ?? []).slice(0, 10).map((r, i) => {
@@ -868,7 +613,7 @@ export default function AdminDashboardPage() {
                   <li key={`${r.creator_id ?? r.handle}-${rank}`}>
                     <Link
                       href={href}
-                      className="flex items-center gap-2 rounded-md px-1 py-1 hover:bg-[#0b131d]"
+                      className="flex items-center gap-2 rounded-md px-1 py-1 hover:bg-[#1c1b27]"
                     >
                       <span
                         className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold tabular-nums ${
@@ -878,15 +623,15 @@ export default function AdminDashboardPage() {
                               ? "bg-slate-300/15 text-slate-200"
                               : rank === 3
                                 ? "bg-orange-500/15 text-orange-200"
-                                : "bg-white/5 text-[#98a6b8]"
+                                : "bg-white/5 text-[#b4b2c6]"
                         }`}
                       >
                         {rank}
                       </span>
-                      <span className="min-w-0 flex-1 truncate text-[13px] text-[#ecf0f5]">
+                      <span className="min-w-0 flex-1 truncate text-[13px] text-[#f4f3fa]">
                         {label}
                         {r.name && r.handle ? (
-                          <span className="ml-1 text-[11px] text-[#7b8899]">
+                          <span className="ml-1 text-[11px] text-[#8e8ca3]">
                             {r.name}
                           </span>
                         ) : null}
@@ -900,44 +645,40 @@ export default function AdminDashboardPage() {
               })}
             </ol>
           )}
-          <h3 className="mb-2.5 mt-3.5 font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecf0f5]">
+          <h3 className="mb-2.5 mt-3.5 font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#f4f3fa]">
             Who gets what
           </h3>
-          <div className="mb-2 flex h-3 overflow-hidden rounded-md">
-            <i
-              className="block bg-[#2a7de1]"
-              style={{ width: `${ops?.commission_percent ?? 30}%` }}
-            />
-            <i className="block flex-1 bg-[#8bb7ec]" />
-          </div>
-          <div className="flex flex-wrap gap-3 text-[12px] text-[#98a6b8]">
-            <span className="inline-flex items-center gap-1.5">
-              <b className="inline-block h-2 w-2 rounded-sm bg-[#2a7de1]" />
-              Upclift {ops?.commission_percent ?? 30}%
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <b className="inline-block h-2 w-2 rounded-sm bg-[#8bb7ec]" />
-              Creator-side {ops?.creator_percent ?? 70}% (publisher and
-              members come out of this)
-            </span>
-          </div>
+          <AdminStackBar
+            parts={[
+              {
+                label: `Upclift ${ops?.commission_percent ?? 30}%`,
+                value: ops?.commission_percent ?? 30,
+                color: "#6664a8",
+              },
+              {
+                label: `Creator-side ${ops?.creator_percent ?? 70}% (publisher and members come out of this)`,
+                value: ops?.creator_percent ?? 70,
+                color: "#aeabe8",
+              },
+            ]}
+          />
         </section>
 
-        <section className="rounded-[10px] border border-[#182433] bg-[#070d15] p-3.5">
+        <section className={CHART_CARD}>
           <div className="mb-2.5 flex items-center justify-between gap-2">
-            <h3 className="font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecf0f5]">
+            <h3 className="font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#f4f3fa]">
               Client data feeds
             </h3>
             <Link
               href={adminPath("/admin/client-api")}
-              className="text-[12px] font-medium text-[#8bb7ec] hover:underline"
+              className="text-[12px] font-medium text-[#aeabe8] hover:underline"
             >
               Manage
             </Link>
           </div>
           <div>
             {feeds.length === 0 ? (
-              <p className="text-[13px] text-[#7b8899]">
+              <p className="text-[13px] text-[#8e8ca3]">
                 No client API links yet. Add one to pull brand conversions.
               </p>
             ) : (
@@ -960,33 +701,33 @@ export default function AdminDashboardPage() {
                   <Link
                     key={f.id}
                     href={adminPath("/admin/client-api")}
-                    className="flex w-full items-center gap-2.5 border-t border-[#182433] py-2 text-left first:border-t-0 hover:bg-[#0b131d]"
+                    className="flex w-full items-center gap-2.5 border-t border-[#2a2839] py-2 text-left first:border-t-0 hover:bg-[#1c1b27]"
                   >
                     <span
                       className="h-1.5 w-1.5 shrink-0 rounded-full"
                       style={{
                         background: failing
-                          ? "#ff5d6c"
+                          ? "#e5484d"
                           : f.is_active
-                            ? "#3dd68c"
-                            : "#7b8899",
+                            ? "#3ee08f"
+                            : "#8e8ca3",
                       }}
                     />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] text-[#ecf0f5]">
+                      <span className="block truncate text-[13px] text-[#f4f3fa]">
                         {f.name}
                       </span>
-                      <span className="block truncate text-[11px] text-[#7b8899]">
+                      <span className="block truncate text-[11px] text-[#8e8ca3]">
                         {f.format || "feed"} · last {last}
                       </span>
                     </span>
                     <span
                       className={`rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide ${
                         failing
-                          ? "bg-[#2a1216] text-[#ff5d6c]"
+                          ? "bg-[#2a1216] text-[#e5484d]"
                           : f.is_active
-                            ? "bg-[#0f2318] text-[#3dd68c]"
-                            : "bg-[#101925] text-[#7b8899]"
+                            ? "bg-[#0f2318] text-[#3ee08f]"
+                            : "bg-[#232231] text-[#8e8ca3]"
                       }`}
                     >
                       {status}
@@ -996,18 +737,18 @@ export default function AdminDashboardPage() {
               })
             )}
           </div>
-          <h3 className="mb-2 mt-3.5 font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecf0f5]">
+          <h3 className="mb-2 mt-3.5 font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#f4f3fa]">
             Latest client report
           </h3>
-          <p className="m-0 text-[13px] text-[#7b8899]">
+          <p className="m-0 text-[13px] text-[#8e8ca3]">
             No client report matched yet. Use Client API links or Conversions to
             review tracked traffic.
           </p>
         </section>
       </div>
 
-      <section className="mt-3 rounded-[10px] border border-[#182433] bg-[#070d15] p-3.5">
-        <h3 className="mb-2.5 font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#ecf0f5]">
+      <section className={`mt-4 ${CHART_CARD}`}>
+        <h3 className="mb-2.5 font-[family-name:var(--font-admin-display)] text-[13px] font-semibold text-[#f4f3fa]">
           Everything in the network
         </h3>
         <div className="flex flex-wrap gap-2">
@@ -1016,9 +757,7 @@ export default function AdminDashboardPage() {
             ["Campaigns", c.programs ?? 0, "/admin/campaigns"],
             ["Creators", c.creators ?? 0, "/admin/users/?role=creator"],
             ["Publishers", c.publishers ?? 0, "/admin/publishers"],
-            ["Network members", c.communities ?? 0, "/admin/communities"],
-            ["Communities", c.communities_active ?? c.communities ?? 0, "/admin/communities"],
-            ["Tracking links", c.attribution_events ?? 0, "/admin/website-tracking"],
+            ["Tracking links", c.tracked_websites ?? 0, "/admin/website-tracking"],
             ["Listings", c.listings_active ?? 0, "/admin/listings"],
             ["API links", c.syndication_feeds_total ?? feeds.length, "/admin/client-api"],
             ["XML jobs", c.syndication_jobs ?? 0, "/admin/jobs"],
@@ -1026,16 +765,19 @@ export default function AdminDashboardPage() {
             <Link
               key={String(label)}
               href={adminPath(String(href))}
-              className="flex items-baseline gap-1.5 rounded-lg border border-[#182433] bg-[#070d15] px-2.5 py-1.5 hover:bg-[#0b131d]"
+              className="flex items-baseline gap-1.5 rounded-lg border border-[#2a2839] bg-[#15141e] px-2.5 py-1.5 hover:bg-[#1c1b27]"
             >
-              <b className="font-[family-name:var(--font-admin-display)] text-[14px] font-semibold tabular-nums text-[#ecf0f5]">
+              <b className="font-[family-name:var(--font-admin-display)] text-[14px] font-semibold tabular-nums text-[#f4f3fa]">
                 {fmt(Number(value))}
               </b>
-              <span className="text-[12px] text-[#98a6b8]">{label}</span>
+              <span className="text-[12px] text-[#b4b2c6]">{label}</span>
             </Link>
           ))}
         </div>
       </section>
+      <div className="mt-8">
+        <ClickGeoPanel role="all" />
+      </div>
     </>
   );
 }

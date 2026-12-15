@@ -8,6 +8,7 @@ import { fetchMe } from "@/lib/api/auth";
 import { fetchNetworkDashboard, type NetworkDashboard } from "@/lib/api/network";
 import { clearOnboardingPending } from "@/lib/auth/onboardingFlag";
 import { getAuthToken } from "@/lib/auth/session";
+import { classifyAuthError } from "@/lib/auth/authFailure";
 
 const steps = [
   {
@@ -38,7 +39,11 @@ export default function NetworkOnboardingPage() {
       .then((u) => {
         userId.current = u.id;
       })
-      .catch(() => router.replace("/login?next=/network/dashboard"));
+      .catch((err) => {
+        if (classifyAuthError(err) === "signed-out") {
+          router.replace("/login?next=/network/dashboard");
+        }
+      });
     fetchNetworkDashboard()
       .then(setData)
       .catch(() => setData(null));

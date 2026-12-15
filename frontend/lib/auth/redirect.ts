@@ -1,6 +1,10 @@
 import type { User } from "@/lib/api/types";
 import { postLoginRedirect } from "@/lib/auth/session";
-import { ONBOARDING_PATHS, isOnboardingPending } from "@/lib/auth/onboardingFlag";
+import {
+  ONBOARDING_PATHS,
+  clearOnboardingPending,
+  isOnboardingPending,
+} from "@/lib/auth/onboardingFlag";
 
 /** Admin console on this site (not a separate admin.upclift.com host). */
 export const ADMIN_HOME_PATH = "/admin/dashboard";
@@ -20,6 +24,40 @@ export function roleFlags(me: User) {
     isEmployer: has("employer"),
     isCreator: !!me.creator,
   };
+}
+
+/**
+ * True while a publisher OWNER has not finished onboarding. Decided by the server
+ * (`onboarding_completed_at`), so it works on any device / after any login. Only an
+ * old API without the field falls back to the local "just registered" flag.
+ */
+export function publisherOnboardingPending(me: User): boolean {
+  const m = me.publisher_users?.find((x) => x.is_active);
+  const done = m?.publisher?.onboarding_completed_at;
+  if (m && done !== undefined) {
+    return m.role === "owner" && done === null;
+  }
+  return isOnboardingPending(me.id, "publisher");
+}
+
+/**
+ * True while a creator still has to finish onboarding. The server's
+ * `onboarding_completed_at` wins: once it is set, onboarding never opens again
+ * (the creator waits on the "under verification" screen instead).
+ */
+export function creatorOnboardingPending(me: User): boolean {
+  if (me.creator?.onboarding_completed_at) {
+    // Finished on the server: drop a stale local "pending" flag (e.g. onboarding was
+    // completed on another device), otherwise login would flash /onboarding first.
+    clearOnboardingPending(me.id, "creator");
+    return false;
+  }
+  if (isOnboardingPending(me.id, "creator")) return true;
+  // New browser / device: no local flag, but the profile was never finished.
+  const f = roleFlags(me);
+  const onlyCreator =
+    f.isCreator && !f.isEmployer && !f.isPublisher && !f.isNetworkMember && !f.isAdmin;
+  return onlyCreator;
 }
 
 /** Fresh account: no creator profile, no employer, no publisher, nothing yet. */
@@ -66,7 +104,7 @@ export function homePathForUser(
   // A freshly registered brand / publisher / network member finishes their own
   // onboarding first (the flag is set by their register form).
   if (f.isPublisher) {
-    return isOnboardingPending(me.id, "publisher")
+    return publisherOnboardingPending(me)
       ? ONBOARDING_PATHS.publisher
       : "/publisher/dashboard";
   }
@@ -75,7 +113,7 @@ export function homePathForUser(
       ? ONBOARDING_PATHS.network
       : "/network/dashboard";
   }
-  if (f.isCreator && isOnboardingPending(me.id, "creator") && opts?.prefer !== "employer") {
+  if (f.isCreator && creatorOnboardingPending(me) && opts?.prefer !== "employer") {
     return ONBOARDING_PATHS.creator;
   }
   if (f.isEmployer && (opts?.prefer === "employer" || !f.isCreator)) {
@@ -84,7 +122,7 @@ export function homePathForUser(
       : "/brand/dashboard";
   }
   if (f.isCreator) {
-    if (isOnboardingPending(me.id, "creator")) {
+    if (creatorOnboardingPending(me)) {
       return ONBOARDING_PATHS.creator;
     }
     return "/creator/dashboard";
@@ -109,7 +147,7 @@ export function canVisit(path: string, me: User): boolean {
     return f.isEmployer;
   }
   if (p.startsWith("/onboarding")) {
-    return hasNoRole(me) || isOnboardingPending(me.id, "creator");
+    return hasNoRole(me) || creatorOnboardingPending(me);
   }
   return true;
 }
@@ -152,7 +190,7 @@ export function hasLoginRole(me: User, role: LoginRole): boolean {
 /** Dashboard (or onboarding, while it is pending) for exactly this account type. */
 export function homePathForRole(me: User, role: LoginRole): string {
   if (role === "creator") {
-    return isOnboardingPending(me.id, "creator")
+    return creatorOnboardingPending(me)
       ? ONBOARDING_PATHS.creator
       : "/creator/dashboard";
   }
@@ -161,7 +199,7 @@ export function homePathForRole(me: User, role: LoginRole): string {
       ? ONBOARDING_PATHS.employer
       : "/brand/dashboard";
   }
-  return isOnboardingPending(me.id, "publisher")
+  return publisherOnboardingPending(me)
     ? ONBOARDING_PATHS.publisher
     : "/publisher/dashboard";
 }
@@ -197,7 +235,7 @@ export function actualLoginPath(me: User): { label: string; href: string } {
     return { label: "Admin login", href: ADMIN_LOGIN_PATH };
   }
   if (f.isPublisher) return { label: "Publisher login", href: "/publisher/login" };
-  if (f.isNetworkMember) return { label: "Network Member login", href: "/login" };
+  if (f.isNetworkMember) return { label: "the main login", href: "/login" };
   if (f.isEmployer && !f.isCreator) return { label: "Brand login", href: "/brand/login" };
   if (f.isCreator) return { label: "Creator login", href: "/creator/login" };
   if (f.isEmployer) return { label: "Brand login", href: "/brand/login" };

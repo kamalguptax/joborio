@@ -98,6 +98,29 @@ class PublisherLedgerService
             ->groupBy('state', 'entry_type')
             ->get();
 
+        return $this->summarize($rows);
+    }
+
+    /** Balances for many publishers with one query (admin list). */
+    public function balancesFor(array $publisherIds): array
+    {
+        $rows = PublisherLedgerEntry::query()
+            ->whereIn('publisher_id', $publisherIds)
+            ->selectRaw('publisher_id, state, entry_type, COALESCE(SUM(net_usd), 0) as total, COUNT(*) as cnt')
+            ->groupBy('publisher_id', 'state', 'entry_type')
+            ->get()
+            ->groupBy('publisher_id');
+
+        $out = [];
+        foreach ($publisherIds as $id) {
+            $out[$id] = $this->summarize($rows->get($id, collect()));
+        }
+
+        return $out;
+    }
+
+    private function summarize(iterable $rows): array
+    {
         $pending = 0.0;
         $approved = 0.0;
         $payable = 0.0;

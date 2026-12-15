@@ -18,6 +18,7 @@ import type { Niche } from "@/lib/api/types";
 import { clearOnboardingPending } from "@/lib/auth/onboardingFlag";
 import { homePathForUser, navigateTo, roleFlags } from "@/lib/auth/redirect";
 import { getAuthToken } from "@/lib/auth/session";
+import { classifyAuthError } from "@/lib/auth/authFailure";
 
 const steps = [
   {
@@ -67,7 +68,9 @@ export default function BrandOnboardingPage() {
         }
         setCompany(u.employer?.company_name ?? "");
       })
-      .catch(() => router.replace("/brand/login"));
+      .catch((err) => {
+        if (classifyAuthError(err) === "signed-out") router.replace("/brand/login");
+      });
     fetchNiches().then(setNiches).catch(() => setNiches([]));
     fetchEmployerMe()
       .then((d) => setBillingMissing(d.billing_missing ?? []))

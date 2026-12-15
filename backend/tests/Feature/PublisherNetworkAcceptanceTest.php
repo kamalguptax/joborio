@@ -54,7 +54,11 @@ class PublisherNetworkAcceptanceTest extends TestCase
 
         $register->assertCreated()
             ->assertJsonPath('success', true)
-            ->assertJsonPath('data.publisher.username', 'vignetwork');
+            ->assertJsonPath('data.verification_required', true);
+
+        \Illuminate\Support\Facades\Cache::put('upclift:brand_otp:vig@example.com', Hash::make('123456'), 600);
+        $this->postJson('/api/v1/auth/email/verify-otp', ['email' => 'vig@example.com', 'otp' => '123456'])
+            ->assertOk();
 
         $loginCaptcha = $this->mathCaptcha();
         $login = $this->postJson('/api/v1/auth/publisher/login', array_merge([

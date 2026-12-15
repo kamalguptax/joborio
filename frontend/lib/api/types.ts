@@ -34,6 +34,8 @@ export type User = {
       username?: string;
       status?: string;
       display_name?: string;
+      /** null until the owner finishes onboarding (undefined on an old API). */
+      onboarding_completed_at?: string | null;
     } | null;
   }>;
   roles?: Array<{ name: string }>;
@@ -49,6 +51,10 @@ export type Creator = {
   accent_color?: string;
   approval_status?: string | null;
   onboarding_completed_at?: string | null;
+  /** City / country / goals picked in onboarding. */
+  location?: string | null;
+  location_country_code?: string | null;
+  goals?: string[] | null;
   social_links?: Record<string, string> | null;
   niches?: Niche[];
   /** Payout account (used only to work out profile completion). */

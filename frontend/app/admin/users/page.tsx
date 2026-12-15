@@ -1,7 +1,13 @@
 "use client";
 
+import ClickGeoPanel from "@/components/admin/ClickGeoPanel";
+import AdminViewTabs, { type PartnerView } from "@/components/admin/AdminViewTabs";
+import ColumnPicker, { useColumnPicker, type PickerColumn } from "@/components/admin/ColumnPicker";
+import CountryClicksCell from "@/components/admin/CountryClicksCell";
+import { useClickCountries } from "@/lib/admin/useClickCountries";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { Ban, CheckCircle2, Eye, Trash2 } from "lucide-react";
 import { toast } from "@/components/ui/Toast";
 import { ApiClientError } from "@/lib/api/client";
 import {
@@ -14,6 +20,7 @@ import {
 import {
   AdminPageHeader,
   AdminButton,
+  AdminIconAction,
   AdminInput,
   AdminSelect,
   AdminAlert,
@@ -26,6 +33,7 @@ import type { ExportColumn } from "@/lib/admin/tableExport";
 import AdminDetailDrawer from "@/components/admin/AdminDetailDrawer";
 import AdminPartnerDetail from "@/components/admin/details/AdminPartnerDetail";
 import AdminCampaignDetail from "@/components/admin/details/AdminCampaignDetail";
+import DisableAccountModal from "@/components/admin/DisableAccountModal";
 
 type ActiveFilter = "" | "1" | "0";
 type DirectoryMode = "creators" | "staff";
@@ -36,6 +44,30 @@ type Detail =
 
 const STAFF_ROLES = ["admin", "sub_admin"] as const;
 
+const PARTNER_COLUMNS: PickerColumn[] = [
+  { key: "rank", label: "Rank", index: 2 },
+  { key: "earnings", label: "Earnings", index: 4 },
+  { key: "month", label: "This month", index: 5 },
+  { key: "week", label: "This week", index: 6 },
+  { key: "today", label: "Today", index: 7 },
+  { key: "today_clicks", label: "Today clicks", index: 8 },
+  { key: "yesterday", label: "Yesterday", index: 9 },
+  { key: "clicks", label: "Clicks", index: 10 },
+  { key: "country", label: "Clicks by country", index: 11 },
+  { key: "handle", label: "Handle", index: 12 },
+  { key: "status", label: "Status", index: 13 },
+  { key: "approval", label: "Approval", index: 14 },
+  { key: "joined", label: "Joined", index: 15 },
+];
+const PARTNER_DEFAULT_COLUMNS = ["rank", "earnings", "clicks", "status", "approval"];
+
+const COUNTRY_DAY_OPTIONS = [
+  { value: 7, label: "Last 7 days" },
+  { value: 30, label: "Last 30 days" },
+  { value: 90, label: "Last 90 days" },
+  { value: 365, label: "Last 12 months" },
+];
+
 function formatRoleLabel(name: string): string {
   if (name === "sub_admin") return "sub-admin";
   return name;
@@ -45,6 +77,7 @@ export default function AdminUsersPage() {
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [search, setSearch] = useState("");
   const [mode, setMode] = useState<DirectoryMode>("staff");
+  const [view, setView] = useState<PartnerView>("list");
   const [role, setRole] = useState("admin");
   const [approval, setApproval] = useState("");
   const [activeFilter, setActiveFilter] = useState<ActiveFilter>("");
@@ -54,6 +87,7 @@ export default function AdminUsersPage() {
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [disabling, setDisabling] = useState<AdminUserRow | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [selected, setSelected] = useState<number[]>([]);
   const [perPage, setPerPage] = useState(25);
@@ -64,6 +98,18 @@ export default function AdminUsersPage() {
   const [deleteBlockers, setDeleteBlockers] = useState<string[]>([]);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const isCreators = mode === "creators";
+  const cols = useColumnPicker(
+    "upclift_admin_cols_creators",
+    PARTNER_COLUMNS,
+    PARTNER_DEFAULT_COLUMNS,
+    "partner-cols",
+  );
+  const [countryDays, setCountryDays] = useState(30);
+  const countryClicks = useClickCountries(
+    "creator",
+    isCreators && cols.has("country"),
+    countryDays,
+  );
 
   const pendingOnPage = useMemo(
     () =>
@@ -121,14 +167,7 @@ export default function AdminUsersPage() {
     if (wantsCreators) {
       setMode("creators");
       setRole("creator");
-      if (
-        approvalParam === "pending" ||
-        approvalParam === "incomplete" ||
-        approvalParam === "approved" ||
-        approvalParam === "rejected"
-      ) {
-        setApproval(approvalParam);
-      }
+      setApproval(approvalParam === "pending" ? "pending" : "approved");
     } else {
       setMode("staff");
       setRole("admin");
@@ -168,25 +207,23 @@ export default function AdminUsersPage() {
 
   const showFullActives = () => {
     setActiveFilter("1");
-    setApproval("");
     setPerPage(100);
     setPage(1);
     const url = new URL(window.location.href);
     url.searchParams.set("active", "1");
-    url.searchParams.delete("approval");
     window.history.replaceState({}, "", `${url.pathname}${url.search}`);
   };
 
-  const showPendingCreators = () => {
-    setMode("creators");
-    setRole("creator");
-    setApproval("pending");
+  const showCreators = (next: "approved" | "pending") => {
+    setApproval(next);
     setActiveFilter("");
-    setPerPage(100);
+    setSelected([]);
+    setPerPage(25);
     setPage(1);
     const url = new URL(window.location.href);
     url.searchParams.set("role", "creator");
-    url.searchParams.set("approval", "pending");
+    if (next === "pending") url.searchParams.set("approval", "pending");
+    else url.searchParams.delete("approval");
     url.searchParams.delete("roles");
     url.searchParams.delete("active");
     window.history.replaceState({}, "", `${url.pathname}${url.search}`);
@@ -353,15 +390,40 @@ export default function AdminUsersPage() {
         }
       />
 
+      {isCreators ? (
+        <AdminViewTabs
+          value={view}
+          onChange={setView}
+          labels={{
+            list: "Creators",
+            countries: "Creator clicks by country",
+            clicks: "Clicks per creator",
+          }}
+        />
+      ) : null}
+
+      <div className={isCreators && view !== "list" ? "hidden" : undefined}>
       <div className="mt-6 flex flex-wrap gap-2">
-        <AdminButton variant="primary" onClick={showFullActives}>
-          Show all actives
-        </AdminButton>
         {isCreators ? (
-          <AdminButton variant="secondary" onClick={showPendingCreators}>
-            Pending creators
+          <>
+            <AdminButton
+              variant={approval === "pending" ? "secondary" : "primary"}
+              onClick={() => showCreators("approved")}
+            >
+              All creators
+            </AdminButton>
+            <AdminButton
+              variant={approval === "pending" ? "primary" : "secondary"}
+              onClick={() => showCreators("pending")}
+            >
+              Pending creators
+            </AdminButton>
+          </>
+        ) : (
+          <AdminButton variant="primary" onClick={showFullActives}>
+            Show all actives
           </AdminButton>
-        ) : null}
+        )}
         {isCreators &&
           (approval === "pending" || selectablePendingIds.length > 0) && (
           <AdminButton
@@ -417,22 +479,6 @@ export default function AdminUsersPage() {
         </AdminSelect>
         {isCreators ? (
           <AdminSelect
-            value={approval}
-            className="!w-auto min-w-[9rem] shrink-0"
-            onChange={(e) => {
-              setApproval(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">All approvals</option>
-            <option value="pending">Pending approval</option>
-            <option value="incomplete">Profile incomplete</option>
-            <option value="approved">Approved</option>
-            <option value="rejected">Rejected</option>
-          </AdminSelect>
-        ) : null}
-        {isCreators ? (
-          <AdminSelect
             value={sort}
             className="!w-auto min-w-[10rem] shrink-0"
             onChange={(e) => {
@@ -445,6 +491,31 @@ export default function AdminUsersPage() {
             <option value="joined_desc">Newest joined</option>
             <option value="joined_asc">Oldest joined</option>
           </AdminSelect>
+        ) : null}
+        {isCreators ? (
+          <>
+            <ColumnPicker
+              columns={PARTNER_COLUMNS}
+              selected={cols.selected}
+              onToggle={cols.toggle}
+              onSelectAll={cols.selectAll}
+              onReset={cols.reset}
+            />
+            {cols.has("country") ? (
+              <AdminSelect
+                value={countryDays}
+                onChange={(e) => setCountryDays(Number(e.target.value))}
+                aria-label="Clicks by country period"
+                className="!w-auto min-w-[8rem] shrink-0"
+              >
+                {COUNTRY_DAY_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </AdminSelect>
+            ) : null}
+          </>
         ) : null}
         <AdminButton
           variant="primary"
@@ -472,7 +543,8 @@ export default function AdminUsersPage() {
         </div>
       ) : null}
 
-      <div className="mt-6">
+      <div className={isCreators ? "partner-cols mt-6" : "mt-6"}>
+        {isCreators ? <style>{cols.css}</style> : null}
         <AdminTableWrap>
           <thead className="border-b border-zinc-800 bg-zinc-900/80 text-xs uppercase text-zinc-500">
             <tr>
@@ -510,6 +582,7 @@ export default function AdminUsersPage() {
                   <th className="px-4 py-2.5 font-semibold">Today clicks</th>
                   <th className="px-4 py-2.5 font-semibold">Yesterday</th>
                   <th className="px-4 py-2.5 font-semibold">Clicks</th>
+                  <th className="px-4 py-2.5 font-semibold">Clicks by country</th>
                 </>
               ) : (
                 <th className="px-4 py-2.5 font-semibold">Roles</th>
@@ -535,7 +608,7 @@ export default function AdminUsersPage() {
               return (
                 <tr
                   key={u.id}
-                  className="cursor-pointer border-t border-zinc-800 hover:bg-[#0b131d]"
+                  className="cursor-pointer border-t border-zinc-800 hover:bg-[#1c1b27]"
                   onClick={() => {
                     if (isCreators) {
                       window.location.href = adminUserPath(u.id, "activity");
@@ -583,7 +656,7 @@ export default function AdminUsersPage() {
                   <td className="px-4 py-3">
                     <button
                       type="button"
-                      className="text-left font-semibold text-[#8bb7ec] hover:underline"
+                      className="text-left font-semibold text-[#aeabe8] hover:underline"
                       onClick={(e) => {
                         e.stopPropagation();
                         if (isCreators) {
@@ -619,6 +692,12 @@ export default function AdminUsersPage() {
                       </td>
                       <td className="px-4 py-3 font-semibold tabular-nums text-zinc-100">
                         {Number(u.clicks_total ?? 0).toLocaleString()}
+                      </td>
+                      <td className="px-4 py-3">
+                        <CountryClicksCell
+                          rows={countryClicks.map.get(u.id)}
+                          loading={countryClicks.loading}
+                        />
                       </td>
                     </>
                   ) : (
@@ -703,52 +782,55 @@ export default function AdminUsersPage() {
                     className="px-4 py-3"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <div className="flex flex-wrap gap-2 text-xs font-semibold">
+                    <div className="flex items-center gap-2">
                       {isCreators ? (
-                        <Link
+                        <AdminIconAction
+                          label="View details"
+                          tone="view"
                           href={adminUserPath(u.id, "activity")}
-                          className="inline-flex items-center gap-1 rounded-md border border-[#2a7de1]/40 bg-[#122033] px-2.5 py-1.5 text-[#8bb7ec] hover:border-[#2a7de1]"
-                          title="Open creator dashboard"
                         >
-                          View details
-                        </Link>
+                          <Eye size={16} />
+                        </AdminIconAction>
                       ) : (
-                        <button
-                          type="button"
-                          className="self-center text-[#8bb7ec] hover:underline"
-                          onClick={() => setDetail({ kind: "partner", id: u.id })}
+                        <AdminIconAction
+                          label="View details"
+                          tone="view"
+                          href={adminUserPath(u.id, "activity")}
                         >
-                          Detail
-                        </button>
+                          <Eye size={16} />
+                        </AdminIconAction>
                       )}
                       {u.is_active ? (
-                        <AdminButton
-                          variant="secondary"
+                        <AdminIconAction
+                          label="Disable"
+                          tone="secondary"
                           disabled={busyId === u.id}
-                          onClick={() => setActive(u, false)}
+                          onClick={() => setDisabling(u)}
                         >
-                          Disable
-                        </AdminButton>
+                          <Ban size={16} />
+                        </AdminIconAction>
                       ) : (
-                        <AdminButton
-                          variant="primary"
+                        <AdminIconAction
+                          label="Enable"
+                          tone="success"
                           disabled={busyId === u.id}
                           onClick={() => setActive(u, true)}
                         >
-                          Enable
-                        </AdminButton>
+                          <CheckCircle2 size={16} />
+                        </AdminIconAction>
                       )}
                       {u.roles?.some((r) => r.name === "admin") ? null : (
-                        <AdminButton
-                          variant="danger"
+                        <AdminIconAction
+                          label="Delete"
+                          tone="danger"
                           disabled={busyId === u.id}
                           onClick={() => {
                             setDeleteBlockers([]);
                             setDeleting(u);
                           }}
                         >
-                          Delete
-                        </AdminButton>
+                          <Trash2 size={16} />
+                        </AdminIconAction>
                       )}
                     </div>
                   </td>
@@ -780,6 +862,17 @@ export default function AdminUsersPage() {
           </AdminButton>
         </div>
       ) : null}
+      </div>
+
+      {isCreators && view !== "list" ? (
+        <div className="mt-6">
+          <ClickGeoPanel
+            role="creator"
+            view={view === "countries" ? "countries" : "users"}
+            onOpenUsers={() => setView("clicks")}
+          />
+        </div>
+      ) : null}
 
       <AdminDetailDrawer open={!!detail} onClose={() => setDetail(null)}>
         {detail?.kind === "partner" ? (
@@ -797,6 +890,13 @@ export default function AdminUsersPage() {
           />
         ) : null}
       </AdminDetailDrawer>
+      {disabling ? (
+        <DisableAccountModal
+          target={disabling}
+          onClose={() => setDisabling(null)}
+          onDone={load}
+        />
+      ) : null}
       {deleting ? (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4"

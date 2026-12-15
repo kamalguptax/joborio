@@ -1,4 +1,5 @@
 "use client";
+import { SkeletonText } from "@/components/ui/Skeleton";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -21,6 +22,7 @@ import {
   AdminPill,
 } from "@/components/admin/AdminDetailDrawer";
 import { AdminButton } from "@/components/admin/admin-ui";
+import UserDataModal, { type UserDataSpec } from "@/components/admin/UserDataModal";
 
 function money(n?: number | null) {
   return formatMoney(Number(n) || 0);
@@ -40,6 +42,7 @@ export default function AdminPartnerDetail({
   > | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [dataSpec, setDataSpec] = useState<UserDataSpec | null>(null);
 
   const load = () => {
     setError(null);
@@ -55,10 +58,10 @@ export default function AdminPartnerDetail({
   }, [userId]);
 
   if (error) {
-    return <p className="text-sm text-[#ff5d6c]">{error}</p>;
+    return <p className="text-sm text-[#e5484d]">{error}</p>;
   }
   if (!payload) {
-    return <p className="text-sm text-[#7b8899]">Loading partner…</p>;
+    return <SkeletonText lines={6} />;
   }
 
   const u = payload.user as AdminUserRow;
@@ -129,14 +132,17 @@ export default function AdminPartnerDetail({
           {
             label: "Clicks",
             value: summary?.clicks_total ?? 0,
+            onClick: () => setDataSpec({ kind: "clicks", title: "All clicks" }),
           },
           {
             label: "Counted",
             value: summary?.clicks_counted ?? 0,
+            onClick: () => setDataSpec({ kind: "clicks", title: "Counted clicks", countedOnly: true }),
           },
           {
             label: "Signups",
             value: summary?.signups_total ?? 0,
+            onClick: () => setDataSpec({ kind: "signups", title: "Signups" }),
           },
           {
             label: "Quality",
@@ -186,7 +192,7 @@ export default function AdminPartnerDetail({
                 mid={st || undefined}
                 right={
                   c.net_usd != null ? (
-                    <span className="font-mono text-[12px] text-[#8bb7ec]">
+                    <span className="font-mono text-[12px] text-[#aeabe8]">
                       {money(Number(c.net_usd))}
                     </span>
                   ) : (
@@ -227,6 +233,8 @@ export default function AdminPartnerDetail({
         </AdminDrawerSection>
       ) : null}
 
+      <UserDataModal spec={dataSpec} userId={userId} onClose={() => setDataSpec(null)} />
+
       <AdminDrawerActions>
         {isCreator && approval !== "approved" ? (
           <AdminButton variant="primary" disabled={busy} onClick={approve}>
@@ -244,13 +252,13 @@ export default function AdminPartnerDetail({
         )}
         <Link
           href={adminUserPath(u.id)}
-          className="inline-flex items-center rounded-lg border border-[#24303f] bg-[#101925] px-3.5 py-2 text-sm font-semibold text-[#8bb7ec] hover:border-[#5a3217]"
+          className="inline-flex items-center rounded-lg border border-[#34324a] bg-[#232231] px-3.5 py-2 text-sm font-semibold text-[#aeabe8] hover:border-[#4a4870]"
         >
           Full detail →
         </Link>
         <Link
           href={adminPath("/admin/activity/?panel=creator_clicks")}
-          className="inline-flex items-center rounded-lg border border-[#24303f] bg-[#101925] px-3.5 py-2 text-sm font-semibold text-[#98a6b8] hover:text-[#ecf0f5]"
+          className="inline-flex items-center rounded-lg border border-[#34324a] bg-[#232231] px-3.5 py-2 text-sm font-semibold text-[#b4b2c6] hover:text-[#f4f3fa]"
         >
           Conversions
         </Link>

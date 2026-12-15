@@ -27,8 +27,6 @@ import {
 import { register } from "@/lib/api/auth";
 import { ApiClientError } from "@/lib/api/client";
 import { getReferralCode, saveReferralCode } from "@/lib/auth/referralStorage";
-import { rememberPublicCode, setAuthToken } from "@/lib/auth/session";
-import { markOnboardingPending } from "@/lib/auth/onboardingFlag";
 import { useEmailAvailability } from "@/components/auth/useEmailAvailability";
 
 const roles = [
@@ -202,11 +200,13 @@ export default function SignupForm() {
         captcha_answer: captcha.captcha_answer,
         ...(refCode ? { referral_code: refCode } : {}),
       });
-      setAuthToken(data.token);
-      rememberPublicCode(data.user);
-      markOnboardingPending(data.user.id, "creator");
+      // The account is locked until the emailed code is entered on /creator/verify.
+      // Terms were accepted on this form; remember that for after verification.
+      sessionStorage.setItem("upclift_creator_verify_email", data.email);
+      sessionStorage.setItem("upclift_creator_terms_accepted", "1");
+      if (data.debug_otp) sessionStorage.setItem("upclift_creator_debug_otp", data.debug_otp);
       sessionStorage.setItem(SIGNUP_ROLE_KEY, effectiveRole);
-      router.push("/onboarding");
+      router.push(`/creator/verify?email=${encodeURIComponent(data.email)}`);
     } catch (err) {
       if (err instanceof ApiClientError) {
         const mapped = apiFieldErrors(err, apiFieldMap);

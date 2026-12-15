@@ -17,7 +17,9 @@
   # Creator tracked links (pretty path → static shell that hops to the API)
   RewriteRule ^r/([A-Za-z0-9_-]+)/?$ /r/static/index.html [L]
   RewriteRule ^go/(?!static/)[^/]+/?$ /go/static/index.html [L,QSA]
-  RewriteRule ^p/[^/]+/?$ /p/static/index.html [L]
+  RewriteRule ^profile/[^/]+/?$ /profile/static/index.html [L]
+  # Old /p/{handle} links (the /p page was removed) -> new profile URL
+  RewriteRule ^p/(?!static/)([^/]+)/?$ /profile/@$1 [R=301,L]
   RewriteRule ^jobs/s/[^/]+/?$ /jobs/s/static/index.html [L]
   RewriteRule ^jobs/[0-9]+/?$ /jobs/static/index.html [L]
   RewriteRule ^brand/programs/[0-9]+/applications/?$ /brand/programs/static/applications/index.html [L]

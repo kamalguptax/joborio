@@ -16,6 +16,36 @@ use Spatie\Permission\Models\Role;
 
 class CreatorOnboardingService
 {
+    /** What a creator can say they want to promote (onboarding "goals" step). */
+    public const GOALS = ['jobs', 'courses', 'campaigns'];
+
+    /**
+     * City / country / goals picked in onboarding. Only the keys that were sent, and only
+     * for columns that exist, so an older database never breaks the save.
+     *
+     * @return array<string, mixed>
+     */
+    private function profileExtras(array $data): array
+    {
+        $out = [];
+        if (array_key_exists('location', $data) && Schema::hasColumn('creators', 'location')) {
+            $out['location'] = filled($data['location']) ? trim((string) $data['location']) : null;
+        }
+        if (array_key_exists('location_country_code', $data) && Schema::hasColumn('creators', 'location_country_code')) {
+            $out['location_country_code'] = filled($data['location_country_code'])
+                ? Str::upper((string) $data['location_country_code'])
+                : null;
+        }
+        if (array_key_exists('goals', $data) && Schema::hasColumn('creators', 'goals')) {
+            $out['goals'] = array_values(array_unique(array_intersect(
+                is_array($data['goals']) ? $data['goals'] : [],
+                self::GOALS,
+            )));
+        }
+
+        return $out;
+    }
+
     public function assertNotActiveNetworkMember(User $user): void
     {
         // Block while membership is active OR removed-but-not-released.
@@ -107,7 +137,7 @@ class CreatorOnboardingService
                 'audience_countries' => $data['audience_countries'] ?? $existing->audience_countries,
                 'audience_size_estimate' => $data['audience_size_estimate'] ?? $existing->audience_size_estimate,
                 'onboarding_completed_at' => $existing->onboarding_completed_at ?? now(),
-            ];
+            ] + $this->profileExtras($data);
             $existing->fill($payload)->save();
 
             if (! empty($data['niche_ids'])) {
@@ -145,7 +175,7 @@ class CreatorOnboardingService
             'referral_code' => $this->uniqueReferralCode(),
             'referred_by_creator_id' => null,
             'onboarding_completed_at' => now(),
-        ];
+        ] + $this->profileExtras($data);
         if (Schema::hasColumn('creators', 'approval_status')) {
             $create['approval_status'] = 'incomplete';
         }
@@ -198,7 +228,7 @@ class CreatorOnboardingService
             'audience_countries' => $data['audience_countries'] ?? $creator->audience_countries,
             'audience_size_estimate' => $data['audience_size_estimate'] ?? $creator->audience_size_estimate,
             'onboarding_completed_at' => now(),
-        ];
+        ] + $this->profileExtras($data);
 
         $creator->fill($payload)->save();
 

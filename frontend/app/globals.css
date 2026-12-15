@@ -26,9 +26,9 @@
   --color-violet-50: #eef5fd;
   --color-violet-100: #dbe9fa;
   --color-violet-200: #b9d4f4;
-  --color-violet-300: #8bb7ec;
+  --color-violet-300: #aeabe8;
   --color-violet-400: #4f8fdc;
-  --color-violet-500: #2a7de1;
+  --color-violet-500: #6664a8;
   --color-violet-600: #0b5fd0;
   --color-violet-700: #0849a8;
   --color-violet-800: #06397f;
@@ -38,9 +38,9 @@
   --color-purple-50: #eef5fd;
   --color-purple-100: #dbe9fa;
   --color-purple-200: #b9d4f4;
-  --color-purple-300: #8bb7ec;
+  --color-purple-300: #aeabe8;
   --color-purple-400: #4f8fdc;
-  --color-purple-500: #2a7de1;
+  --color-purple-500: #6664a8;
   --color-purple-600: #0b5fd0;
   --color-purple-700: #0849a8;
   --color-purple-800: #06397f;
@@ -50,9 +50,9 @@
   --color-blue-50: #eef5fd;
   --color-blue-100: #dbe9fa;
   --color-blue-200: #b9d4f4;
-  --color-blue-300: #8bb7ec;
+  --color-blue-300: #aeabe8;
   --color-blue-400: #4f8fdc;
-  --color-blue-500: #2a7de1;
+  --color-blue-500: #6664a8;
   --color-blue-600: #0b5fd0;
   --color-blue-700: #0849a8;
   --color-blue-800: #06397f;
@@ -62,9 +62,9 @@
   --color-cyan-50: #eef5fd;
   --color-cyan-100: #dbe9fa;
   --color-cyan-200: #b9d4f4;
-  --color-cyan-300: #8bb7ec;
+  --color-cyan-300: #aeabe8;
   --color-cyan-400: #4f8fdc;
-  --color-cyan-500: #2a7de1;
+  --color-cyan-500: #6664a8;
   --color-cyan-600: #0b5fd0;
   --color-cyan-700: #0849a8;
   --color-cyan-800: #06397f;
@@ -74,9 +74,9 @@
   --color-pink-50: #eef5fd;
   --color-pink-100: #dbe9fa;
   --color-pink-200: #b9d4f4;
-  --color-pink-300: #8bb7ec;
+  --color-pink-300: #aeabe8;
   --color-pink-400: #4f8fdc;
-  --color-pink-500: #2a7de1;
+  --color-pink-500: #6664a8;
   --color-pink-600: #0b5fd0;
   --color-pink-700: #0849a8;
   --color-pink-800: #06397f;
@@ -86,9 +86,9 @@
   --color-fuchsia-50: #eef5fd;
   --color-fuchsia-100: #dbe9fa;
   --color-fuchsia-200: #b9d4f4;
-  --color-fuchsia-300: #8bb7ec;
+  --color-fuchsia-300: #aeabe8;
   --color-fuchsia-400: #4f8fdc;
-  --color-fuchsia-500: #2a7de1;
+  --color-fuchsia-500: #6664a8;
   --color-fuchsia-600: #0b5fd0;
   --color-fuchsia-700: #0849a8;
   --color-fuchsia-800: #06397f;
@@ -98,9 +98,9 @@
   --color-teal-50: #eef5fd;
   --color-teal-100: #dbe9fa;
   --color-teal-200: #b9d4f4;
-  --color-teal-300: #8bb7ec;
+  --color-teal-300: #aeabe8;
   --color-teal-400: #4f8fdc;
-  --color-teal-500: #2a7de1;
+  --color-teal-500: #6664a8;
   --color-teal-600: #0b5fd0;
   --color-teal-700: #0849a8;
   --color-teal-800: #06397f;
@@ -110,9 +110,9 @@
   --color-sky-50: #eef5fd;
   --color-sky-100: #dbe9fa;
   --color-sky-200: #b9d4f4;
-  --color-sky-300: #8bb7ec;
+  --color-sky-300: #aeabe8;
   --color-sky-400: #4f8fdc;
-  --color-sky-500: #2a7de1;
+  --color-sky-500: #6664a8;
   --color-sky-600: #0b5fd0;
   --color-sky-700: #0849a8;
   --color-sky-800: #06397f;
@@ -136,7 +136,7 @@
   --color-brand-ink: #041b55;
   --color-brand-blue: #0b5fd0;
   --color-brand-blue-hover: #0849a8;
-  --color-brand-sky: #2a7de1;
+  --color-brand-sky: #6664a8;
   --color-brand-tint: #eef5fd;
 }
 
@@ -466,10 +466,26 @@ body {
 
 /* Admin Control Room — matches Admin_Room.html */
 .admin-console {
+  --color-zinc-50: #f7f7fc;
+  --color-zinc-100: #efeef7;
+  --color-zinc-200: #dddcea;
+  --color-zinc-300: #c9c8da;
+  --color-zinc-400: #a9a7bd;
+  --color-zinc-500: #8e8ca3;
+  --color-zinc-600: #6c6a82;
+  --color-zinc-700: #3d3b55;
+  --color-zinc-800: #2a2839;
+  --color-zinc-900: #181722;
+  --color-zinc-950: #0e0d15;
+  --color-amber-200: #dddcfa;
+  --color-amber-300: #c2c0f2;
+  --color-amber-400: #aeabe8;
+  --color-amber-500: #8785d6;
+  --color-amber-600: #6664a8;
   --font-admin-display: var(--font-brand), system-ui, sans-serif;
   font-family: var(--font-brand), ui-sans-serif, system-ui, sans-serif;
-  background: #04080d !important;
-  color: #ecf0f5;
+  background: #0e0d15 !important;
+  color: #f4f3fa;
   min-height: 100vh;
   font-size: 13px;
   line-height: 1.45;
@@ -483,9 +499,9 @@ body {
 .admin-console code {
   font-size: 0.85em;
   border-radius: 0.25rem;
-  background: #101925;
+  background: #232231;
   padding: 0.1rem 0.35rem;
-  color: #8bb7ec;
+  color: #aeabe8;
 }
 
 /* upclift-main marketing animations */
@@ -727,7 +743,7 @@ body {
 /* Visible thin scrollbar for the left sidebar menu */
 .dash-scroll-visible {
   scrollbar-width: thin; /* Firefox */
-  scrollbar-color: #8bb7ec transparent;
+  scrollbar-color: #aeabe8 transparent;
   -ms-overflow-style: auto;
 }
 .dash-scroll-visible::-webkit-scrollbar {
@@ -739,15 +755,44 @@ body {
   margin-block: 4px;
 }
 .dash-scroll-visible::-webkit-scrollbar-thumb {
-  background: #8bb7ec;
+  background: #aeabe8;
   border-radius: 999px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 .dash-scroll-visible::-webkit-scrollbar-thumb:hover {
-  background: #8bb7ec;
+  background: #aeabe8;
   border: 2px solid transparent;
   background-clip: padding-box;
+}
+
+/* Admin sidebar: slim custom scrollbar, thumb fades in on hover */
+.admin-sidebar-scroll {
+  scrollbar-width: thin; /* Firefox */
+  scrollbar-color: transparent transparent;
+  scrollbar-gutter: stable;
+  transition: scrollbar-color 0.2s ease;
+}
+.admin-sidebar-scroll:hover {
+  scrollbar-color: #4a4870 transparent;
+}
+.admin-sidebar-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.admin-sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+  margin-block: 6px;
+}
+.admin-sidebar-scroll::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+  transition: background 0.2s ease;
+}
+.admin-sidebar-scroll:hover::-webkit-scrollbar-thumb {
+  background: #4a4870;
+}
+.admin-sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background: #6664a8;
 }
 
 /* ——— Dashboard content polish (scoped to DashboardShell's <main>) ——— */
@@ -1189,3 +1234,84 @@ main canvas {
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
+
+/* Admin loading placeholders (shared ones are light-themed) */
+.admin-console .skeleton { background: linear-gradient(90deg, #1c1b27 25%, #2e2c42 50%, #1c1b27 75%); background-size: 200% 100%; animation: admin-shimmer 1.4s linear infinite; border-radius: 8px; }
+.admin-console [role="status"] .bg-white, .admin-console [role="status"] .bg-slate-50 { background: #15141e; }
+.admin-console [role="status"] :is(.border-slate-200, .border-slate-100) { border-color: #2a2839; }
+@keyframes admin-shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .admin-console .skeleton { animation: none; } }
+
+/* Admin tables */
+.admin-console table { border-collapse: collapse; }
+.admin-console thead th { background: #232231; color: #c9c8da; font-size: 12px; font-weight: 600; padding: 10px 12px; white-space: nowrap; }
+.admin-console tbody td { padding: 10px 12px; border-top: 1px solid #2a2839; vertical-align: middle; }
+.admin-console tbody tr:hover { background: rgba(255, 255, 255, 0.03); }
+
+/* ——— Admin form controls: one look for every admin page ——————————————
+   Only colour / border / focus are set here (never size or padding), so pages
+   that size their own inputs keep their layout but still match the theme. */
+.admin-console :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]), select, textarea) {
+  background-color: #0f0e16;
+  border: 1px solid #34324a;
+  border-radius: 10px;
+  color: #f4f3fa;
+  color-scheme: dark;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.admin-console :is(input, select, textarea):hover:not(:disabled):not(:focus) { border-color: #4a4870; }
+.admin-console :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus {
+  outline: none;
+  border-color: #8785d6;
+  box-shadow: 0 0 0 3px rgba(135, 133, 214, 0.22);
+}
+.admin-console :is(input, textarea)::placeholder { color: #6c6a82; }
+.admin-console :is(input, select, textarea):disabled { opacity: 0.55; cursor: not-allowed; }
+.admin-console textarea { line-height: 1.55; resize: vertical; }
+
+.admin-console select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2.25rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238e8ca3' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.8rem center;
+  background-size: 16px;
+  cursor: pointer;
+}
+.admin-console select option { background: #181722; color: #f4f3fa; }
+
+.admin-console input[type="date"]::-webkit-calendar-picker-indicator,
+.admin-console input[type="time"]::-webkit-calendar-picker-indicator,
+.admin-console input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  opacity: 0.6; cursor: pointer; filter: invert(0.75);
+}
+.admin-console input[type="date"]::-webkit-calendar-picker-indicator:hover,
+.admin-console input[type="time"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
+
+.admin-console input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 16px; height: 16px;
+  margin: 0;
+  border: 1.5px solid #4a4870;
+  border-radius: 5px;
+  background: #0f0e16 center / 12px no-repeat;
+  cursor: pointer;
+  vertical-align: middle;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.admin-console input[type="checkbox"]:hover:not(:disabled) { border-color: #8785d6; }
+.admin-console input[type="checkbox"]:checked {
+  background-color: #6f6dbb;
+  border-color: #8785d6;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+}
+.admin-console input[type="checkbox"]:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(135, 133, 214, 0.3); }
+.admin-console input[type="checkbox"]:disabled { opacity: 0.5; cursor: not-allowed; }
+.admin-console input[type="radio"] { accent-color: #8785d6; }
+
+.admin-console h1 { font-family: var(--font-admin-display); letter-spacing: -0.01em; }
+.admin-console ::selection { background: rgba(135, 133, 214, 0.35); }
+

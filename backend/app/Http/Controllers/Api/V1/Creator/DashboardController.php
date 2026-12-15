@@ -88,7 +88,7 @@ class DashboardController extends Controller
 
         $recentClicks = AttributionEvent::query()
             ->where('creator_id', $creator->id)
-            ->whereIn('event_type', ['click', 'page_view', 'job_view', 'job_apply'])
+            ->whereIn('event_type', ['click', 'job_view', 'job_apply'])
             ->with(['listing:id,title,type,program_id', 'listing.program:id,pricing_model,promotion_type'])
             ->orderByDesc('created_at')
             ->limit(40)

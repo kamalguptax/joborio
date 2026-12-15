@@ -25,11 +25,15 @@ class UserNotificationService
             'meta' => $meta,
         ]);
 
-        Log::info('upclift.notification', [
-            'user_id' => $user->id,
-            'type' => $type,
-            'title' => $title,
-        ]);
+        try {
+            Log::info('upclift.notification', [
+                'user_id' => $user->id,
+                'type' => $type,
+                'title' => $title,
+            ]);
+        } catch (\Throwable) {
+            // a log write problem must never break the action that sent the notification
+        }
 
         $this->sendEmailIfEnabled($user, $type, $title, $body);
 
@@ -113,14 +117,24 @@ class UserNotificationService
             return;
         }
 
-        try {
-            Mail::to($user->email)->send(new UpcliftNotificationMail($title, $body, $type));
-        } catch (\Throwable $e) {
-            Log::warning('upclift.notification_email_failed', [
-                'user_id' => $user->id,
-                'type' => $type,
-                'error' => $e->getMessage(),
-            ]);
-        }
+        $userId = $user->id;
+        $email = $user->email;
+
+        // Send after the HTTP response is out, so a slow or unreachable SMTP server
+        // can never delay or break the request that triggered the notification.
+        dispatch(function () use ($userId, $email, $type, $title, $body) {
+            try {
+                Mail::to($email)->send(new UpcliftNotificationMail($title, $body, $type));
+            } catch (\Throwable $e) {
+                try {
+                    Log::warning('upclift.notification_email_failed', [
+                        'user_id' => $userId,
+                        'type' => $type,
+                        'error' => $e->getMessage(),
+                    ]);
+                } catch (\Throwable) {
+                }
+            }
+        })->afterResponse();
     }
 }

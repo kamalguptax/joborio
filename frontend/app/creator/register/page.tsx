@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function CreatorRegisterPage() {
   return (
-    <GuestOnly>
+    <GuestOnly wide fields={5}>
     <AuthShell
       title="Join Upclift as a Creator"
       subtitle="Share trusted campaigns, track real results, and get paid. After signup, wait for admin approval before you can sign in and start activity."

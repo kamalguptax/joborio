@@ -8,6 +8,7 @@ import {
   CreditCard,
   Mail,
   Megaphone,
+  RefreshCw,
   ShieldAlert,
   UserPlus,
   Users,
@@ -99,6 +100,16 @@ function typeIcon(type: string) {
   }
 }
 
+const TYPE_TONE: Record<string, string> = {
+  withdrawal: "bg-[#3ee08f]/12 text-[#3ee08f]",
+  creator: "bg-[#8785d6]/15 text-[#aeabe8]",
+  publisher: "bg-[#5aa9ff]/12 text-[#7dbcff]",
+  brand: "bg-[#f2c94c]/12 text-[#f2c94c]",
+  campaign: "bg-[#ff9d5c]/12 text-[#ffae78]",
+  fraud: "bg-[#e5484d]/15 text-[#ff8a96]",
+  contact: "bg-[#c084fc]/12 text-[#d3a4fd]",
+};
+
 export default function AdminNotificationBell() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -107,11 +118,16 @@ export default function AdminNotificationBell() {
   const [total, setTotal] = useState(0);
   const [muted, setMuted] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const firstLoad = useRef(true);
+  const rootRef = useRef<HTMLDivElement>(null);
 
-  const load = useCallback(() => {
-    adminAlerts()
+  const load = useCallback((manual = false) => {
+    if (manual) setRefreshing(true);
+    setLoadError(false);
+    return adminAlerts()
       .then((res) => {
         const nextItems = res.items ?? [];
         const nextFeed = res.feed ?? [];
@@ -119,7 +135,7 @@ export default function AdminNotificationBell() {
         setItems(nextItems);
         setFeed(nextFeed);
         setTotal(nextTotal);
-        setUpdatedAt(res.generated_at ?? new Date().toISOString());
+        setUpdatedAt(new Date().toISOString());
         setLoading(false);
 
         const heard = readHeardTotal();
@@ -138,17 +154,21 @@ export default function AdminNotificationBell() {
       })
       .catch(() => {
         setLoading(false);
+        setLoadError(true);
+      })
+      .finally(() => {
+        if (manual) setRefreshing(false);
       });
   }, []);
 
   useEffect(() => {
     setMuted(isNotificationSoundMuted());
     primeNotificationSound();
-    load();
-    const timer = setInterval(load, POLL_MS);
-    const onFocus = () => load();
+    void load();
+    const timer = setInterval(() => void load(), POLL_MS);
+    const onFocus = () => void load();
     const onVisible = () => {
-      if (document.visibilityState === "visible") load();
+      if (document.visibilityState === "visible") void load();
     };
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisible);
@@ -158,6 +178,27 @@ export default function AdminNotificationBell() {
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [load]);
+
+  // Close when clicking/tapping anywhere outside the bell + panel, or on Escape.
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (e: MouseEvent | TouchEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("touchstart", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("touchstart", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
   const openHref = (href: string) => {
     setOpen(false);
@@ -174,125 +215,145 @@ export default function AdminNotificationBell() {
   const list = feed.length > 0 ? feed : null;
 
   return (
-    <div className="relative ml-auto">
+    <div ref={rootRef} className="relative">
       <button
         type="button"
         onClick={() => {
           setOpen((o) => !o);
-          if (!open) load();
+          if (!open) void load();
         }}
-        className="relative inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#24303f] bg-[#0b131d] text-[#98a6b8] transition hover:border-[#2a7de1] hover:text-[#ecf0f5]"
+        aria-expanded={open}
+        className={`relative inline-flex h-9 w-9 items-center justify-center rounded-lg border shadow-sm outline-none transition focus-visible:ring-2 focus-visible:ring-[#6664a8]/60 ${
+          open
+            ? "border-[#6664a8] bg-[#2f2d4a] text-[#f4f3fa]"
+            : "border-[#3d3b57] bg-[#26253a] text-[#d9d8e6] hover:border-[#6664a8] hover:bg-[#2f2d4a] hover:text-[#f4f3fa]"
+        }`}
         aria-label={
           total > 0 ? `Requests, ${total} pending` : "Requests and alerts"
         }
       >
         <Bell size={16} />
         {total > 0 ? (
-          <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#ff5d6c] px-1 text-[10px] font-bold text-white">
+          <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#e5484d] px-1 text-[10px] font-bold text-white ring-2 ring-[#0e0d15]">
             {total > 99 ? "99+" : total}
           </span>
         ) : null}
       </button>
 
       {open ? (
-        <>
-          <button
-            type="button"
-            className="fixed inset-0 z-40 cursor-default"
-            aria-label="Close alerts"
-            onClick={() => setOpen(false)}
-          />
-          <div className="absolute right-0 z-50 mt-2 w-[380px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-[#24303f] bg-[#0b131d] shadow-2xl">
-            <div className="flex items-center justify-between gap-2 border-b border-[#182433] px-3.5 py-2.5">
-              <div>
-                <p className="text-[13px] font-semibold text-[#ecf0f5]">
-                  Live requests
-                </p>
-                <p className="text-[11px] text-[#7b8899]">
-                  {loading
-                    ? "Refreshing…"
+        <div className="absolute right-0 top-full z-50 mt-2.5 w-[400px] max-w-[calc(100vw-1.5rem)] origin-top-right overflow-hidden rounded-2xl border border-[#34324a] bg-[#16151f] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.7)]">
+          {/* header */}
+          <div className="flex items-center justify-between gap-3 bg-gradient-to-b from-[#222036] to-[#16151f] px-4 py-3.5">
+            <div className="min-w-0">
+              <p className="flex items-center gap-2 text-[14px] font-semibold text-[#f4f3fa]">
+                Live requests
+                {total > 0 ? (
+                  <span className="rounded-full bg-[#e5484d]/15 px-2 py-0.5 text-[11px] font-bold text-[#ff8a96]">
+                    {total} pending
+                  </span>
+                ) : null}
+              </p>
+              <p className="mt-0.5 text-[11.5px] text-[#8e8ca3]">
+                {refreshing || loading
+                  ? "Refreshing…"
+                  : loadError
+                    ? "Could not refresh — try again"
                     : updatedAt
-                      ? `Updated ${relativeTime(updatedAt)}`
+                      ? `Updated ${new Date(updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
                       : "Payments, signups, reviews"}
-                </p>
-              </div>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={load}
-                  className="rounded-md px-2 py-1 text-[11px] font-semibold text-[#8bb7ec] hover:bg-[#101925]"
-                >
-                  Refresh
-                </button>
-                <button
-                  type="button"
-                  onClick={toggleSound}
-                  aria-label={muted ? "Turn sound on" : "Turn sound off"}
-                  className="rounded-md p-1.5 text-[#7b8899] hover:bg-[#101925] hover:text-[#ecf0f5]"
-                >
-                  {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
-                </button>
-              </div>
+              </p>
             </div>
-
-            {items.length > 0 ? (
-              <div className="flex gap-1.5 overflow-x-auto border-b border-[#182433] px-3 py-2">
-                {items.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => openHref(item.href)}
-                    className="shrink-0 rounded-full border border-[#24303f] bg-[#101925] px-2.5 py-1 text-[11px] text-[#98a6b8] hover:border-[#2a7de1] hover:text-[#ecf0f5]"
-                  >
-                    <span className="font-bold text-[#ff5d6c]">{item.count}</span>{" "}
-                    {item.title.replace(/ requests?$/i, "").replace(/ approvals?$/i, "")}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-
-            <ul className="max-h-96 overflow-y-auto">
-              {list && list.length > 0 ? (
-                list.map((item) => {
-                  const Icon = typeIcon(item.type);
-                  return (
-                    <li
-                      key={item.id}
-                      className="border-b border-[#182433] last:border-0"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => openHref(item.href)}
-                        className="flex w-full items-start gap-3 px-3.5 py-3 text-left transition hover:bg-[#101925]"
-                      >
-                        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#2a7de1]/15 text-[#8bb7ec]">
-                          <Icon size={15} />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="flex items-start justify-between gap-2">
-                            <span className="block text-[13px] font-semibold text-[#ecf0f5]">
-                              {item.title}
-                            </span>
-                            <span className="shrink-0 text-[10px] text-[#7b8899]">
-                              {relativeTime(item.created_at)}
-                            </span>
-                          </span>
-                          <span className="mt-0.5 block text-[12px] text-[#7b8899]">
-                            {item.body}
-                          </span>
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })
-              ) : (
-                <li className="px-4 py-8 text-center text-[13px] text-[#7b8899]">
-                  {loading ? "Loading live requests…" : "No pending requests right now."}
-                </li>
-              )}
-            </ul>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => void load(true)}
+                disabled={refreshing}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#34324a] bg-[#1c1b27] px-2.5 py-1.5 text-[11.5px] font-semibold text-[#aeabe8] transition hover:border-[#6664a8] hover:text-[#f4f3fa] disabled:cursor-wait disabled:opacity-70"
+              >
+                <RefreshCw
+                  size={12}
+                  className={refreshing ? "animate-spin" : ""}
+                />
+                {refreshing ? "Refreshing" : "Refresh"}
+              </button>
+              <button
+                type="button"
+                onClick={toggleSound}
+                aria-label={muted ? "Turn sound on" : "Turn sound off"}
+                title={muted ? "Sound off" : "Sound on"}
+                className="rounded-lg border border-[#34324a] bg-[#1c1b27] p-1.5 text-[#8e8ca3] transition hover:border-[#6664a8] hover:text-[#f4f3fa]"
+              >
+                {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+              </button>
+            </div>
           </div>
-        </>
+
+          {/* category chips (wrap, so none are cut off) */}
+          {items.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5 border-y border-[#2a2839] px-4 py-2.5">
+              {items.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => openHref(item.href)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#34324a] bg-[#1c1b27] px-2.5 py-1 text-[11.5px] text-[#b4b2c6] transition hover:border-[#6664a8] hover:bg-[#232231] hover:text-[#f4f3fa]"
+                >
+                  <span className="grid h-4 min-w-4 place-items-center rounded-full bg-[#e5484d]/15 px-1 text-[10px] font-bold text-[#ff8a96]">
+                    {item.count}
+                  </span>
+                  {item.title
+                    .replace(/ requests?$/i, "")
+                    .replace(/ approvals?$/i, "")}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          {/* feed */}
+          <ul className="admin-sidebar-scroll max-h-[min(420px,60vh)] overflow-y-auto p-1.5">
+            {list && list.length > 0 ? (
+              list.map((item) => {
+                const Icon = typeIcon(item.type);
+                const tone =
+                  TYPE_TONE[item.type] ?? "bg-[#6664a8]/15 text-[#aeabe8]";
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => openHref(item.href)}
+                      className="flex w-full items-start gap-3 rounded-xl px-2.5 py-2.5 text-left transition hover:bg-[#1f1e2d]"
+                    >
+                      <span
+                        className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tone}`}
+                      >
+                        <Icon size={16} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-start justify-between gap-2">
+                          <span className="block text-[13px] font-semibold text-[#f4f3fa]">
+                            {item.title}
+                          </span>
+                          <span className="shrink-0 pt-0.5 text-[10.5px] text-[#8e8ca3]">
+                            {relativeTime(item.created_at)}
+                          </span>
+                        </span>
+                        <span className="mt-0.5 line-clamp-2 block text-[12px] leading-snug text-[#9c9ab0]">
+                          {item.body}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })
+            ) : (
+              <li className="px-4 py-10 text-center text-[13px] text-[#8e8ca3]">
+                {loading
+                  ? "Loading live requests…"
+                  : "You're all caught up. No pending requests."}
+              </li>
+            )}
+          </ul>
+        </div>
       ) : null}
     </div>
   );

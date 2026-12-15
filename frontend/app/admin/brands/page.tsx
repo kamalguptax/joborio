@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   adminCreateBrand,
   adminListUsers,
   adminUpdateUser,
+  adminUploadBrandLogo,
   type AdminUserRow,
 } from "@/lib/api/admin";
 import {
@@ -19,8 +20,10 @@ import {
 import AdminDetailDrawer, {
   AdminPill,
 } from "@/components/admin/AdminDetailDrawer";
+import AdminDetailModal from "@/components/admin/AdminDetailModal";
 import AdminBrandDetail from "@/components/admin/details/AdminBrandDetail";
 import AdminCampaignDetail from "@/components/admin/details/AdminCampaignDetail";
+import { BrandLogo } from "@/components/campaigns/CampaignMedia";
 import { toast } from "@/components/ui/Toast";
 import { formatMoney } from "@/lib/money";
 import { adminPath } from "@/lib/adminNav";
@@ -28,7 +31,7 @@ import { isValidGstin, isValidPan } from "@/lib/validation";
 import AdminExportButtons from "@/components/admin/AdminExportButtons";
 
 type Detail =
-  | { kind: "brand"; employerId: number }
+  | { kind: "brand"; employerId: number; edit?: boolean }
   | { kind: "campaign"; id: number }
   | null;
 
@@ -55,6 +58,9 @@ const emptyForm = {
   billing_address: "",
   initial_wallet_usd: "",
 };
+
+const LOGO_MAX_BYTES = 2 * 1024 * 1024;
+const LOGO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 const COUNTRY_LABELS: Record<string, string> = {
   IN: "India",
@@ -109,6 +115,44 @@ export default function AdminBrandsPage() {
   const [form, setForm] = useState(emptyForm);
   const [creating, setCreating] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const logoInputRef = useRef<HTMLInputElement>(null);
+
+  const clearLogo = () => {
+    setLogoFile(null);
+    if (logoInputRef.current) logoInputRef.current.value = "";
+  };
+
+  const onLogoPicked = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] ?? null;
+    if (!file) {
+      clearLogo();
+      return;
+    }
+    if (!LOGO_TYPES.includes(file.type)) {
+      toast.error("Choose a JPG, PNG or WebP image.");
+      clearLogo();
+      return;
+    }
+    if (file.size > LOGO_MAX_BYTES) {
+      toast.error("Logo must be 2 MB or smaller.");
+      clearLogo();
+      return;
+    }
+    setLogoFile(file);
+  };
+
+  // Local preview of the chosen logo (revoked when it changes / on unmount).
+  useEffect(() => {
+    if (!logoFile) {
+      setLogoPreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(logoFile);
+    setLogoPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [logoFile]);
 
   const load = () => {
     setError(null);
@@ -131,13 +175,13 @@ export default function AdminBrandsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, query]);
 
-  const openBrand = (u: AdminUserRow) => {
+  const openBrand = (u: AdminUserRow, edit = false) => {
     const employerId = u.employer?.id;
     if (!employerId) {
       toast.error("This brand has no employer profile.");
       return;
     }
-    setDetail({ kind: "brand", employerId });
+    setDetail({ kind: "brand", employerId, edit });
   };
 
   const setAccountEnabled = async (u: AdminUserRow, enabled: boolean) => {
@@ -210,6 +254,18 @@ export default function AdminBrandsPage() {
           ? `Brand created. Temp password: ${res.temporary_password}`
           : "Brand created.",
       );
+      if (logoFile && res.employer?.id) {
+        try {
+          await adminUploadBrandLogo(res.employer.id, logoFile);
+        } catch (err) {
+          toast.error(
+            err instanceof Error
+              ? `Brand created, but logo upload failed: ${err.message}`
+              : "Brand created, but logo upload failed. Add it again from the brand.",
+          );
+        }
+      }
+      clearLogo();
       setForm(emptyForm);
       setShowCreate(false);
       load();
@@ -281,14 +337,14 @@ export default function AdminBrandsPage() {
       {showCreate ? (
         <form
           onSubmit={submitCreate}
-          className="mt-4 space-y-5 rounded-xl border border-[#182433] bg-[#070d15] p-4"
+          className="mt-4 space-y-5 rounded-xl border border-[#2a2839] bg-[#15141e] p-4"
         >
           <section>
-            <h2 className="text-sm font-semibold text-[#ecf0f5]">
+            <h2 className="text-sm font-semibold text-[#f4f3fa]">
               1. Company & entity
             </h2>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <label className="block text-xs text-[#98a6b8]">
+              <label className="block text-xs text-[#b4b2c6]">
                 Company full legal name *
                 <AdminInput
                   required
@@ -300,7 +356,7 @@ export default function AdminBrandsPage() {
                   }
                 />
               </label>
-              <label className="block text-xs text-[#98a6b8]">
+              <label className="block text-xs text-[#b4b2c6]">
                 Brand / trading name *
                 <AdminInput
                   required
@@ -312,7 +368,7 @@ export default function AdminBrandsPage() {
                   }
                 />
               </label>
-              <label className="block text-xs text-[#98a6b8]">
+              <label className="block text-xs text-[#b4b2c6]">
                 Entity / country of incorporation *
                 <AdminSelect
                   className="mt-1"
@@ -334,7 +390,7 @@ export default function AdminBrandsPage() {
                   ))}
                 </AdminSelect>
               </label>
-              <label className="block text-xs text-[#98a6b8]">
+              <label className="block text-xs text-[#b4b2c6]">
                 Website
                 <AdminInput
                   className="mt-1"
@@ -345,20 +401,72 @@ export default function AdminBrandsPage() {
                   }
                 />
               </label>
+              <div className="block text-xs text-[#b4b2c6] sm:col-span-2">
+                Brand logo
+                <div className="mt-1 flex flex-wrap items-center gap-3">
+                  {logoPreview ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={logoPreview}
+                      alt="Logo preview"
+                      className="h-14 w-14 shrink-0 rounded-xl border border-zinc-500/25 bg-white object-contain p-1"
+                    />
+                  ) : (
+                    <BrandLogo
+                      src={null}
+                      name={form.trading_name || form.company_name || "Brand"}
+                      size={56}
+                    />
+                  )}
+                  <div className="flex flex-col gap-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        ref={logoInputRef}
+                        id="brand-logo-input"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={onLogoPicked}
+                        className="hidden"
+                      />
+                      <AdminButton
+                        type="button"
+                        variant="secondary"
+                        onClick={() => logoInputRef.current?.click()}
+                      >
+                        {logoFile ? "Change logo" : "Upload logo"}
+                      </AdminButton>
+                      {logoFile ? (
+                        <AdminButton
+                          type="button"
+                          variant="secondary"
+                          onClick={clearLogo}
+                        >
+                          Remove
+                        </AdminButton>
+                      ) : null}
+                    </div>
+                    <span className="text-[11px] text-[#8e8ca3]">
+                      {logoFile
+                        ? logoFile.name
+                        : "Optional. JPG, PNG or WebP, up to 2 MB."}
+                    </span>
+                  </div>
+                </div>
+              </div>
             </div>
           </section>
 
           <section>
-            <h2 className="text-sm font-semibold text-[#ecf0f5]">
+            <h2 className="text-sm font-semibold text-[#f4f3fa]">
               2. Tax & compliance
             </h2>
-            <p className="mt-1 text-xs text-[#7b8899]">
+            <p className="mt-1 text-xs text-[#8e8ca3]">
               Fields follow the selected country, same as public brand signup.
             </p>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               {india ? (
                 <>
-                  <label className="block text-xs text-[#98a6b8]">
+                  <label className="block text-xs text-[#b4b2c6]">
                     GSTIN *
                     <AdminInput
                       required
@@ -374,7 +482,7 @@ export default function AdminBrandsPage() {
                       }
                     />
                   </label>
-                  <label className="block text-xs text-[#98a6b8]">
+                  <label className="block text-xs text-[#b4b2c6]">
                     PAN *
                     <AdminInput
                       required
@@ -390,7 +498,7 @@ export default function AdminBrandsPage() {
                       }
                     />
                   </label>
-                  <label className="block text-xs text-[#98a6b8] sm:col-span-2">
+                  <label className="block text-xs text-[#b4b2c6] sm:col-span-2">
                     Billing address
                     <textarea
                       value={form.billing_address}
@@ -408,7 +516,7 @@ export default function AdminBrandsPage() {
                 </>
               ) : (
                 <>
-                  <label className="block text-xs text-[#98a6b8] sm:col-span-2">
+                  <label className="block text-xs text-[#b4b2c6] sm:col-span-2">
                     Tax ID / EIN / VAT *
                     <AdminInput
                       required
@@ -420,7 +528,7 @@ export default function AdminBrandsPage() {
                       }
                     />
                   </label>
-                  <label className="block text-xs text-[#98a6b8] sm:col-span-2">
+                  <label className="block text-xs text-[#b4b2c6] sm:col-span-2">
                     Billing address & country *
                     <textarea
                       required
@@ -442,11 +550,11 @@ export default function AdminBrandsPage() {
           </section>
 
           <section>
-            <h2 className="text-sm font-semibold text-[#ecf0f5]">
+            <h2 className="text-sm font-semibold text-[#f4f3fa]">
               3. Contact & login
             </h2>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <label className="block text-xs text-[#98a6b8]">
+              <label className="block text-xs text-[#b4b2c6]">
                 Login email *
                 <AdminInput
                   required
@@ -459,7 +567,7 @@ export default function AdminBrandsPage() {
                   }
                 />
               </label>
-              <label className="block text-xs text-[#98a6b8]">
+              <label className="block text-xs text-[#b4b2c6]">
                 Password
                 <AdminInput
                   className="mt-1"
@@ -471,7 +579,7 @@ export default function AdminBrandsPage() {
                   }
                 />
               </label>
-              <label className="block text-xs text-[#98a6b8]">
+              <label className="block text-xs text-[#b4b2c6]">
                 Primary contact
                 <AdminInput
                   className="mt-1"
@@ -485,7 +593,7 @@ export default function AdminBrandsPage() {
                   }
                 />
               </label>
-              <label className="block text-xs text-[#98a6b8]">
+              <label className="block text-xs text-[#b4b2c6]">
                 Phone
                 <AdminInput
                   className="mt-1"
@@ -496,7 +604,7 @@ export default function AdminBrandsPage() {
                   }
                 />
               </label>
-              <label className="block text-xs text-[#98a6b8]">
+              <label className="block text-xs text-[#b4b2c6]">
                 Initial wallet USD
                 <AdminInput
                   className="mt-1"
@@ -521,7 +629,7 @@ export default function AdminBrandsPage() {
               {creating ? "Creating…" : "Create profile"}
             </AdminButton>
             {form.initial_wallet_usd ? (
-              <span className="text-sm text-[#98a6b8]">
+              <span className="text-sm text-[#b4b2c6]">
                 Wallet seed:{" "}
                 {formatMoney(Number(form.initial_wallet_usd) || 0)}
               </span>
@@ -556,11 +664,11 @@ export default function AdminBrandsPage() {
         </div>
       ) : null}
 
-      <p className="mt-4 text-sm text-[#7b8899]">{total} brands</p>
+      <p className="mt-4 text-sm text-[#8e8ca3]">{total} brands</p>
 
       <div className="mt-3">
         <AdminTableWrap>
-          <thead className="border-b border-[#182433] text-[10.5px] uppercase tracking-[0.06em] text-[#98a6b8]">
+          <thead className="border-b border-[#2a2839] text-[10.5px] uppercase tracking-[0.06em] text-[#b4b2c6]">
             <tr>
               <th className="px-3 py-2 text-left font-medium">Brand ID</th>
               <th className="px-3 py-2 text-left font-medium">Company</th>
@@ -577,24 +685,33 @@ export default function AdminBrandsPage() {
             {users.map((u) => (
               <tr
                 key={u.id}
-                className="cursor-pointer border-t border-[#182433] hover:bg-[#0b131d]"
+                className="cursor-pointer border-t border-[#2a2839] hover:bg-[#1c1b27]"
                 onClick={() => openBrand(u)}
               >
-                <td className="px-3 py-2.5 font-mono text-[12px] text-[#98a6b8]">
-                  {u.employer?.id
-                    ? `EMP-${u.employer.id}`
-                    : u.public_code || `BR-${u.id}`}
+                <td className="px-3 py-2.5 font-mono text-[12px] text-[#b4b2c6]">
+                  <div className="flex items-center gap-2.5">
+                    <BrandLogo
+                      src={u.employer?.logo_url}
+                      name={u.employer?.company_name || u.name}
+                      size={34}
+                    />
+                    <span>
+                      {u.employer?.id
+                        ? `EMP-${u.employer.id}`
+                        : u.public_code || `BR-${u.id}`}
+                    </span>
+                  </div>
                 </td>
-                <td className="px-3 py-2.5 font-semibold text-[#ecf0f5]">
+                <td className="px-3 py-2.5 font-semibold text-[#f4f3fa]">
                   {u.employer?.company_name || u.name}
                 </td>
-                <td className="px-3 py-2.5 text-[13px] text-[#98a6b8]">
+                <td className="px-3 py-2.5 text-[13px] text-[#b4b2c6]">
                   {u.email}
                 </td>
-                <td className="px-3 py-2.5 text-[13px] text-[#ecf0f5]">
+                <td className="px-3 py-2.5 text-[13px] text-[#f4f3fa]">
                   {brandTrafficCountries(u)}
                 </td>
-                <td className="px-3 py-2.5 font-mono text-[13px] font-semibold text-[#8bb7ec]">
+                <td className="px-3 py-2.5 font-mono text-[13px] font-semibold text-[#aeabe8]">
                   {formatMoney(Number(u.employer?.prepaid_balance_usd ?? 0))}
                 </td>
                 <td className="px-3 py-2.5">
@@ -602,7 +719,7 @@ export default function AdminBrandsPage() {
                     status={u.is_active ? "enabled" : "disabled"}
                   />
                 </td>
-                <td className="px-3 py-2.5 font-mono text-[12px] text-[#7b8899]">
+                <td className="px-3 py-2.5 font-mono text-[12px] text-[#8e8ca3]">
                   {brandJoinedAt(u)}
                 </td>
                 <td
@@ -619,30 +736,38 @@ export default function AdminBrandsPage() {
                       Launch
                     </AdminLinkButton>
                   ) : (
-                    <span className="text-[12px] text-[#7b8899]">—</span>
+                    <span className="text-[12px] text-[#8e8ca3]">—</span>
                   )}
                 </td>
                 <td
                   className="px-3 py-2.5"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  {u.is_active ? (
+                  <div className="flex items-center gap-2">
                     <AdminButton
                       variant="secondary"
-                      disabled={busyId === u.id}
-                      onClick={() => setAccountEnabled(u, false)}
+                      onClick={() => openBrand(u, true)}
                     >
-                      Disable
+                      Edit
                     </AdminButton>
-                  ) : (
-                    <AdminButton
-                      variant="primary"
-                      disabled={busyId === u.id}
-                      onClick={() => setAccountEnabled(u, true)}
-                    >
-                      Enable
-                    </AdminButton>
-                  )}
+                    {u.is_active ? (
+                      <AdminButton
+                        variant="secondary"
+                        disabled={busyId === u.id}
+                        onClick={() => setAccountEnabled(u, false)}
+                      >
+                        Disable
+                      </AdminButton>
+                    ) : (
+                      <AdminButton
+                        variant="primary"
+                        disabled={busyId === u.id}
+                        onClick={() => setAccountEnabled(u, true)}
+                      >
+                        Enable
+                      </AdminButton>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}
@@ -659,7 +784,7 @@ export default function AdminBrandsPage() {
           >
             Prev
           </AdminButton>
-          <span className="text-sm text-[#7b8899]">
+          <span className="text-sm text-[#8e8ca3]">
             Page {page} / {lastPage}
           </span>
           <AdminButton
@@ -672,14 +797,25 @@ export default function AdminBrandsPage() {
         </div>
       ) : null}
 
-      <AdminDetailDrawer open={!!detail} onClose={() => setDetail(null)}>
+      <AdminDetailModal
+        open={detail?.kind === "brand"}
+        onClose={() => setDetail(null)}
+      >
         {detail?.kind === "brand" ? (
           <AdminBrandDetail
+            key={`${detail.employerId}-${detail.edit ? "edit" : "view"}`}
             employerId={detail.employerId}
+            startInEdit={!!detail.edit}
             onOpenCampaign={(id) => setDetail({ kind: "campaign", id })}
             onChanged={load}
           />
         ) : null}
+      </AdminDetailModal>
+
+      <AdminDetailDrawer
+        open={detail?.kind === "campaign"}
+        onClose={() => setDetail(null)}
+      >
         {detail?.kind === "campaign" ? (
           <AdminCampaignDetail
             programId={detail.id}

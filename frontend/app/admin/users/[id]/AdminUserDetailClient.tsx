@@ -1,5 +1,8 @@
 "use client";
 
+import AdminPublisherDetail from "@/components/admin/AdminPublisherDetail";
+import UserClickCountries from "@/components/admin/UserClickCountries";
+import DisableAccountModal from "@/components/admin/DisableAccountModal";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { TransactionHistory, type TransactionRow } from "@/components/payouts/TransactionHistory";
@@ -23,6 +26,7 @@ import { formatMoney } from "@/lib/money";
 import { PageSkeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
 import { ApiClientError } from "@/lib/api/client";
+import UserDataModal, { periodRange, type UserDataSpec } from "@/components/admin/UserDataModal";
 
 type UserJobRow = Record<string, unknown>;
 
@@ -114,6 +118,13 @@ const USER_CLICK_EXPORT_COLUMNS: ExportColumn<Record<string, unknown>>[] = [
   },
 ];
 
+function splitList(value: string): string[] {
+  return value
+    .split(",")
+    .map((v) => v.trim())
+    .filter(Boolean);
+}
+
 function formatClickTime(value?: string): string {
   if (!value) return "time unknown";
   const parsed = new Date(value);
@@ -127,16 +138,38 @@ function formatClickTime(value?: string): string {
   });
 }
 
-function StatCard({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="rounded-xl border border-white/10 bg-zinc-950/50 px-4 py-3">
+function StatCard({
+  label,
+  value,
+  onClick,
+}: {
+  label: string;
+  value: string | number;
+  /** When set, the card is a button that opens the data behind this number. */
+  onClick?: () => void;
+}) {
+  const body = (
+    <>
       <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{label}</p>
       <p className="mt-1 text-xl font-bold tabular-nums text-zinc-50">{value}</p>
-    </div>
+      {onClick ? <p className="mt-1 text-[10px] font-semibold text-[#8785d6]">View data →</p> : null}
+    </>
+  );
+  if (!onClick) {
+    return <div className="rounded-xl border border-white/10 bg-zinc-950/50 px-4 py-3">{body}</div>;
+  }
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="w-full rounded-xl border border-white/10 bg-zinc-950/50 px-4 py-3 text-left transition hover:border-[#6664a8]/60 hover:bg-[#1c1b27]"
+    >
+      {body}
+    </button>
   );
 }
 
-type Tab = "activity" | "earnings" | "payouts" | "profile";
+type Tab = "activity" | "campaigns" | "countries" | "earnings" | "payouts" | "profile";
 
 export default function AdminUserDetailClient() {
   const pathId = useResolvedParam("id", /^\/admin\/users\/([^/]+)/);
@@ -172,6 +205,11 @@ export default function AdminUserDetailClient() {
   const [txDateTo, setTxDateTo] = useState("");
   const [txSearch, setTxSearch] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
+  const [dataSpec, setDataSpec] = useState<UserDataSpec | null>(null);
+  const openEarnings = (
+    title: string,
+    extra: Partial<Extract<UserDataSpec, { kind: "earnings" }>> = {},
+  ) => setDataSpec({ kind: "earnings", title, ...extra });
   const [profileBusy, setProfileBusy] = useState(false);
   const [profileForm, setProfileForm] = useState({
     name: "",
@@ -186,13 +224,25 @@ export default function AdminUserDetailClient() {
     linkedin: "",
     twitter: "",
     website: "",
+    location: "",
+    location_country_code: "",
+    goals: "",
+    audience_countries: "",
+    prefer_remote: false,
   });
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setQueryId(params.get("id")?.trim() ?? "");
     const t = params.get("tab");
-    if (t === "activity" || t === "earnings" || t === "payouts" || t === "profile") {
+    if (
+      t === "activity" ||
+      t === "campaigns" ||
+      t === "countries" ||
+      t === "earnings" ||
+      t === "payouts" ||
+      t === "profile"
+    ) {
       setTab(t);
     }
   }, []);
@@ -210,6 +260,11 @@ export default function AdminUserDetailClient() {
               accent_color?: string | null;
               audience_size_estimate?: number | null;
               social_links?: Record<string, string> | null;
+              location?: string | null;
+              location_country_code?: string | null;
+              goals?: string[] | null;
+              audience_countries?: string[] | null;
+              prefer_remote?: boolean | null;
             }
           | null
           | undefined;
@@ -230,6 +285,13 @@ export default function AdminUserDetailClient() {
           linkedin: String(links.linkedin ?? ""),
           twitter: String(links.twitter ?? links.x ?? ""),
           website: String(links.website ?? ""),
+          location: String(c?.location ?? ""),
+          location_country_code: String(c?.location_country_code ?? ""),
+          goals: Array.isArray(c?.goals) ? c.goals.join(", ") : "",
+          audience_countries: Array.isArray(c?.audience_countries)
+            ? c.audience_countries.join(", ")
+            : "",
+          prefer_remote: Boolean(c?.prefer_remote),
         });
       })
       .catch(() => setMsg("User not found"));
@@ -400,8 +462,15 @@ export default function AdminUserDetailClient() {
     window.history.replaceState({}, "", `${url.pathname}?${url.searchParams.toString()}`);
   };
 
+  const [disableOpen, setDisableOpen] = useState(false);
+
   const toggleActive = async () => {
     if (!payload?.user) return;
+    // Disabling goes through the final-warning dialog; enabling is direct.
+    if (payload.user.is_active) {
+      setDisableOpen(true);
+      return;
+    }
     try {
       const next = !payload.user.is_active;
       await adminUpdateUser(id, { is_active: next });
@@ -418,6 +487,11 @@ export default function AdminUserDetailClient() {
 
   if (!payload) {
     return <p className="text-sm text-rose-300">{msg}</p>;
+  }
+
+  // Publishers get the same flow as creators, built from the publisher tables.
+  if (payload.publisher) {
+    return <AdminPublisherDetail payload={payload} id={id} onReload={load} />;
   }
 
   const u = payload.user;
@@ -541,6 +615,11 @@ export default function AdminUserDetailClient() {
           audience_size_estimate: profileForm.audience_size_estimate
             ? Number(profileForm.audience_size_estimate)
             : null,
+          location: profileForm.location.trim() || null,
+          location_country_code: profileForm.location_country_code.trim().toUpperCase() || null,
+          goals: splitList(profileForm.goals),
+          audience_countries: splitList(profileForm.audience_countries).map((c) => c.toUpperCase()),
+          prefer_remote: profileForm.prefer_remote,
           social_links: {
             instagram: profileForm.instagram.trim() || null,
             youtube: profileForm.youtube.trim() || null,
@@ -562,8 +641,45 @@ export default function AdminUserDetailClient() {
     }
   };
 
+  const rawCreator = (u.creator ?? null) as {
+    referral_code?: string | null;
+    onboarding_completed_at?: string | null;
+    payout_method?: string | null;
+    payout_currency?: string | null;
+  } | null;
+  const accountRows: Array<[string, string]> = [
+    ["Email", String(u.email ?? "—")],
+    ["Link id", String(u.public_code ?? "—")],
+    [
+      "Roles",
+      Array.isArray(u.roles)
+        ? (u.roles as Array<{ name: string }>).map((r) => r.name).join(", ") || "—"
+        : "—",
+    ],
+    ["Account status", u.is_active ? "Enabled" : "Disabled"],
+    ["Email verified", u.email_verified_at ? String(u.email_verified_at).slice(0, 10) : "Not verified"],
+    ["Joined", String(u.created_at ?? "").slice(0, 10) || "—"],
+    ...(creator
+      ? ([
+          ["Approval", String(creator.approval_status ?? "pending")],
+          ["Trust tier", String(creator.trust_tier ?? "—")],
+          ["Referral code", String(rawCreator?.referral_code ?? "—")],
+          [
+            "Onboarding done",
+            rawCreator?.onboarding_completed_at ? String(rawCreator.onboarding_completed_at).slice(0, 10) : "No",
+          ],
+          [
+            "Payout method",
+            [rawCreator?.payout_method, rawCreator?.payout_currency].filter(Boolean).join(" · ") || "Not set",
+          ],
+        ] as Array<[string, string]>)
+      : []),
+  ];
+
   const tabs: Array<{ id: Tab; label: string }> = [
     { id: "activity", label: "Activity" },
+    ...(creator ? [{ id: "campaigns" as Tab, label: "Campaign URLs" }] : []),
+    ...(creator ? [{ id: "countries" as Tab, label: "Click countries" }] : []),
     { id: "earnings", label: "Earnings" },
     { id: "payouts", label: "Payouts" },
     { id: "profile", label: "Profile" },
@@ -573,9 +689,26 @@ export default function AdminUserDetailClient() {
 
   return (
     <>
+      <UserDataModal
+        spec={dataSpec}
+        userId={Number.isFinite(id) && id > 0 ? id : null}
+        onClose={() => setDataSpec(null)}
+      />
+      {disableOpen ? (
+        <DisableAccountModal
+          target={{
+            id: u.id,
+            name: u.name,
+            email: u.email,
+            final_warning_sent_at: u.final_warning_sent_at,
+          }}
+          onClose={() => setDisableOpen(false)}
+          onDone={load}
+        />
+      ) : null}
       <Link
         href={creator ? creatorsListHref : "/admin/users"}
-        className="text-sm text-[#8bb7ec] hover:underline"
+        className="text-sm text-[#aeabe8] hover:underline"
       >
         ← {creator ? "Creators" : "Users"}
       </Link>
@@ -596,8 +729,14 @@ export default function AdminUserDetailClient() {
           {creator ? (
             <button
               type="button"
-              onClick={() => setTabAndUrl("profile")}
-              className="rounded-lg border border-[#2a7de1]/40 bg-[#122033] px-3 py-1.5 text-sm font-semibold text-[#8bb7ec]"
+              onClick={() => {
+                setTabAndUrl("profile");
+                setTimeout(
+                  () => document.getElementById("user-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                  50,
+                );
+              }}
+              className="rounded-lg border border-[#6664a8]/40 bg-[#2b2940] px-3 py-1.5 text-sm font-semibold text-[#aeabe8]"
             >
               Edit profile
             </button>
@@ -663,10 +802,12 @@ export default function AdminUserDetailClient() {
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
         <StatCard
           label={campaignKey === "all" ? "Earnings" : "Campaign earnings"}
+          onClick={() => openEarnings("Earnings — all time")}
           value={earnings || selectedCampaign ? formatMoney(displayNet) : "—"}
         />
         <StatCard
           label="This month"
+          onClick={() => openEarnings("Earnings — this month", periodRange("month"))}
           value={
             campaignKey === "all" && earnings
               ? formatMoney(Number(earnings.month_usd ?? 0))
@@ -675,6 +816,7 @@ export default function AdminUserDetailClient() {
         />
         <StatCard
           label="This week"
+          onClick={() => openEarnings("Earnings — this week", periodRange("week"))}
           value={
             campaignKey === "all" && earnings
               ? formatMoney(Number(earnings.week_usd ?? 0))
@@ -683,6 +825,7 @@ export default function AdminUserDetailClient() {
         />
         <StatCard
           label="Today"
+          onClick={() => openEarnings("Earnings — today", periodRange("today"))}
           value={
             campaignKey === "all" && earnings
               ? formatMoney(Number(earnings.today_usd ?? 0))
@@ -691,6 +834,7 @@ export default function AdminUserDetailClient() {
         />
         <StatCard
           label="Yesterday"
+          onClick={() => openEarnings("Earnings — yesterday", periodRange("yesterday"))}
           value={
             campaignKey === "all" && earnings
               ? formatMoney(Number(earnings.yesterday_usd ?? 0))
@@ -699,20 +843,66 @@ export default function AdminUserDetailClient() {
         />
         <StatCard
           label={campaignKey === "all" ? "Clicks" : "Campaign clicks"}
+          onClick={() =>
+            setDataSpec({ kind: "clicks", title: "All clicks", programId: activityProgramId })
+          }
           value={displayClicks}
         />
-        <StatCard label="Counted clicks" value={displayCounted} />
         <StatCard
-          label="Signups / PPR"
-          value={
-            campaignKey === "all"
-              ? (activity?.signups_total ?? 0) + (activity?.ppr_total ?? 0)
-              : "—"
+          label="Counted clicks"
+          value={displayCounted}
+          onClick={() =>
+            setDataSpec({
+              kind: "clicks",
+              title: "Counted clicks",
+              countedOnly: true,
+              programId: activityProgramId,
+            })
           }
         />
+        {(
+          [
+            ["ppc", "PPC", "Pay Per Click"],
+            ["ppr", "PPR", "Pay Per Registration"],
+            ["ppl", "PPL", "Pay Per Lead"],
+            ["ppa", "PPA", "Pay Per Action"],
+            ["ppe", "PPE", "Pay Per Engagement"],
+          ] as const
+        ).map(([key, short, full]) => {
+          const m = payload.models_summary?.[key];
+          return (
+            <StatCard
+              key={key}
+              label={`${short} · ${full}`}
+              onClick={() => setDataSpec({ kind: "model", model: key, title: `${short} — ${full}` })}
+              value={
+                campaignKey === "all"
+                  ? `${(m?.records ?? 0).toLocaleString()} · ${formatMoney(m?.net_usd ?? 0)}`
+                  : "—"
+              }
+            />
+          );
+        })}
       </div>
 
-      {creator ? (
+      <div id="user-tabs" className="mt-6 flex flex-wrap gap-2 border-b border-white/10 pb-3">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setTabAndUrl(t.id)}
+            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+              tab === t.id
+                ? "bg-amber-500 text-zinc-950"
+                : "border border-white/15 bg-white/5 text-slate-300 hover:border-amber-400/40"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {creator && tab === "campaigns" ? (
         <section className="mt-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -769,7 +959,7 @@ export default function AdminUserDetailClient() {
                             href={row.url}
                             target="_blank"
                             rel="noreferrer"
-                            className="block truncate text-[#8bb7ec] hover:underline"
+                            className="block truncate text-[#aeabe8] hover:underline"
                             title={row.url}
                           >
                             {row.url}
@@ -796,28 +986,11 @@ export default function AdminUserDetailClient() {
         </section>
       ) : null}
 
-      <div className="mt-6 flex flex-wrap gap-2 border-b border-white/10 pb-3">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setTabAndUrl(t.id)}
-            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
-              tab === t.id
-                ? "bg-amber-500 text-zinc-950"
-                : "border border-white/15 bg-white/5 text-slate-300 hover:border-amber-400/40"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-        <Link
-          href={`/admin/activity?user_id=${id}`}
-          className="rounded-full border border-white/15 px-4 py-1.5 text-sm text-slate-400 hover:text-amber-300"
-        >
-          Open activity page →
-        </Link>
-      </div>
+      {creator && tab === "countries" ? (
+        <section className="mt-6">
+          <UserClickCountries userId={id} />
+        </section>
+      ) : null}
 
       {tab === "activity" ? (
         <section className="mt-6">
@@ -855,7 +1028,7 @@ export default function AdminUserDetailClient() {
                     setSelectedJob(null);
                     setClickPage(1);
                   }}
-                  className="text-sm text-[#8bb7ec] hover:underline"
+                  className="text-sm text-[#aeabe8] hover:underline"
                 >
                   ← All jobs
                 </button>
@@ -1015,7 +1188,7 @@ export default function AdminUserDetailClient() {
                             }}
                           >
                             <td className="px-3 py-2">
-                              <div className="font-medium text-[#8bb7ec]">
+                              <div className="font-medium text-[#aeabe8]">
                                 {title}
                               </div>
                               <div className="text-xs text-slate-500">
@@ -1166,15 +1339,43 @@ export default function AdminUserDetailClient() {
               <div>
                 <h2 className="text-lg font-bold">Earnings overview</h2>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <StatCard label="Pending" value={formatMoney(earnings?.pending_usd ?? 0)} />
-                  <StatCard label="Approved" value={formatMoney(earnings?.approved_usd ?? 0)} />
-                  <StatCard label="Payable" value={formatMoney(earnings?.payable_usd ?? 0)} />
-                  <StatCard label="Paid" value={formatMoney(earnings?.paid_usd ?? 0)} />
+                  <StatCard
+                    label="Pending"
+                    value={formatMoney(earnings?.pending_usd ?? 0)}
+                    onClick={() => openEarnings("Earnings — pending", { status: "pending" })}
+                  />
+                  <StatCard
+                    label="Approved"
+                    value={formatMoney(earnings?.approved_usd ?? 0)}
+                    onClick={() => openEarnings("Earnings — approved", { status: "approved" })}
+                  />
+                  <StatCard
+                    label="Payable"
+                    value={formatMoney(earnings?.payable_usd ?? 0)}
+                    onClick={() => openEarnings("Earnings — payable", { status: "payable" })}
+                  />
+                  <StatCard
+                    label="Paid"
+                    value={formatMoney(earnings?.paid_usd ?? 0)}
+                    onClick={() => openEarnings("Earnings — paid", { status: "paid" })}
+                  />
                 </div>
                 <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                  <StatCard label="Gross" value={formatMoney(earnings?.gross_usd ?? 0)} />
-                  <StatCard label="Net" value={formatMoney(earnings?.net_usd ?? 0)} />
-                  <StatCard label="Ledger rows" value={earnings?.ledger_count ?? 0} />
+                  <StatCard
+                    label="Gross"
+                    value={formatMoney(earnings?.gross_usd ?? 0)}
+                    onClick={() => openEarnings("Earnings — all ledger rows")}
+                  />
+                  <StatCard
+                    label="Net"
+                    value={formatMoney(earnings?.net_usd ?? 0)}
+                    onClick={() => openEarnings("Earnings — all ledger rows")}
+                  />
+                  <StatCard
+                    label="Ledger rows"
+                    value={earnings?.ledger_count ?? 0}
+                    onClick={() => openEarnings("Earnings — all ledger rows")}
+                  />
                 </div>
               </div>
 
@@ -1315,10 +1516,12 @@ export default function AdminUserDetailClient() {
           <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <StatCard
               label="Clicks huye"
+              onClick={() => setDataSpec({ kind: "clicks", title: "All clicks" })}
               value={(activity?.clicks_total ?? 0).toLocaleString()}
             />
             <StatCard
               label="Counted clicks"
+              onClick={() => setDataSpec({ kind: "clicks", title: "Counted clicks", countedOnly: true })}
               value={(activity?.clicks_counted ?? 0).toLocaleString()}
             />
             <StatCard
@@ -1327,12 +1530,14 @@ export default function AdminUserDetailClient() {
             />
             <StatCard
               label="Payout bana (earnings)"
+              onClick={() => openEarnings("Earnings credited", { txKind: "credit" })}
               value={formatMoney(
                 txSummary?.credits_usd ?? earnings?.net_usd ?? 0,
               )}
             />
             <StatCard
               label="Payouts sent"
+              onClick={() => openEarnings("Payouts sent", { txKind: "debit" })}
               value={formatMoney(txSummary?.debits_usd ?? 0)}
             />
           </div>
@@ -1340,24 +1545,28 @@ export default function AdminUserDetailClient() {
           <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard
               label="On hold"
+              onClick={() => openEarnings("On hold", { status: "pending" })}
               value={formatMoney(
                 txSummary?.by_status?.pending ?? earnings?.pending_usd ?? 0,
               )}
             />
             <StatCard
               label="Approved"
+              onClick={() => openEarnings("Approved", { status: "approved" })}
               value={formatMoney(
                 txSummary?.by_status?.approved ?? earnings?.approved_usd ?? 0,
               )}
             />
             <StatCard
               label="Ready to pay"
+              onClick={() => openEarnings("Ready to pay", { status: "payable" })}
               value={formatMoney(
                 txSummary?.by_status?.payable ?? earnings?.payable_usd ?? 0,
               )}
             />
             <StatCard
               label="Paid credits"
+              onClick={() => openEarnings("Paid credits", { status: "paid" })}
               value={formatMoney(
                 txSummary?.by_status?.paid ?? earnings?.paid_usd ?? 0,
               )}
@@ -1373,7 +1582,7 @@ export default function AdminUserDetailClient() {
                   setTxPage(1);
                   setTxKind(e.target.value as "all" | "credit" | "debit");
                 }}
-                className="min-w-[140px] rounded-lg border border-white/15 bg-[#0b131d] px-2.5 py-2 text-sm font-medium normal-case text-zinc-100"
+                className="min-w-[140px] rounded-lg border border-white/15 bg-[#1c1b27] px-2.5 py-2 text-sm font-medium normal-case text-zinc-100"
               >
                 <option value="all">All</option>
                 <option value="credit">Earnings only</option>
@@ -1388,7 +1597,7 @@ export default function AdminUserDetailClient() {
                   setTxPage(1);
                   setTxStatus(e.target.value);
                 }}
-                className="min-w-[150px] rounded-lg border border-white/15 bg-[#0b131d] px-2.5 py-2 text-sm font-medium normal-case text-zinc-100"
+                className="min-w-[150px] rounded-lg border border-white/15 bg-[#1c1b27] px-2.5 py-2 text-sm font-medium normal-case text-zinc-100"
               >
                 <option value="all">All statuses</option>
                 <option value="pending">On hold</option>
@@ -1406,7 +1615,7 @@ export default function AdminUserDetailClient() {
                   setTxPage(1);
                   setTxDateFrom(e.target.value);
                 }}
-                className="rounded-lg border border-white/15 bg-[#0b131d] px-2.5 py-2 text-sm font-medium normal-case text-zinc-100"
+                className="rounded-lg border border-white/15 bg-[#1c1b27] px-2.5 py-2 text-sm font-medium normal-case text-zinc-100"
               />
             </label>
             <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
@@ -1418,7 +1627,7 @@ export default function AdminUserDetailClient() {
                   setTxPage(1);
                   setTxDateTo(e.target.value);
                 }}
-                className="rounded-lg border border-white/15 bg-[#0b131d] px-2.5 py-2 text-sm font-medium normal-case text-zinc-100"
+                className="rounded-lg border border-white/15 bg-[#1c1b27] px-2.5 py-2 text-sm font-medium normal-case text-zinc-100"
               />
             </label>
             <label className="flex min-w-[180px] flex-1 flex-col gap-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
@@ -1431,7 +1640,7 @@ export default function AdminUserDetailClient() {
                   setTxPage(1);
                   setTxSearch(e.target.value);
                 }}
-                className="rounded-lg border border-white/15 bg-[#0b131d] px-2.5 py-2 text-sm font-medium normal-case text-zinc-100 placeholder:text-slate-500"
+                className="rounded-lg border border-white/15 bg-[#1c1b27] px-2.5 py-2 text-sm font-medium normal-case text-zinc-100 placeholder:text-slate-500"
               />
             </label>
             <button
@@ -1588,7 +1797,7 @@ export default function AdminUserDetailClient() {
                   <button
                     type="button"
                     onClick={() => void shareCreatorProfile()}
-                    className="rounded-lg border border-[#2a7de1]/40 bg-[#122033] px-3 py-1.5 text-sm font-semibold text-[#8bb7ec]"
+                    className="rounded-lg border border-[#6664a8]/40 bg-[#2b2940] px-3 py-1.5 text-sm font-semibold text-[#aeabe8]"
                   >
                     Share profile
                   </button>
@@ -1675,7 +1884,7 @@ export default function AdminUserDetailClient() {
                     onChange={(e) =>
                       setProfileForm((p) => ({ ...p, name: e.target.value }))
                     }
-                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#0b131d] px-3 py-2 text-sm font-normal normal-case text-zinc-100"
+                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#1c1b27] px-3 py-2 text-sm font-normal normal-case text-zinc-100"
                   />
                 </label>
                 <label className="block text-xs font-semibold uppercase text-slate-500">
@@ -1685,7 +1894,7 @@ export default function AdminUserDetailClient() {
                     onChange={(e) =>
                       setProfileForm((p) => ({ ...p, handle: e.target.value }))
                     }
-                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#0b131d] px-3 py-2 text-sm font-normal normal-case text-zinc-100"
+                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#1c1b27] px-3 py-2 text-sm font-normal normal-case text-zinc-100"
                     placeholder="creatorhandle"
                   />
                 </label>
@@ -1697,7 +1906,7 @@ export default function AdminUserDetailClient() {
                       setProfileForm((p) => ({ ...p, bio: e.target.value }))
                     }
                     rows={3}
-                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#0b131d] px-3 py-2 text-sm font-normal normal-case text-zinc-100"
+                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#1c1b27] px-3 py-2 text-sm font-normal normal-case text-zinc-100"
                   />
                 </label>
                 <label className="block text-xs font-semibold uppercase text-slate-500">
@@ -1710,7 +1919,7 @@ export default function AdminUserDetailClient() {
                         trust_tier: e.target.value,
                       }))
                     }
-                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#0b131d] px-3 py-2 text-sm font-normal normal-case text-zinc-100"
+                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#1c1b27] px-3 py-2 text-sm font-normal normal-case text-zinc-100"
                     placeholder="standard / trusted"
                   />
                 </label>
@@ -1726,7 +1935,7 @@ export default function AdminUserDetailClient() {
                         audience_size_estimate: e.target.value,
                       }))
                     }
-                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#0b131d] px-3 py-2 text-sm font-normal normal-case text-zinc-100"
+                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#1c1b27] px-3 py-2 text-sm font-normal normal-case text-zinc-100"
                   />
                 </label>
                 <label className="block text-xs font-semibold uppercase text-slate-500">
@@ -1739,9 +1948,59 @@ export default function AdminUserDetailClient() {
                         accent_color: e.target.value,
                       }))
                     }
-                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#0b131d] px-3 py-2 text-sm font-normal normal-case text-zinc-100"
-                    placeholder="#2a7de1"
+                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#1c1b27] px-3 py-2 text-sm font-normal normal-case text-zinc-100"
+                    placeholder="#6664a8"
                   />
+                </label>
+                <label className="block text-xs font-semibold uppercase text-slate-500">
+                  Location
+                  <input
+                    value={profileForm.location}
+                    onChange={(e) => setProfileForm((p) => ({ ...p, location: e.target.value }))}
+                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#1c1b27] px-3 py-2 text-sm font-normal normal-case text-zinc-100"
+                    placeholder="Lucknow, India"
+                  />
+                </label>
+                <label className="block text-xs font-semibold uppercase text-slate-500">
+                  Country code
+                  <input
+                    maxLength={2}
+                    value={profileForm.location_country_code}
+                    onChange={(e) =>
+                      setProfileForm((p) => ({ ...p, location_country_code: e.target.value }))
+                    }
+                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#1c1b27] px-3 py-2 text-sm font-normal normal-case text-zinc-100"
+                    placeholder="IN"
+                  />
+                </label>
+                <label className="block text-xs font-semibold uppercase text-slate-500">
+                  Audience countries (comma separated)
+                  <input
+                    value={profileForm.audience_countries}
+                    onChange={(e) =>
+                      setProfileForm((p) => ({ ...p, audience_countries: e.target.value }))
+                    }
+                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#1c1b27] px-3 py-2 text-sm font-normal normal-case text-zinc-100"
+                    placeholder="IN, US, AE"
+                  />
+                </label>
+                <label className="block text-xs font-semibold uppercase text-slate-500">
+                  Goals (comma separated)
+                  <input
+                    value={profileForm.goals}
+                    onChange={(e) => setProfileForm((p) => ({ ...p, goals: e.target.value }))}
+                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#1c1b27] px-3 py-2 text-sm font-normal normal-case text-zinc-100"
+                  />
+                </label>
+                <label className="flex items-center gap-2 text-sm text-slate-300 sm:col-span-2">
+                  <input
+                    type="checkbox"
+                    checked={profileForm.prefer_remote}
+                    onChange={(e) =>
+                      setProfileForm((p) => ({ ...p, prefer_remote: e.target.checked }))
+                    }
+                  />
+                  Prefers remote jobs
                 </label>
               </div>
 
@@ -1769,7 +2028,7 @@ export default function AdminUserDetailClient() {
                       onChange={(e) =>
                         setProfileForm((p) => ({ ...p, [key]: e.target.value }))
                       }
-                      className="mt-1 w-full rounded-lg border border-white/15 bg-[#0b131d] px-3 py-2 text-sm font-normal normal-case text-zinc-100"
+                      className="mt-1 w-full rounded-lg border border-white/15 bg-[#1c1b27] px-3 py-2 text-sm font-normal normal-case text-zinc-100"
                       placeholder="https://"
                     />
                   </label>
@@ -1781,7 +2040,7 @@ export default function AdminUserDetailClient() {
                   type="button"
                   disabled={profileBusy}
                   onClick={() => void saveCreatorProfile()}
-                  className="rounded-lg bg-[#2a7de1] px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
+                  className="rounded-lg bg-[#6664a8] px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
                 >
                   {profileBusy ? "Saving…" : "Save profile"}
                 </button>
@@ -1800,6 +2059,48 @@ export default function AdminUserDetailClient() {
             </p>
           )}
 
+          <div className="rounded-xl border border-white/10 bg-white/5 p-4">
+            <h2 className="font-bold">Account settings</h2>
+            <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+              {accountRows.map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{label}</dt>
+                  <dd className="mt-0.5 break-all text-zinc-100">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={toggleActive}
+                className="rounded-lg border border-white/20 px-3 py-1.5 text-sm font-semibold"
+              >
+                {u.is_active ? "Disable account" : "Enable account"}
+              </button>
+              {creator ? (
+                <select
+                  value={String(creator.approval_status ?? "pending")}
+                  onChange={async (e) => {
+                    try {
+                      await adminUpdateUser(id, {
+                        creator_approval_status: e.target.value as "incomplete" | "pending" | "approved" | "rejected",
+                      });
+                      load();
+                      toast.success("Approval status updated.");
+                    } catch {
+                      toast.error("Could not update approval status.");
+                    }
+                  }}
+                  className="rounded-lg border border-white/15 bg-[#1c1b27] px-3 py-1.5 text-sm text-zinc-100"
+                >
+                  <option value="incomplete">Approval: incomplete</option>
+                  <option value="pending">Approval: pending</option>
+                  <option value="approved">Approval: approved</option>
+                  <option value="rejected">Approval: rejected</option>
+                </select>
+              ) : null}
+            </div>
+          </div>
           {employer ? (
             <div className="rounded-xl border border-white/10 bg-white/5 p-4">
               <h2 className="font-bold">Employer profile</h2>

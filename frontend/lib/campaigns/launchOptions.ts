@@ -234,21 +234,11 @@ export function pricingNeedsSchedule(
   );
 }
 
-export const LEAD_TYPE_OPTIONS = [
-  { id: "application", label: "Application" },
-  { id: "signup", label: "Signup" },
-  { id: "form_fill", label: "Form Fill" },
-  { id: "call", label: "Call" },
-] as const;
-
 export const REQUIRED_FIELD_OPTIONS = [
   { id: "name", label: "Name" },
   { id: "email", label: "Email" },
   { id: "phone", label: "Phone" },
   { id: "resume", label: "Resume" },
-  { id: "city", label: "City" },
-  { id: "experience", label: "Experience" },
-  { id: "linkedin", label: "LinkedIn" },
 ] as const;
 
 function pad2(n: number): string {

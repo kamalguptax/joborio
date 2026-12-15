@@ -95,7 +95,7 @@ export default function AdminJobConversionDetail({
 }) {
   if (loading || !data) {
     return (
-      <p className="text-sm text-[#98a6b8]">
+      <p className="text-sm text-[#b4b2c6]">
         {loading ? "Loading job details…" : "No job selected."}
       </p>
     );
@@ -187,10 +187,10 @@ export default function AdminJobConversionDetail({
       </AdminDrawerActions>
 
       <div>
-        <h3 className="text-sm font-semibold text-[#ecf0f5]">
+        <h3 className="text-sm font-semibold text-[#f4f3fa]">
           Creators involved
         </h3>
-        <p className="mt-1 text-xs text-[#7b8899]">
+        <p className="mt-1 text-xs text-[#8e8ca3]">
           Every creator who drove clicks or earnings on this job.
         </p>
         <div className="mt-3 overflow-x-auto rounded-xl border border-white/10">
@@ -230,7 +230,7 @@ export default function AdminJobConversionDetail({
                         {row.user_id && onOpenPartner ? (
                           <button
                             type="button"
-                            className="font-semibold text-[#8bb7ec]"
+                            className="font-semibold text-[#aeabe8]"
                             onClick={() => onOpenPartner(row.user_id!)}
                           >
                             {name}
@@ -276,10 +276,10 @@ export default function AdminJobConversionDetail({
       </div>
 
       <div>
-        <h3 className="text-sm font-semibold text-[#ecf0f5]">
+        <h3 className="text-sm font-semibold text-[#f4f3fa]">
           Every click / activity
         </h3>
-        <p className="mt-1 text-xs text-[#7b8899]">
+        <p className="mt-1 text-xs text-[#8e8ca3]">
           Latest {(data.recent_events ?? []).length} events on this job
           (newest first).
         </p>

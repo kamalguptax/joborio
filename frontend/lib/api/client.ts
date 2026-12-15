@@ -54,7 +54,22 @@ function friendlyApiMessage(raw: string, details?: unknown): string {
   return message || "Something went wrong. Please try again.";
 }
 
+const GENERIC_SERVER_MESSAGES = /^(server error|internal server error)\.?$/i;
+
 function throwFromBody(json: LooseApiBody, status: number): never {
+  // Laravel (APP_DEBUG=false) hides the real cause behind a bare "Server Error".
+  if (
+    status >= 500 &&
+    (!json.error?.message || GENERIC_SERVER_MESSAGES.test(json.error.message)) &&
+    (typeof json.message !== "string" || GENERIC_SERVER_MESSAGES.test(json.message.trim()))
+  ) {
+    throw new ApiClientError(
+      "SERVER_ERROR",
+      `The server hit an unexpected error (${status}). Please try again. If it keeps happening, check storage/logs/laravel.log on the server.`,
+      status,
+    );
+  }
+
   if (json.error?.message || json.error?.code) {
     throw new ApiClientError(
       json.error.code || "API_ERROR",

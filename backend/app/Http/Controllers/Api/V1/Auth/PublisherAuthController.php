@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\Publisher;
 use App\Models\User;
+use App\Services\Auth\BrandRegistrationService;
 use App\Services\Auth\CaptchaService;
 use App\Services\Auth\PublisherRegistrationService;
 use App\Support\ApiResponse;
@@ -87,10 +88,11 @@ class PublisherAuthController extends Controller
         $result = $publishers->register($data);
 
         return $this->success([
-            'user' => $result['user'],
-            'publisher' => $result['publisher'],
-            'token' => $result['token'],
-            'message' => 'Publisher application submitted. Your account is under review.',
+            'verification_required' => true,
+            'email' => $result['email'],
+            'message' => 'Account created. Check your email for the verification code.',
+            'otp_sent' => $result['otp_sent'],
+            'debug_otp' => $result['debug_otp'],
         ], 201);
     }
 
@@ -125,6 +127,17 @@ class PublisherAuthController extends Controller
                 'NOT_A_PUBLISHER',
                 'This login is for publisher accounts only. Use the creator or brand login instead.',
                 403,
+            );
+        }
+
+        if ($membership->role === 'owner' && $user->email_verified_at === null) {
+            $otp = app(BrandRegistrationService::class)->issueOtp($user);
+
+            return $this->error(
+                'EMAIL_NOT_VERIFIED',
+                'Please verify your email first. We sent a new code to '.$user->email.'.',
+                403,
+                ['email' => $user->email, 'verify_path' => '/publisher/verify', 'debug_otp' => $otp['debug_otp']],
             );
         }
 

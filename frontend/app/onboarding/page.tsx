@@ -3,16 +3,22 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { fetchMe } from "@/lib/api/auth";
+import { CenteredCardSkeleton } from "@/components/ui/Skeleton";
 import {
   createCreatorOnboarding,
   fetchNiches,
   updateCreatorJobPreferences,
 } from "@/lib/api/creator";
-import { hasNoRole, homePathForUser, navigateTo } from "@/lib/auth/redirect";
+import {
+  creatorOnboardingPending,
+  hasNoRole,
+  homePathForUser,
+  navigateTo,
+} from "@/lib/auth/redirect";
 import { getReferralCode, clearReferralCode } from "@/lib/auth/referralStorage";
 import { ApiClientError } from "@/lib/api/client";
 import { getAuthToken } from "@/lib/auth/session";
-import { clearOnboardingPending, isOnboardingPending } from "@/lib/auth/onboardingFlag";
+import { clearOnboardingPending } from "@/lib/auth/onboardingFlag";
 import { detectCurrentPlace } from "@/lib/maps/detectPlace";
 import GooglePlacesLocationInput from "@/components/maps/GooglePlacesLocationInput";
 import JobPreferencesForm, {
@@ -21,7 +27,7 @@ import JobPreferencesForm, {
 import { clearSignupRoleIntent, getSignupRoleIntent } from "@/components/auth/SignupForm";
 import { useHandleAvailability } from "@/components/auth/useHandleAvailability";
 import type { Niche } from "@/lib/api/types";
-import { ClipboardCheck, Rocket, Sparkles, Target, UserRound } from "lucide-react";
+import { Rocket, Sparkles, Target, UserRound } from "lucide-react";
 import OnboardingShell, { type OnboardingStep } from "@/components/auth/OnboardingShell";
 import { authField, authLabel, authTextarea } from "@/components/auth/authStyles";
 
@@ -73,34 +79,21 @@ const steps: StepDef[] = [
     icon: UserRound,
     title: "Build your profile",
     description:
-      "Tell us a little about yourself so we can personalize your Upclift experience.",
+      "Tell us about yourself and where we can find you online. We review every account manually.",
   },
   {
     number: 2,
     icon: Rocket,
-    title: "Choose how you'll use Upclift",
+    title: "Choose your role & goals",
     description:
-      "Pick the option that fits you best. You can always change this later.",
+      "Pick how you'll use Upclift and what you want to do. You can always change this later.",
   },
   {
     number: 3,
     icon: Sparkles,
     title: "Set your preferences",
     description:
-      "Choose location, industry, and experience — the same preferences used in your creator profile.",
-  },
-  {
-    number: 4,
-    icon: Target,
-    title: "Set your goals",
-    description: "Tell us what you want to find and share on Upclift.",
-  },
-  {
-    number: 5,
-    icon: ClipboardCheck,
-    title: "Complete your profile",
-    description:
-      "Add a few final details so people can discover you and your work.",
+      "Choose location, industry, skills, and experience — the same preferences used in your creator profile.",
   },
 ];
 
@@ -128,20 +121,27 @@ const roles = [
   },
 ];
 
+/** Goal card title -> value stored on the creator. */
+const GOAL_IDS: Record<string, string> = {
+  "Promote jobs": "jobs",
+  "Promote courses": "courses",
+  "Promote campaigns": "campaigns",
+};
+
 const goals = [
   {
     icon: "💼",
-    title: "promote jobs",
+    title: "Promote jobs",
     description: "Browse open jobs you can share.",
   },
   {
     icon: "🎓",
-    title: "promote courses",
+    title: "Promote courses",
     description: "Browse courses you can share.",
   },
   {
     icon: "📣",
-    title: "promote campaigns",
+    title: "Promote campaigns",
     description: "Browse campaigns you can share.",
   },
 ];
@@ -165,6 +165,10 @@ export default function OnboardingPage() {
   const [locating, setLocating] = useState(false);
   const [locationFromGoogle, setLocationFromGoogle] = useState(false);
   const [skipRoleStep, setSkipRoleStep] = useState(false);
+  // False until the account check finishes, so the form never flashes before a redirect.
+  const [guardDone, setGuardDone] = useState(false);
+  // The profile call already succeeded (a later call failed): a retry must not repeat it.
+  const profileSavedRef = useRef(false);
   const userIdRef = useRef<number | null>(null);
   const [linkedin, setLinkedin] = useState("");
   const [instagram, setInstagram] = useState("");
@@ -214,6 +218,20 @@ export default function OnboardingPage() {
         if (creator?.bio) {
           setBio((current) => (current.trim() ? current : String(creator.bio)));
         }
+        if (creator?.location) {
+          const saved = creator.location;
+          setLocation((current) => (current.trim() ? current : saved));
+        }
+        if (creator?.location_country_code) {
+          const savedCode = creator.location_country_code;
+          setCountryCode((current) => current || savedCode);
+        }
+        if (Array.isArray(creator?.goals) && creator.goals.length > 0) {
+          const savedTitles = Object.entries(GOAL_IDS)
+            .filter(([, id]) => creator.goals?.includes(id))
+            .map(([title]) => title);
+          setSelectedGoals((current) => (current.length ? current : savedTitles));
+        }
         const links = creator?.social_links ?? null;
         if (links && typeof links === "object") {
           if (links.linkedin) {
@@ -235,11 +253,15 @@ export default function OnboardingPage() {
         }
         // A brand-new account can already have a creator profile (the API may
         // create it at sign-up), so the pending flag, not "no role", decides.
-        if (!hasNoRole(me) && !isOnboardingPending(me.id, "creator")) {
+        if (!hasNoRole(me) && !creatorOnboardingPending(me)) {
           navigateTo(router, homePathForUser(me));
+          return;
         }
+        setGuardDone(true);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) setGuardDone(true);
+      });
 
     setLocating(true);
     detectCurrentPlace()
@@ -277,8 +299,67 @@ export default function OnboardingPage() {
     if (userIdRef.current != null) clearOnboardingPending(userIdRef.current, "creator");
   };
 
+  const normalizeHandleInput = (value: string) =>
+    value.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
+
+  /**
+   * What is still missing on a step (null = the step is complete).
+   * "Next" only works once every field of the step is filled in.
+   */
+  const stepIssue = (step: number): string | null => {
+    if (step === 1) {
+      if (!location.trim()) return "Add your location.";
+      if (normalizeHandleInput(handle).length < 3) {
+        return "Choose a public handle with at least 3 characters (a-z, 0-9, _).";
+      }
+      if (handleStatus === "checking") return "Please wait while we verify your handle.";
+      if (handleStatus !== "available") {
+        return handleHint || "Choose a public handle that is available.";
+      }
+      if (bio.trim().length < 20) {
+        return "Add a short bio (at least 20 characters).";
+      }
+      if (!linkedin.trim() && !instagram.trim() && !community.trim() && !website.trim()) {
+        return "Add at least one LinkedIn, Instagram, community, or website link.";
+      }
+      return null;
+    }
+    if (step === 2) {
+      if (!skipRoleStep && !selectedRole) {
+        return "Choose Creator, Recruiter, or Both.";
+      }
+      if (selectedGoals.length < 1) return "Pick at least one goal.";
+      return null;
+    }
+    if (step === 3) {
+      if (jobPrefs.countries.length < 1) return "Select at least one country.";
+      if ((jobPrefs.opportunity_targeting?.industry ?? []).length < 1) {
+        return "Select at least one industry.";
+      }
+      if ((jobPrefs.opportunity_preferences?.skills ?? []).length < 1) {
+        return "Select at least one skill.";
+      }
+      if ((jobPrefs.opportunity_preferences?.experience ?? []).length < 1) {
+        return "Select at least one experience level.";
+      }
+      return null;
+    }
+    return null;
+  };
+
   const completeOnboarding = async () => {
     setSubmitError(null);
+
+    // Every step has to be complete before anything is saved.
+    for (const n of [1, 2, 3]) {
+      const issue = stepIssue(n);
+      if (issue) {
+        setSubmitError(issue);
+        setCurrentStep(n);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+    }
 
     if (selectedRole === "recruiter") {
       finishOnboarding();
@@ -286,41 +367,8 @@ export default function OnboardingPage() {
       return;
     }
 
-    const cleanHandle = handle.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
-    if (cleanHandle.length < 3) {
-      setSubmitError("Choose a handle with at least 3 characters (a-z, 0-9, _).");
-      return;
-    }
-    if (handleStatus === "checking") {
-      setSubmitError("Please wait while we verify your handle.");
-      return;
-    }
-    if (handleStatus === "taken" || handleStatus === "invalid") {
-      setSubmitError(
-        handleHint ||
-          "This handle is already taken. Choose another.",
-      );
-      checkHandleNow();
-      return;
-    }
-
-    if (bio.trim().length < 20) {
-      setSubmitError("Add a short bio (at least 20 characters) so admins can review your profile.");
-      return;
-    }
-
+    const cleanHandle = normalizeHandleInput(handle);
     const industries = jobPrefs.opportunity_targeting?.industry ?? [];
-    const experience = jobPrefs.opportunity_preferences?.experience ?? [];
-    if (
-      jobPrefs.countries.length < 1 &&
-      industries.length < 1 &&
-      experience.length < 1
-    ) {
-      setSubmitError(
-        "Set at least a country, industry, or experience level in preferences.",
-      );
-      return;
-    }
 
     const matchedNicheIds = nicheIdsFromIndustries(niches, industries);
 
@@ -330,18 +378,6 @@ export default function OnboardingPage() {
       community: community.trim() || undefined,
       website: website.trim() || undefined,
     };
-    if (
-      !social_links.linkedin &&
-      !social_links.instagram &&
-      !social_links.community &&
-      !social_links.website
-    ) {
-      setSubmitError(
-        "Add at least one LinkedIn, Instagram, community, or website link. We approve accounts manually.",
-      );
-      return;
-    }
-
     setSubmitting(true);
     try {
       const audienceCountries =
@@ -351,29 +387,45 @@ export default function OnboardingPage() {
             ? [countryCode]
             : undefined;
 
-      await createCreatorOnboarding({
-        handle: cleanHandle,
-        bio: bio.trim(),
-        social_links,
-        niche_ids: matchedNicheIds,
-        audience_countries: audienceCountries,
-        referral_code:
-          getReferralCode() ??
-          (typeof window !== "undefined"
-            ? new URLSearchParams(window.location.search).get("ref")?.toUpperCase()
-            : undefined) ??
-          undefined,
-      });
+      if (!profileSavedRef.current) {
+        await createCreatorOnboarding({
+          handle: cleanHandle,
+          bio: bio.trim(),
+          social_links,
+          niche_ids: matchedNicheIds,
+          audience_countries: audienceCountries,
+          location: location.trim() || undefined,
+          location_country_code: countryCode || undefined,
+          goals: selectedGoals
+            .map((title) => GOAL_IDS[title])
+            .filter((id): id is string => Boolean(id)),
+          referral_code:
+            getReferralCode() ??
+            (typeof window !== "undefined"
+              ? new URLSearchParams(window.location.search).get("ref")?.toUpperCase()
+              : undefined) ??
+            undefined,
+        });
+        profileSavedRef.current = true;
+      }
 
-      await updateCreatorJobPreferences({
-        niche_ids: matchedNicheIds,
-        countries: jobPrefs.countries,
-        prefer_remote: jobPrefs.remoteOnly,
-        job_types: jobPrefs.job_types,
-        opportunity_categories: jobPrefs.opportunity_categories,
-        opportunity_targeting: jobPrefs.opportunity_targeting,
-        opportunity_preferences: jobPrefs.opportunity_preferences,
-      });
+      try {
+        await updateCreatorJobPreferences({
+          niche_ids: matchedNicheIds,
+          countries: jobPrefs.countries,
+          prefer_remote: jobPrefs.remoteOnly,
+          job_types: jobPrefs.job_types,
+          opportunity_categories: jobPrefs.opportunity_categories,
+          opportunity_targeting: jobPrefs.opportunity_targeting,
+          opportunity_preferences: jobPrefs.opportunity_preferences,
+        });
+      } catch (err) {
+        // The profile above is already submitted, so the account may now be "under
+        // verification". That is the expected end of onboarding, not an error to show.
+        if (!(err instanceof ApiClientError && err.code === "ACCOUNT_PENDING_APPROVAL")) {
+          throw err;
+        }
+      }
 
       clearReferralCode();
       clearSignupRoleIntent();
@@ -398,37 +450,9 @@ export default function OnboardingPage() {
 
   const nextStep = () => {
     setSubmitError(null);
-    if (currentStep === 1) {
-      if (!fullName.trim()) {
-        setSubmitError("Please enter your full name to continue.");
-        return;
-      }
-      if (!location.trim()) {
-        setSubmitError("Please enter your location to continue.");
-        return;
-      }
-    }
-    if (currentStep === 2 && !selectedRole) {
-      setSubmitError("Please select Creator, Recruiter, or Both to continue.");
-      return;
-    }
-    if (currentStep === 3) {
-      const industries = jobPrefs.opportunity_targeting?.industry ?? [];
-      const experience = jobPrefs.opportunity_preferences?.experience ?? [];
-      if (
-        jobPrefs.countries.length < 1 &&
-        industries.length < 1 &&
-        experience.length < 1
-      ) {
-        setSubmitError(
-          "Set at least a country, industry, or experience level to continue.",
-        );
-        return;
-      }
-    }
-    if (skipRoleStep && currentStep === 1) {
-      setCurrentStep(3);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+    const issue = stepIssue(currentStep);
+    if (issue) {
+      setSubmitError(issue);
       return;
     }
     if (currentStep < steps.length) {
@@ -438,29 +462,30 @@ export default function OnboardingPage() {
   };
 
   const previousStep = () => {
-    if (skipRoleStep && currentStep === 3) {
-      setCurrentStep(1);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      return;
-    }
     if (currentStep > 1) {
       setCurrentStep((prev) => prev - 1);
-
-      window.scrollTo({
-        top: 0,
-        behavior: "smooth",
-      });
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
 
-  const visibleSteps = skipRoleStep
-    ? steps.filter((step) => step.number !== 2)
-    : steps;
-  const visibleIndex = Math.max(
-    visibleSteps.findIndex((step) => step.number === currentStep),
-    0,
+  // Creators skip the role picker, so step 2 is just their goals.
+  const visibleSteps: StepDef[] = steps.map((step) =>
+    step.number === 2 && skipRoleStep
+      ? {
+          ...step,
+          title: "Set your goals",
+          description: "Tell us what you want to find and share on Upclift.",
+        }
+      : step,
   );
-  const isLast = currentStep === 5;
+  const visibleIndex = Math.max(currentStep - 1, 0);
+  const isLast = currentStep === steps.length;
+  const displayName = fullName.trim();
+  const currentIssue = stepIssue(currentStep);
+  const handleBlocked = handleStatus === "taken" || handleStatus === "invalid";
+
+
+  if (!guardDone) return <CenteredCardSkeleton />;
 
   return (
     <OnboardingShell
@@ -469,34 +494,25 @@ export default function OnboardingPage() {
       intro="Get started by setting up your Upclift profile in a few quick steps."
       error={submitError}
       exitHref="/creator/dashboard"
-      exitLabel="Skip for now"
-      onExit={finishOnboarding}
+      hideExit
+      requireTerms={false}
       onBack={currentStep === 1 ? undefined : previousStep}
       onNext={isLast ? completeOnboarding : nextStep}
-      nextDisabled={
-        submitting ||
-        (isLast &&
-          (handleStatus === "taken" ||
-            handleStatus === "checking" ||
-            handleStatus === "invalid"))
-      }
+      hint={currentIssue ? `To continue: ${currentIssue}` : null}
+      nextDisabled={submitting || currentIssue !== null}
       nextLabel={submitting ? "Saving…" : "Save and continue"}
     >
       {currentStep === 1 && (
         <div className="space-y-5">
-          <div>
-            <label htmlFor="ob-name" className={authLabel}>Full name</label>
-            <input
-              id="ob-name"
-              type="text"
-              autoComplete="name"
-              value={fullName}
-              onChange={(event) => setFullName(event.target.value)}
-              placeholder="e.g. Aarav Sharma"
-              className={authField}
-              required
-            />
+          <div className="rounded-2xl border border-violet-100 bg-violet-50/60 px-5 py-4">
+            <h2 className="text-lg font-bold text-[#041b55]">
+              {displayName ? `Welcome, ${displayName} 👋` : "Welcome to Upclift 👋"}
+            </h2>
+            <p className="mt-1 text-[13px] text-slate-600">
+              Let&apos;s set up your public profile. It only takes a minute.
+            </p>
           </div>
+
           <div>
             <label htmlFor="ob-location" className={authLabel}>Location</label>
             <GooglePlacesLocationInput
@@ -527,103 +543,7 @@ export default function OnboardingPage() {
               </p>
             ) : null}
           </div>
-        </div>
-      )}
 
-      {currentStep === 2 && (
-        <div className="grid gap-3">
-          {roles.map((role) => {
-            const selected = selectedRole === role.id;
-            return (
-              <button
-                key={role.title}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => {
-                  setSelectedRole(role.id);
-                  setSubmitError(null);
-                }}
-                className={`flex items-center gap-4 rounded-xl border bg-white p-4 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 ${
-                  selected
-                    ? "border-violet-500 shadow-[inset_0_0_0_1px_rgba(11,95,208,0.5)]"
-                    : "border-slate-200 hover:border-violet-300"
-                }`}
-              >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-violet-50 text-xl">
-                  {role.icon}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-bold text-[#041b55]">{role.title}</span>
-                  <span className="mt-0.5 block text-[13px] text-slate-500">{role.description}</span>
-                </span>
-                <span
-                  aria-hidden="true"
-                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[11px] ${
-                    selected ? "border-violet-600 bg-violet-600 text-white" : "border-slate-300 text-transparent"
-                  }`}
-                >
-                  ✓
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {currentStep === 3 && (
-        <div className="space-y-4">
-          <p className="text-sm text-slate-500">
-            These preferences are saved to your creator profile and used for
-            campaigns and job matching. You can edit them anytime under Profile →
-            Preferences.
-          </p>
-          <JobPreferencesForm
-            embedded
-            initial={jobPrefs}
-            onChange={setJobPrefs}
-          />
-        </div>
-      )}
-
-      {currentStep === 4 && (
-        <div className="grid gap-3">
-          {goals.map((goal) => {
-            const selected = selectedGoals.includes(goal.title);
-            return (
-              <button
-                key={goal.title}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => toggleGoal(goal.title)}
-                className={`flex items-center gap-4 rounded-xl border bg-white p-4 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 ${
-                  selected
-                    ? "border-violet-500 shadow-[inset_0_0_0_1px_rgba(11,95,208,0.5)]"
-                    : "border-slate-200 hover:border-violet-300"
-                }`}
-              >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-violet-50 text-xl">
-                  {goal.icon}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-bold text-[#041b55]">{goal.title}</span>
-                  <span className="mt-0.5 block text-[13px] text-slate-500">{goal.description}</span>
-                </span>
-                <span
-                  aria-hidden="true"
-                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-[11px] ${
-                    selected ? "border-violet-600 bg-violet-600 text-white" : "border-slate-300 text-transparent"
-                  }`}
-                >
-                  ✓
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {currentStep === 5 && (
-        <div className="space-y-5">
           <div>
             <label htmlFor="ob-handle" className={authLabel}>Public handle</label>
             <input
@@ -639,15 +559,15 @@ export default function OnboardingPage() {
               onBlur={() => checkHandleNow()}
               placeholder="yourname"
               autoComplete="username"
-              aria-invalid={handleStatus === "taken" || handleStatus === "invalid"}
+              aria-invalid={handleBlocked}
               className={
-                handleStatus === "taken" || handleStatus === "invalid"
+                handleBlocked
                   ? `${authField} border-red-400 focus:border-red-400 focus:ring-red-500/10`
                   : authField
               }
             />
             <p className="mt-1.5 text-xs text-slate-500">
-              Your page: /p/{handle || "yourname"}
+              Your page: /profile/@{handle || "yourname"}
             </p>
             {handleHint && handleStatus !== "idle" ? (
               <p
@@ -676,10 +596,13 @@ export default function OnboardingPage() {
             />
           </div>
 
-          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[13px] text-amber-900">
-            <strong>Required:</strong> add at least one LinkedIn, Instagram, community, or
-            website link. We review and approve creator accounts manually.
-          </p>
+          <div className="border-t border-slate-200 pt-5">
+            <h2 className="text-lg font-bold text-[#041b55]">Your social links</h2>
+            <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[13px] text-amber-900">
+              <strong>Required:</strong> add at least one LinkedIn, Instagram, community, or
+              website link. We review and approve creator accounts manually.
+            </p>
+          </div>
 
           <div>
             <label htmlFor="ob-linkedin" className={authLabel}>LinkedIn</label>
@@ -725,6 +648,128 @@ export default function OnboardingPage() {
               className={authField}
             />
           </div>
+        </div>
+      )}
+
+      {currentStep === 2 && (
+        <div className="space-y-8">
+          {!skipRoleStep && (
+            <section aria-labelledby="ob-role-heading">
+              <div className="mb-3">
+                <h2 id="ob-role-heading" className="text-lg font-bold text-[#041b55]">
+                  How will you use Upclift?
+                </h2>
+                <p className="mt-0.5 text-[13px] text-slate-500">
+                  Pick the option that fits you best.
+                </p>
+              </div>
+              <div className="grid gap-3">
+                {roles.map((role) => {
+                  const selected = selectedRole === role.id;
+                  return (
+                    <button
+                      key={role.title}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => {
+                        setSelectedRole(role.id);
+                        setSubmitError(null);
+                      }}
+                      className={`flex items-center gap-4 rounded-xl border bg-white p-4 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 ${
+                        selected
+                          ? "border-violet-500 shadow-[inset_0_0_0_1px_rgba(11,95,208,0.5)]"
+                          : "border-slate-200 hover:border-violet-300"
+                      }`}
+                    >
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-violet-50 text-xl">
+                        {role.icon}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[15px] font-bold text-[#041b55]">{role.title}</span>
+                        <span className="mt-0.5 block text-[13px] text-slate-500">{role.description}</span>
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[11px] ${
+                          selected ? "border-violet-600 bg-violet-600 text-white" : "border-slate-300 text-transparent"
+                        }`}
+                      >
+                        ✓
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          <section
+            aria-labelledby="ob-goals-heading"
+            className={skipRoleStep ? undefined : "border-t border-slate-200 pt-7"}
+          >
+            <div className="mb-3 flex items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-violet-100 text-violet-600">
+                <Target size={18} aria-hidden="true" />
+              </span>
+              <div>
+                <h2 id="ob-goals-heading" className="text-lg font-bold text-[#041b55]">
+                  Set your goals
+                </h2>
+                <p className="mt-0.5 text-[13px] text-slate-500">
+                  Tell us what you want to find and share on Upclift. Pick one or more.
+                </p>
+              </div>
+            </div>
+            <div className="grid gap-3">
+              {goals.map((goal) => {
+                const selected = selectedGoals.includes(goal.title);
+                return (
+                  <button
+                    key={goal.title}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => toggleGoal(goal.title)}
+                    className={`flex items-center gap-4 rounded-xl border bg-white p-4 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 ${
+                      selected
+                        ? "border-violet-500 shadow-[inset_0_0_0_1px_rgba(11,95,208,0.5)]"
+                        : "border-slate-200 hover:border-violet-300"
+                    }`}
+                  >
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-violet-50 text-xl">
+                      {goal.icon}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15px] font-bold text-[#041b55]">{goal.title}</span>
+                      <span className="mt-0.5 block text-[13px] text-slate-500">{goal.description}</span>
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-[11px] ${
+                        selected ? "border-violet-600 bg-violet-600 text-white" : "border-slate-300 text-transparent"
+                      }`}
+                    >
+                      ✓
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {currentStep === 3 && (
+        <div className="space-y-4">
+          <p className="text-sm text-slate-500">
+            These preferences are saved to your creator profile and used for
+            campaigns and job matching. You can edit them anytime under Profile →
+            Preferences.
+          </p>
+          <JobPreferencesForm
+            embedded
+            initial={jobPrefs}
+            onChange={setJobPrefs}
+          />
         </div>
       )}
     </OnboardingShell>

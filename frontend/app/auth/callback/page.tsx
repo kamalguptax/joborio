@@ -10,6 +10,7 @@ import {
   setAuthToken,
 } from "@/lib/auth/session";
 import { cacheUser } from "@/lib/auth/userCache";
+import { markOnboardingPending } from "@/lib/auth/onboardingFlag";
 import {
   homePathForRole,
   homePathForUser,
@@ -83,6 +84,10 @@ function AuthCallbackInner() {
         }
         rememberPublicCode(user);
         cacheUser(user, getAuthToken());
+        // Brand-new publisher created by Google / LinkedIn signup: finish onboarding first.
+        if (loginRole === "publisher" && params.get("new") === "1") {
+          markOnboardingPending(user.id, "publisher");
+        }
         // Same role-based routing as the email login form
         // (admin / publisher / network / brand / creator / onboarding).
         navigateTo(

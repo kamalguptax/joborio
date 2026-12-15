@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import MathCaptcha from "@/components/auth/MathCaptcha";
+import AuthDivider from "@/components/auth/AuthDivider";
+import SocialAuthButtons from "@/components/auth/SocialAuthButtons";
 import PasswordInput from "@/components/auth/PasswordInput";
 import {
   authAlertError,
@@ -18,8 +20,6 @@ import {
   checkPublisherUsername,
   registerPublisher,
 } from "@/lib/api/publisherAuth";
-import { rememberPublicCode, setAuthToken } from "@/lib/auth/session";
-import { markOnboardingPending } from "@/lib/auth/onboardingFlag";
 import { useEmailAvailability } from "@/components/auth/useEmailAvailability";
 import { emailProblem } from "@/lib/validation";
 
@@ -275,10 +275,12 @@ export default function PublisherRegisterForm() {
         captcha_id: captcha.captcha_id,
         captcha_answer: captcha.captcha_answer,
       });
-      setAuthToken(data.token);
-      rememberPublicCode(data.user);
-      markOnboardingPending(data.user.id, "publisher");
-      router.push("/publisher/onboarding");
+      // Same as creators: enter the emailed code first, then onboarding.
+      sessionStorage.setItem("upclift_publisher_verify_email", data.email);
+      // The Terms checkbox on this form is the acceptance (recorded after verification).
+      sessionStorage.setItem("upclift_publisher_terms_accepted", "1");
+      if (data.debug_otp) sessionStorage.setItem("upclift_publisher_debug_otp", data.debug_otp);
+      router.push(`/publisher/verify?email=${encodeURIComponent(data.email)}`);
     } catch (err) {
       if (err instanceof ApiClientError) {
         const fieldErrs = fieldErrorsFromApi(err);
@@ -299,6 +301,10 @@ export default function PublisherRegisterForm() {
   }
 
   return (
+    <>
+    <SocialAuthButtons intent="login" role="publisher" signupAs="publisher" />
+     <AuthDivider label="or create an account with email" />
+
     <form className="space-y-5" onSubmit={onSubmit} noValidate>
       {formError ? (
         <p className={authAlertError}>{formError}</p>
@@ -489,5 +495,6 @@ export default function PublisherRegisterForm() {
         </Link>
       </p>
     </form>
+    </>
   );
 }

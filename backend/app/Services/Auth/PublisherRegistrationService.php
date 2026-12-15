@@ -55,13 +55,13 @@ class PublisherRegistrationService
         $allowedJobs = ['full_time', 'part_time', 'remote', 'internship', 'fresher'];
         $jobPrefs = array_values(array_intersect($jobPrefs, $allowedJobs));
 
-        return DB::transaction(function () use ($data, $username, $country, $networkType, $integration, $nicheIds, $jobPrefs) {
+        $user = DB::transaction(function () use ($data, $username, $country, $networkType, $integration, $nicheIds, $jobPrefs) {
             $user = User::create([
                 'name' => trim((string) $data['full_name']),
                 'email' => strtolower(trim((string) $data['email'])),
                 'password' => Hash::make($data['password']),
                 'is_active' => true,
-                'email_verified_at' => now(),
+                'email_verified_at' => null,
             ]);
 
             $user->assignRole('publisher');
@@ -77,6 +77,68 @@ class PublisherRegistrationService
                 'integration_preference' => $integration,
                 'niche_ids' => $nicheIds,
                 'job_preferences' => $jobPrefs,
+                'status' => Publisher::STATUS_SUBMITTED,
+                'email_verified_at' => null,
+            ]);
+
+            PublisherUser::create([
+                'publisher_id' => $publisher->id,
+                'user_id' => $user->id,
+                'role' => 'owner',
+                'is_active' => true,
+            ]);
+
+            return $user;
+        });
+
+        // No token yet: the email must be verified (6-digit code) before onboarding.
+        $otp = app(BrandRegistrationService::class)->issueOtp($user);
+
+        return ['email' => $user->email, 'otp_sent' => $otp['sent'], 'debug_otp' => $otp['debug_otp']];
+    }
+
+    /**
+     * Publisher account created from Google / LinkedIn (no password form, no captcha).
+     * Same shape as register(): publisher role, owner membership, "under review" status.
+     * Username is derived from the email and made unique; the publisher can keep it.
+     * Signing up through the publisher page counts as accepting the Terms.
+     */
+    public function registerFromSocial(string $name, string $email): User
+    {
+        $email = strtolower(trim($email));
+        $name = trim($name) !== '' ? trim($name) : Str::before($email, '@');
+
+        $base = substr((string) preg_replace('/[^a-z0-9_]/', '', Str::lower(Str::before($email, '@'))), 0, 24);
+        if (strlen($base) < 3) {
+            $base = 'pub'.$base;
+        }
+        $username = $base;
+        while (Publisher::query()->where('username', $username)->exists()) {
+            $username = $base.random_int(100, 99999);
+        }
+
+        return DB::transaction(function () use ($name, $email, $username) {
+            $user = User::create([
+                'name' => $name,
+                'email' => $email,
+                'password' => Hash::make(Str::password(32)),
+                'is_active' => true,
+                'email_verified_at' => now(),
+            ]);
+
+            if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'terms_accepted_at')) {
+                $user->forceFill(['terms_accepted_at' => now()])->save();
+            }
+
+            $user->assignRole('publisher');
+
+            $publisher = Publisher::create([
+                'code' => $this->uniqueCode(),
+                'username' => $username,
+                'display_name' => $name,
+                'integration_preference' => 'dashboard',
+                'niche_ids' => [],
+                'job_preferences' => [],
                 'status' => Publisher::STATUS_EMAIL_VERIFIED,
                 'email_verified_at' => now(),
             ]);
@@ -88,16 +150,9 @@ class PublisherRegistrationService
                 'is_active' => true,
             ]);
 
-            $token = $user->createToken('api')->plainTextToken;
-
-            // Queued until after the response (and the DB commit), so mail trouble never blocks signup.
             app(AccountApprovalNotifier::class)->welcome($user, 'publisher');
 
-            return [
-                'user' => $user->load('roles'),
-                'publisher' => $publisher,
-                'token' => $token,
-            ];
+            return $user->load('roles');
         });
     }
 

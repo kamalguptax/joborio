@@ -3,8 +3,15 @@
 namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AttributionEvent;
+use App\Models\Creator;
+use App\Models\EarningLedger;
 use App\Models\Employer;
+use App\Models\PostPromoteSubmission;
+use App\Models\PpaApplication;
+use App\Models\PprRegistration;
 use App\Models\Program;
+use App\Models\PublisherCampaignAssignment;
 use App\Models\User;
 use App\Services\Programs\ProgramService;
 use App\Support\ApiResponse;
@@ -23,7 +30,7 @@ class ProgramController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = Program::query()
-            ->with(['employer', 'listing'])
+            ->with(['employer.user:id,avatar_path', 'listing'])
             ->latest();
 
         if (
@@ -83,6 +90,25 @@ class ProgramController extends Controller
             });
         }
 
+        // Country filter: a 2-letter code, or ALL for worldwide campaigns (no country set).
+        if ($country = strtoupper(trim((string) $request->input('country', '')))) {
+            if ($country === 'ALL') {
+                $worldwideIds = Program::query()
+                    ->get(['id', 'target_countries'])
+                    ->filter(fn ($p) => collect($p->target_countries ?? [])->filter()->isEmpty())
+                    ->pluck('id');
+                $query->whereIn('id', $worldwideIds);
+            } elseif (preg_match('/^[A-Z]{2}$/', $country)) {
+                $query->whereJsonContains('target_countries', $country);
+            }
+        }
+
+        if ($status = strtolower(trim((string) $request->input('status', '')))) {
+            if (preg_match('/^[a-z_]{3,32}$/', $status)) {
+                $query->where('status', $status);
+            }
+        }
+
         $items = $query->paginate(50);
 
         return $this->success($items->items(), 200, [
@@ -90,6 +116,86 @@ class ProgramController extends Controller
             'last_page' => $items->lastPage(),
             'total' => $items->total(),
             'promotion_types' => CampaignTypes::LABELS,
+        ]);
+    }
+
+    /**
+     * Which campaigns run in which country. A campaign with no target country is
+     * worldwide (code ALL). Counts cover every campaign, not just one page.
+     */
+    public function countrySummary(): JsonResponse
+    {
+        $columns = ['id', 'employer_id', 'title', 'status', 'pricing_model', 'target_countries',
+            'budget_total_usd', 'budget_spent_usd'];
+        foreach (['promotion_type'] as $optional) {
+            if (Schema::hasColumn('programs', $optional)) {
+                $columns[] = $optional;
+            }
+        }
+
+        $programs = Program::query()
+            ->with(['employer:id,company_name,trading_name'])
+            ->get($columns);
+
+        $map = [];
+        foreach ($programs as $p) {
+            $codes = collect($p->target_countries ?? [])
+                ->filter()
+                ->map(fn ($c) => strtoupper(trim((string) $c)))
+                ->unique()
+                ->values();
+            if ($codes->isEmpty()) {
+                $codes = collect(['ALL']);
+            }
+
+            $status = (string) $p->status;
+            foreach ($codes as $code) {
+                $map[$code] ??= [
+                    'code' => $code,
+                    'total' => 0,
+                    'running' => 0,
+                    'paused' => 0,
+                    'other' => 0,
+                    'budget_total_usd' => 0.0,
+                    'budget_spent_usd' => 0.0,
+                    'campaigns' => [],
+                ];
+                $map[$code]['total']++;
+                if ($status === 'active') {
+                    $map[$code]['running']++;
+                } elseif ($status === 'paused') {
+                    $map[$code]['paused']++;
+                } else {
+                    $map[$code]['other']++;
+                }
+                $map[$code]['budget_total_usd'] += (float) $p->budget_total_usd;
+                $map[$code]['budget_spent_usd'] += (float) $p->budget_spent_usd;
+                $map[$code]['campaigns'][] = [
+                    'id' => $p->id,
+                    'title' => $p->title,
+                    'status' => $status,
+                    'pricing_model' => $p->pricing_model,
+                    'brand' => $p->employer?->trading_name ?: $p->employer?->company_name,
+                ];
+            }
+        }
+
+        $countries = collect($map)->map(function (array $c) {
+            // Running campaigns first, then the rest; cap the list to keep the payload small.
+            usort($c['campaigns'], fn ($a, $b) => ($b['status'] === 'active') <=> ($a['status'] === 'active'));
+            $c['campaigns'] = array_slice($c['campaigns'], 0, 60);
+            $c['budget_total_usd'] = round($c['budget_total_usd'], 2);
+            $c['budget_spent_usd'] = round($c['budget_spent_usd'], 2);
+
+            return $c;
+        })->sort(function (array $a, array $b) {
+            return [$b['running'], $b['total']] <=> [$a['running'], $a['total']];
+        })->values();
+
+        return $this->success([
+            'countries' => $countries,
+            'running_total' => $programs->where('status', 'active')->count(),
+            'campaigns_total' => $programs->count(),
         ]);
     }
 
@@ -186,8 +292,149 @@ class ProgramController extends Controller
     public function show(Program $program): JsonResponse
     {
         return $this->success([
-            'program' => $program->load(['listing', 'employer']),
+            'program' => $program->load(['listing', 'employer.user:id,avatar_path']),
+            'stats' => $this->campaignStats($program),
         ]);
+    }
+
+    /**
+     * Numbers for the campaign detail drawer: who joined, traffic, results and money.
+     * Every block is optional - a failing query must never stop the drawer from opening.
+     *
+     * @return array<string, mixed>
+     */
+    private function campaignStats(Program $program): array
+    {
+        $stats = [
+            'creators_joined' => 0,
+            'publishers_assigned' => 0,
+            'communities_assigned' => 0,
+            'events' => [],
+            'registrations' => [],
+            'applications' => [],
+            'post_promote' => [],
+            'earnings' => null,
+            'top_creators' => [],
+        ];
+
+        $guard = function (callable $fn) {
+            try {
+                $fn();
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        };
+
+        $guard(function () use ($program, &$stats) {
+            $stats['creators_joined'] = $program->creators()->wherePivot('status', 'active')->count();
+        });
+
+        $guard(function () use ($program, &$stats) {
+            $rows = PublisherCampaignAssignment::query()
+                ->where('program_id', $program->id)
+                ->where('status', 'active')
+                ->get(['publisher_id', 'community_id']);
+            $stats['publishers_assigned'] = $rows->pluck('publisher_id')->filter()->unique()->count();
+            $stats['communities_assigned'] = $rows->pluck('community_id')->filter()->unique()->count();
+        });
+
+        $listingId = $program->listing_id;
+
+        if ($listingId) {
+            $guard(function () use ($listingId, &$stats) {
+                $stats['events'] = AttributionEvent::query()
+                    ->where('listing_id', $listingId)
+                    ->selectRaw("event_type, COUNT(*) as total, SUM(CASE WHEN is_counted = 1 THEN 1 ELSE 0 END) as counted, SUM(CASE WHEN fraud_status <> 'clean' THEN 1 ELSE 0 END) as flagged")
+                    ->groupBy('event_type')
+                    ->get()
+                    ->map(fn ($r) => [
+                        'type' => (string) $r->event_type,
+                        'total' => (int) $r->total,
+                        'counted' => (int) $r->counted,
+                        'flagged' => (int) $r->flagged,
+                    ])
+                    ->values()
+                    ->all();
+            });
+
+            $guard(function () use ($listingId, &$stats) {
+                $stats['registrations'] = PprRegistration::query()
+                    ->where('listing_id', $listingId)
+                    ->selectRaw('status, COUNT(*) as c')
+                    ->groupBy('status')
+                    ->pluck('c', 'status')
+                    ->map(fn ($c) => (int) $c)
+                    ->all();
+            });
+
+            $guard(function () use ($listingId, &$stats) {
+                $ledger = EarningLedger::query()
+                    ->join('attribution_events', 'attribution_events.id', '=', 'earning_ledgers.attribution_event_id')
+                    ->where('attribution_events.listing_id', $listingId);
+
+                $row = (clone $ledger)
+                    ->selectRaw('COUNT(earning_ledgers.id) as earning_count')
+                    ->selectRaw('COALESCE(SUM(earning_ledgers.gross_usd), 0) as gross_usd')
+                    ->selectRaw('COALESCE(SUM(earning_ledgers.platform_fee_usd), 0) as platform_fee_usd')
+                    ->selectRaw('COALESCE(SUM(earning_ledgers.net_usd), 0) as net_usd')
+                    ->selectRaw("COALESCE(SUM(CASE WHEN earning_ledgers.state = 'pending' THEN earning_ledgers.net_usd ELSE 0 END), 0) as pending_usd")
+                    ->selectRaw("COALESCE(SUM(CASE WHEN earning_ledgers.state = 'approved' THEN earning_ledgers.net_usd ELSE 0 END), 0) as approved_usd")
+                    ->selectRaw("COALESCE(SUM(CASE WHEN earning_ledgers.state = 'payable' THEN earning_ledgers.net_usd ELSE 0 END), 0) as payable_usd")
+                    ->selectRaw("COALESCE(SUM(CASE WHEN earning_ledgers.state = 'paid' THEN earning_ledgers.net_usd ELSE 0 END), 0) as paid_usd")
+                    ->first();
+
+                $stats['earnings'] = [
+                    'count' => (int) ($row->earning_count ?? 0),
+                    'gross_usd' => round((float) ($row->gross_usd ?? 0), 4),
+                    'platform_fee_usd' => round((float) ($row->platform_fee_usd ?? 0), 4),
+                    'net_usd' => round((float) ($row->net_usd ?? 0), 4),
+                    'pending_usd' => round((float) ($row->pending_usd ?? 0), 4),
+                    'approved_usd' => round((float) ($row->approved_usd ?? 0), 4),
+                    'payable_usd' => round((float) ($row->payable_usd ?? 0), 4),
+                    'paid_usd' => round((float) ($row->paid_usd ?? 0), 4),
+                ];
+
+                $top = (clone $ledger)
+                    ->selectRaw('earning_ledgers.creator_id as creator_id')
+                    ->selectRaw('COUNT(earning_ledgers.id) as results')
+                    ->selectRaw('COALESCE(SUM(earning_ledgers.net_usd), 0) as net_usd')
+                    ->groupBy('earning_ledgers.creator_id')
+                    ->orderByDesc('net_usd')
+                    ->limit(5)
+                    ->get();
+                $handles = Creator::query()
+                    ->whereIn('id', $top->pluck('creator_id')->all())
+                    ->pluck('handle', 'id');
+                $stats['top_creators'] = $top->map(fn ($r) => [
+                    'creator_id' => (int) $r->creator_id,
+                    'handle' => (string) ($handles[$r->creator_id] ?? ('#'.$r->creator_id)),
+                    'results' => (int) $r->results,
+                    'net_usd' => round((float) $r->net_usd, 4),
+                ])->values()->all();
+            });
+        }
+
+        $guard(function () use ($program, &$stats) {
+            $stats['applications'] = PpaApplication::query()
+                ->where('program_id', $program->id)
+                ->selectRaw('status, COUNT(*) as c')
+                ->groupBy('status')
+                ->pluck('c', 'status')
+                ->map(fn ($c) => (int) $c)
+                ->all();
+        });
+
+        $guard(function () use ($program, &$stats) {
+            $stats['post_promote'] = PostPromoteSubmission::query()
+                ->where('program_id', $program->id)
+                ->selectRaw('status, COUNT(*) as c')
+                ->groupBy('status')
+                ->pluck('c', 'status')
+                ->map(fn ($c) => (int) $c)
+                ->all();
+        });
+
+        return $stats;
     }
 
     public function update(Request $request, Program $program): JsonResponse

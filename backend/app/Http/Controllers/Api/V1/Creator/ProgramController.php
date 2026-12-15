@@ -25,7 +25,7 @@ class ProgramController extends Controller
         $available = $this->programs->availableFor($creator);
         $joined = $creator->programs()
             ->wherePivot('status', 'active')
-            ->with(['listing', 'employer'])
+            ->with(CreatorProgramService::relations())
             ->get();
         $campaigns = $available->concat($joined)->unique('id')->values();
         $joinedIds = $joined->pluck('id');

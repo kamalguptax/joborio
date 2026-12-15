@@ -536,7 +536,7 @@ export default function DashboardShell({
         </div>
       </aside>
 
-      <div className="min-w-0 overflow-x-hidden bg-[radial-gradient(55%_38%_at_100%_0%,rgba(11,95,208,0.07),transparent_65%)]">
+      <div className="min-w-0 overflow-x-clip bg-[radial-gradient(55%_38%_at_100%_0%,rgba(11,95,208,0.07),transparent_65%)]">
         {/* Mobile top bar */}
         <div className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur lg:hidden">
           <div className="flex items-center justify-between gap-3 px-4 py-3">

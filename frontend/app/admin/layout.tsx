@@ -68,10 +68,10 @@ export default function AdminLayout({
 
   if (!ok) {
     return (
-      <div className="admin-console flex min-h-svh items-center justify-center bg-[#04080d]">
+      <div className="admin-console flex min-h-svh items-center justify-center bg-[#0e0d15]">
         <div className="text-center">
-          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-[#24303f] border-t-[#2a7de1]" />
-          <p className="mt-4 text-sm text-[#7b8899]">Verifying admin access…</p>
+          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-[#34324a] border-t-[#6664a8]" />
+          <p className="mt-4 text-sm text-[#8e8ca3]">Verifying admin access…</p>
         </div>
       </div>
     );

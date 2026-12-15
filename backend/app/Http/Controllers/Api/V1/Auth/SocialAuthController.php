@@ -19,6 +19,9 @@ class SocialAuthController extends Controller
     /** Prefix of the OAuth `state` value that carries the login page used. */
     private const STATE_PREFIX = 'login_as:';
 
+    /** OAuth `state` value sent by the publisher signup page. */
+    private const SIGNUP_PUBLISHER_STATE = 'signup_as:publisher';
+
     public function __construct(
         private SocialAuthService $socialAuth,
         private LoginRoleGuard $roles,
@@ -58,7 +61,10 @@ class SocialAuthController extends Controller
         // callback can refuse accounts of any other type. The role travels in the
         // OAuth `state` (this flow is stateless, so state is not used for CSRF).
         $loginAs = LoginRoleGuard::normalize($request->query('login_as'));
-        if ($loginAs !== null) {
+        if ($request->query('signup_as') === 'publisher') {
+            // /publisher/register: a new Google / LinkedIn user becomes a publisher.
+            $socialite = $socialite->with(['state' => self::SIGNUP_PUBLISHER_STATE]);
+        } elseif ($loginAs !== null) {
             $socialite = $socialite->with(['state' => self::STATE_PREFIX.$loginAs]);
         }
 
@@ -74,12 +80,18 @@ class SocialAuthController extends Controller
         try {
             $driver = $this->socialAuth->driverName($provider);
             $socialUser = Socialite::driver($driver)->stateless()->user();
-            $user = $this->socialAuth->findOrCreateUser($provider, $socialUser);
-
             $state = (string) $request->query('state', '');
-            $loginAs = str_starts_with($state, self::STATE_PREFIX)
-                ? LoginRoleGuard::normalize(substr($state, strlen(self::STATE_PREFIX)))
-                : null;
+            $isNew = false;
+
+            if ($state === self::SIGNUP_PUBLISHER_STATE) {
+                [$user, $isNew] = $this->socialAuth->findOrCreatePublisherUser($provider, $socialUser);
+                $loginAs = LoginRoleGuard::PUBLISHER;
+            } else {
+                $user = $this->socialAuth->findOrCreateUser($provider, $socialUser);
+                $loginAs = str_starts_with($state, self::STATE_PREFIX)
+                    ? LoginRoleGuard::normalize(substr($state, strlen(self::STATE_PREFIX)))
+                    : null;
+            }
             if ($loginAs !== null && ! $this->roles->allows($user, $loginAs)) {
                 $mismatch = $this->roles->mismatch($user, $loginAs);
 
@@ -97,7 +109,7 @@ class SocialAuthController extends Controller
             return $this->redirectToFrontend(error: 'oauth_failed', message: $e->getMessage());
         }
 
-        return $this->redirectToFrontend(token: $token, provider: $provider);
+        return $this->redirectToFrontend(token: $token, provider: $provider, isNew: $isNew);
     }
 
     private function isSupported(string $provider): bool
@@ -114,7 +126,7 @@ class SocialAuthController extends Controller
         };
     }
 
-    private function redirectToFrontend(?string $token = null, ?string $provider = null, ?string $error = null, ?string $message = null, ?string $useLoginPath = null): RedirectResponse
+    private function redirectToFrontend(?string $token = null, ?string $provider = null, ?string $error = null, ?string $message = null, ?string $useLoginPath = null, bool $isNew = false): RedirectResponse
     {
         $base = rtrim((string) config('upclift.frontend_url', 'https://upclift.com'), '/');
         $localFrontend = (bool) preg_match('/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/i', $base);
@@ -136,6 +148,8 @@ class SocialAuthController extends Controller
             'error' => $error,
             'message' => $message,
             'use_login_path' => $useLoginPath,
+            // A publisher account was just created: the frontend starts its onboarding.
+            'new' => $isNew ? '1' : null,
         ]);
 
         return redirect()->away($base.$path.'?'.http_build_query($query));

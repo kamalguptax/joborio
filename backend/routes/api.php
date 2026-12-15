@@ -12,8 +12,10 @@ use App\Http\Controllers\Api\V1\Admin\AdminTrackedWebsiteController;
 use App\Http\Controllers\Api\V1\Admin\AdminBlogController;
 use App\Http\Controllers\Api\V1\Admin\AdminBlogCategoryController;
 use App\Http\Controllers\Api\V1\Admin\AdminBrandController;
+use App\Http\Controllers\Api\V1\Admin\AdminCampaignMediaController;
 use App\Http\Controllers\Api\V1\Admin\AdminUserController;
 use App\Http\Controllers\Api\V1\Admin\FraudQueueController;
+use App\Http\Controllers\Api\V1\Admin\RiskAccountsController;
 use App\Http\Controllers\Api\V1\Admin\PayoutController;
 use App\Http\Controllers\Api\V1\Admin\WithdrawalController as AdminWithdrawalController;
 use App\Http\Controllers\Api\V1\Admin\CampaignEarningsController;
@@ -86,6 +88,7 @@ use App\Http\Controllers\Api\V1\Public\CreatorPageController;
 use App\Http\Controllers\Api\V1\Public\JobMasterController;
 use App\Http\Controllers\Api\V1\Public\JobrapidoSyndicationController;
 use App\Http\Controllers\Api\V1\Admin\AdminGeoController;
+use App\Http\Controllers\Api\V1\Admin\AdminClickGeoController;
 use App\Http\Controllers\Api\V1\Admin\PlatformSettingsController;
 use App\Http\Controllers\Api\V1\Public\ListingController;
 use App\Http\Controllers\Api\V1\Public\MapsController;
@@ -113,7 +116,7 @@ Route::prefix('v1')->group(function () {
     Route::get('/media/covers/{id}/{user?}', [\App\Http\Controllers\Api\V1\Public\MediaController::class, 'cover'])
         ->where(['id' => '[a-z0-9_-]+', 'user' => '[0-9]+']);
     Route::get('/media/{path}', [\App\Http\Controllers\Api\V1\Public\MediaController::class, 'file'])
-        ->where('path', '(avatars|covers)/.+');
+        ->where('path', '(avatars|covers|brands|creatives)/.+');
     Route::get('/job-masters/filters', [JobMasterController::class, 'filters']);
     Route::get('/listings', [ListingController::class, 'index']);
     Route::get('/listings/map-points', [MapsController::class, 'listingPoints']);
@@ -128,7 +131,7 @@ Route::prefix('v1')->group(function () {
     Route::post('/syndication/vigyapanam/refresh', [JobrapidoSyndicationController::class, 'refresh']);
     Route::get('/public/creators', [CreatorPageController::class, 'index']);
     Route::get('/public/creators/{handle}', [CreatorPageController::class, 'show'])
-        ->where('handle', '[A-Za-z0-9_\\-]+');
+        ->where('handle', '@?[A-Za-z0-9_\\-]+');
     Route::get('/public/leaderboard', [LeaderboardController::class, 'index']);
     Route::get('/public/home-highlights', [HomeHighlightsController::class, 'index']);
 
@@ -173,8 +176,10 @@ Route::prefix('v1')->group(function () {
     Route::post('/auth/publisher/register', [PublisherAuthController::class, 'register']);
     Route::post('/auth/publisher/login', [PublisherAuthController::class, 'login']);
     Route::get('/auth/publisher/check-username', [PublisherAuthController::class, 'checkUsername']);
-    Route::post('/auth/email/verify-otp', [BrandAuthController::class, 'verifyOtp']);
-    Route::post('/auth/email/resend-otp', [BrandAuthController::class, 'resendOtp']);
+    Route::post('/auth/email/verify-otp', [BrandAuthController::class, 'verifyOtp'])
+        ->middleware('throttle:10,1');
+    Route::post('/auth/email/resend-otp', [BrandAuthController::class, 'resendOtp'])
+        ->middleware('throttle:5,1');
     Route::post('/auth/forgot-password', [BrandAuthController::class, 'forgotPassword']);
     Route::post('/auth/reset-password', [BrandAuthController::class, 'resetPassword']);
 
@@ -210,6 +215,10 @@ Route::prefix('v1')->group(function () {
             ->middleware('throttle:30,1');
         Route::post('/creator/onboarding', [OnboardingController::class, 'store']);
         Route::put('/creator/onboarding', [OnboardingController::class, 'update']);
+        // Last onboarding step saves job preferences AFTER the profile is submitted (account is then
+        // "pending"), so these two must stay reachable for unverified creators.
+        Route::get('/creator/job-preferences', [CreatorJobPreferenceController::class, 'show']);
+        Route::put('/creator/job-preferences', [CreatorJobPreferenceController::class, 'update']);
         Route::get('/creator/notifications', [NotificationController::class, 'index']);
         Route::post('/creator/notifications/read-all', [NotificationController::class, 'markAllRead']);
         Route::post('/creator/notifications/{userNotification}/read', [NotificationController::class, 'markRead']);
@@ -236,8 +245,6 @@ Route::prefix('v1')->group(function () {
             Route::get('/creator/payout-account', [PayoutMethodController::class, 'show']);
             Route::put('/creator/payout-account', [PayoutMethodController::class, 'update']);
             Route::put('/creator/payout-method', [PayoutMethodController::class, 'update']);
-            Route::get('/creator/job-preferences', [CreatorJobPreferenceController::class, 'show']);
-            Route::put('/creator/job-preferences', [CreatorJobPreferenceController::class, 'update']);
             Route::get('/creator/preferred-jobs', [CreatorJobPreferenceController::class, 'preferredJobs']);
             Route::get('/creator/listings', [CreatorListingController::class, 'index']);
             Route::patch('/creator/listings/{listing}', [CreatorListingController::class, 'update']);
@@ -324,6 +331,7 @@ Route::prefix('v1')->group(function () {
             Route::put('/integrations/preference', [PublisherIntegrationController::class, 'updatePreference']);
             Route::get('/settings', [PublisherSettingsController::class, 'show']);
             Route::put('/settings/profile', [PublisherSettingsController::class, 'updateProfile']);
+            Route::post('/settings/onboarding/complete', [PublisherSettingsController::class, 'completeOnboarding']);
             Route::get('/preferred-jobs', [PublisherSettingsController::class, 'preferredJobs']);
             Route::post('/settings/password/otp', [PublisherSettingsController::class, 'sendPasswordOtp'])
                 ->middleware('throttle:6,1');
@@ -380,12 +388,18 @@ Route::prefix('v1')->group(function () {
             Route::get('/users', [AdminUserController::class, 'index']);
             Route::post('/users/bulk-approve', [AdminUserController::class, 'bulkApprove']);
             Route::get('/users/{user}', [AdminUserController::class, 'show']);
+            Route::get('/users/{user}/publisher-records', [AdminUserController::class, 'publisherRecords']);
+            Route::get('/users/{user}/click-countries', [AdminClickGeoController::class, 'forUser']);
             Route::patch('/users/{user}', [AdminUserController::class, 'update']);
+            Route::post('/users/{user}/final-warning', [AdminUserController::class, 'finalWarning']);
             Route::delete('/users/{user}', [AdminUserController::class, 'destroy']);
             Route::get('/brands', [AdminBrandController::class, 'index']);
             Route::post('/brands', [AdminBrandController::class, 'store']);
             Route::get('/brands/{employer}', [AdminBrandController::class, 'show']);
+            Route::patch('/brands/{employer}', [AdminBrandController::class, 'update']);
             Route::post('/brands/{employer}/wallet/credit', [AdminBrandController::class, 'creditWallet']);
+            Route::post('/brands/{employer}/logo', [AdminCampaignMediaController::class, 'uploadBrandLogo']);
+            Route::delete('/brands/{employer}/logo', [AdminCampaignMediaController::class, 'removeBrandLogo']);
             Route::get('/blog/categories', [AdminBlogCategoryController::class, 'index']);
             Route::post('/blog/categories', [AdminBlogCategoryController::class, 'store']);
             Route::patch('/blog/categories/{blogCategory}', [AdminBlogCategoryController::class, 'update']);
@@ -398,6 +412,8 @@ Route::prefix('v1')->group(function () {
             Route::delete('/blog/posts/{blogPost}', [AdminBlogController::class, 'destroy']);
             Route::get('/activity', [AdminActivityController::class, 'index']);
             Route::get('/geo/traffic-map', [AdminGeoController::class, 'trafficMap']);
+            Route::get('/geo/clicks-by-country', [AdminClickGeoController::class, 'byCountry']);
+            Route::get('/geo/clicks-by-user', [AdminClickGeoController::class, 'byUser']);
             Route::get('/platform-settings', [PlatformSettingsController::class, 'show']);
             Route::put('/platform-settings', [PlatformSettingsController::class, 'update']);
             Route::get('/tracked-websites', [AdminTrackedWebsiteController::class, 'index']);
@@ -421,6 +437,7 @@ Route::prefix('v1')->group(function () {
             Route::put('/listings/{listing}', [AdminListingController::class, 'update']);
             Route::delete('/listings/{listing}', [AdminListingController::class, 'destroy']);
             Route::post('/listings/ingest', [AdminListingController::class, 'ingestNow']);
+            Route::get('/risk-accounts', [RiskAccountsController::class, 'index']);
             Route::get('/fraud-queue', [FraudQueueController::class, 'index']);
             Route::post('/fraud-queue/{fraudReview}/resolve', [FraudQueueController::class, 'resolve']);
             Route::get('/disputes', [AdminDisputeController::class, 'index']);
@@ -444,10 +461,13 @@ Route::prefix('v1')->group(function () {
             Route::post('/withdrawals/{withdrawal}/pay', [AdminWithdrawalController::class, 'pay']);
             Route::get('/withdrawals/{withdrawal}/evidence', [AdminWithdrawalController::class, 'evidence']);
             Route::get('/programs', [AdminProgramController::class, 'index']);
+            Route::get('/programs/countries', [AdminProgramController::class, 'countrySummary']);
             Route::post('/programs', [AdminProgramController::class, 'store']);
             Route::get('/programs/{program}', [AdminProgramController::class, 'show']);
             Route::put('/programs/{program}', [AdminProgramController::class, 'update']);
             Route::get('/programs/{program}/leads/export', [AdminProgramController::class, 'exportLeads']);
+            Route::post('/programs/{program}/creative', [AdminCampaignMediaController::class, 'uploadCreative']);
+            Route::delete('/programs/{program}/creative', [AdminCampaignMediaController::class, 'removeCreative']);
             Route::post('/programs/{program}/activate', [AdminProgramController::class, 'activate']);
             Route::post('/programs/{program}/pause', [AdminProgramController::class, 'pause']);
             Route::get('/campaign-earnings', [CampaignEarningsController::class, 'index']);
@@ -455,6 +475,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/campaign-earnings/push-wallet', [CampaignEarningsController::class, 'pushToWallet']);
             Route::get('/ledger', [AdminLedgerController::class, 'index']);
             Route::get('/publishers', [AdminPublisherReviewController::class, 'index']);
+            Route::post('/publishers/bulk-activate', [AdminPublisherReviewController::class, 'bulkActivate']);
             Route::post('/publishers/{publisher}/activate', [AdminPublisherReviewController::class, 'activate']);
             Route::get('/communities', [AdminCommunityController::class, 'index']);
         });

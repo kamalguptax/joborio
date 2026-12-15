@@ -321,13 +321,13 @@ export default function AdminBlogPage() {
         </div>
       ) : null}
 
-      <section className="mt-6 rounded-2xl border border-[#182433] bg-[#070d15] p-4">
+      <section className="mt-6 rounded-2xl border border-[#2a2839] bg-[#15141e] p-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="font-[family-name:var(--font-admin-display)] text-lg font-semibold text-[#ecf0f5]">
+            <h2 className="font-[family-name:var(--font-admin-display)] text-lg font-semibold text-[#f4f3fa]">
               Categories
             </h2>
-            <p className="mt-1 text-sm text-[#7b8899]">
+            <p className="mt-1 text-sm text-[#8e8ca3]">
               Add or rename categories used on the public blog filters.
             </p>
           </div>
@@ -354,20 +354,20 @@ export default function AdminBlogPage() {
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
           {categories.length === 0 ? (
-            <p className="text-sm text-[#7b8899]">No categories yet.</p>
+            <p className="text-sm text-[#8e8ca3]">No categories yet.</p>
           ) : (
             categories.map((cat) => (
               <div
                 key={cat.id}
-                className="inline-flex items-center gap-2 rounded-full border border-[#24303f] bg-[#101925] px-3 py-1.5 text-sm text-[#ecf0f5]"
+                className="inline-flex items-center gap-2 rounded-full border border-[#34324a] bg-[#232231] px-3 py-1.5 text-sm text-[#f4f3fa]"
               >
                 <span className="font-medium">{cat.name}</span>
-                <span className="text-[11px] text-[#7b8899]">
+                <span className="text-[11px] text-[#8e8ca3]">
                   {cat.posts_count ?? 0}
                 </span>
                 <button
                   type="button"
-                  className="text-[11px] text-[#8bb7ec] hover:underline"
+                  className="text-[11px] text-[#aeabe8] hover:underline"
                   disabled={categoryBusy}
                   onClick={() => void renameCategory(cat)}
                 >
@@ -375,7 +375,7 @@ export default function AdminBlogPage() {
                 </button>
                 <button
                   type="button"
-                  className="text-[11px] text-[#ff5d6c] hover:underline"
+                  className="text-[11px] text-[#e5484d] hover:underline"
                   disabled={categoryBusy}
                   onClick={() => void removeCategory(cat)}
                 >
@@ -387,11 +387,11 @@ export default function AdminBlogPage() {
         </div>
       </section>
 
-      <p className="mt-6 text-sm text-[#7b8899]">{posts.length} posts</p>
+      <p className="mt-6 text-sm text-[#8e8ca3]">{posts.length} posts</p>
 
       <div className="mt-3">
         <AdminTableWrap>
-          <thead className="border-b border-[#182433] text-[10.5px] uppercase tracking-[0.06em] text-[#98a6b8]">
+          <thead className="border-b border-[#2a2839] text-[10.5px] uppercase tracking-[0.06em] text-[#b4b2c6]">
             <tr>
               <th className="px-3 py-2 text-left font-medium">Post</th>
               <th className="px-3 py-2 text-left font-medium">Category</th>
@@ -402,7 +402,7 @@ export default function AdminBlogPage() {
           </thead>
           <tbody>
             {posts.map((p) => (
-              <tr key={p.id} className="border-t border-[#182433]">
+              <tr key={p.id} className="border-t border-[#2a2839]">
                 <td className="px-3 py-2.5">
                   <div className="flex items-center gap-3">
                     {p.image ? (
@@ -413,28 +413,28 @@ export default function AdminBlogPage() {
                         className="h-10 w-14 rounded object-cover"
                       />
                     ) : (
-                      <span className="flex h-10 w-14 items-center justify-center rounded bg-[#101925] text-[10px] text-[#7b8899]">
+                      <span className="flex h-10 w-14 items-center justify-center rounded bg-[#232231] text-[10px] text-[#8e8ca3]">
                         No img
                       </span>
                     )}
                     <div>
                       <button
                         type="button"
-                        className="text-left font-semibold text-[#ecf0f5] hover:text-[#8bb7ec]"
+                        className="text-left font-semibold text-[#f4f3fa] hover:text-[#aeabe8]"
                         onClick={() => openEdit(p.id)}
                       >
                         {p.title}
                       </button>
-                      <div className="font-mono text-[11px] text-[#7b8899]">
+                      <div className="font-mono text-[11px] text-[#8e8ca3]">
                         {p.slug}
                       </div>
                     </div>
                   </div>
                 </td>
-                <td className="px-3 py-2.5 text-[13px] text-[#98a6b8]">
+                <td className="px-3 py-2.5 text-[13px] text-[#b4b2c6]">
                   {p.category}
                 </td>
-                <td className="px-3 py-2.5 font-mono text-[12px] text-[#7b8899]">
+                <td className="px-3 py-2.5 font-mono text-[12px] text-[#8e8ca3]">
                   {p.date}
                 </td>
                 <td className="px-3 py-2.5">
@@ -480,17 +480,17 @@ export default function AdminBlogPage() {
         {editor ? (
           <div className="space-y-5 pb-8">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#7b8899]">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#8e8ca3]">
                 {editor.id ? "Edit post" : "New post"}
               </p>
-              <h2 className="mt-1 font-[family-name:var(--font-admin-display)] text-[24px] font-semibold text-[#ecf0f5]">
+              <h2 className="mt-1 font-[family-name:var(--font-admin-display)] text-[24px] font-semibold text-[#f4f3fa]">
                 {editor.title.trim() || "Untitled article"}
               </h2>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block space-y-1.5 sm:col-span-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7b8899]">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8e8ca3]">
                   Title
                 </span>
                 <AdminInput
@@ -503,7 +503,7 @@ export default function AdminBlogPage() {
                 />
               </label>
               <label className="block space-y-1.5">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7b8899]">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8e8ca3]">
                   Slug
                 </span>
                 <AdminInput
@@ -515,7 +515,7 @@ export default function AdminBlogPage() {
                 />
               </label>
               <label className="block space-y-1.5">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7b8899]">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8e8ca3]">
                   Category
                 </span>
                 <AdminSelect
@@ -534,7 +534,7 @@ export default function AdminBlogPage() {
             </div>
 
             <label className="block space-y-1.5">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7b8899]">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8e8ca3]">
                 Short description / excerpt
               </span>
               <textarea
@@ -545,13 +545,13 @@ export default function AdminBlogPage() {
                 onChange={(e) =>
                   setEditor({ ...editor, excerpt: e.target.value })
                 }
-                className="w-full rounded-xl border border-[#24303f] bg-[#0b131d] px-3 py-2.5 text-sm text-[#ecf0f5] placeholder:text-[#5f6d7e] focus:border-amber-500/50 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                className="w-full rounded-xl border border-[#34324a] bg-[#1c1b27] px-3 py-2.5 text-sm text-[#f4f3fa] placeholder:text-[#5f6d7e] focus:border-amber-500/50 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
               />
             </label>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block space-y-1.5">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7b8899]">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8e8ca3]">
                   Publish date
                 </span>
                 <AdminInput
@@ -563,7 +563,7 @@ export default function AdminBlogPage() {
                 />
               </label>
               <label className="block space-y-1.5">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7b8899]">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8e8ca3]">
                   Tags
                 </span>
                 <AdminInput
@@ -575,7 +575,7 @@ export default function AdminBlogPage() {
                 />
               </label>
               <label className="block space-y-1.5">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7b8899]">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8e8ca3]">
                   Author
                 </span>
                 <AdminInput
@@ -586,7 +586,7 @@ export default function AdminBlogPage() {
                 />
               </label>
               <label className="block space-y-1.5">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7b8899]">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8e8ca3]">
                   Author role
                 </span>
                 <AdminInput
@@ -598,8 +598,8 @@ export default function AdminBlogPage() {
               </label>
             </div>
 
-            <div className="space-y-2 rounded-2xl border border-[#182433] bg-[#0b131d] p-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#7b8899]">
+            <div className="space-y-2 rounded-2xl border border-[#2a2839] bg-[#1c1b27] p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8e8ca3]">
                 Cover image
               </p>
               {editor.image ? (
@@ -639,10 +639,10 @@ export default function AdminBlogPage() {
             <div className="space-y-2">
               <div className="flex items-end justify-between gap-3">
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#7b8899]">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8e8ca3]">
                     Article content
                   </p>
-                  <p className="mt-1 text-sm text-[#98a6b8]">
+                  <p className="mt-1 text-sm text-[#b4b2c6]">
                     Design the full post with headings, lists, links and images.
                   </p>
                 </div>
@@ -657,7 +657,7 @@ export default function AdminBlogPage() {
             </div>
 
             <div className="flex flex-wrap gap-4">
-              <label className="flex items-center gap-2 text-sm text-[#98a6b8]">
+              <label className="flex items-center gap-2 text-sm text-[#b4b2c6]">
                 <input
                   type="checkbox"
                   checked={editor.featured}
@@ -667,7 +667,7 @@ export default function AdminBlogPage() {
                 />
                 Featured on blog home
               </label>
-              <label className="flex items-center gap-2 text-sm text-[#98a6b8]">
+              <label className="flex items-center gap-2 text-sm text-[#b4b2c6]">
                 <input
                   type="checkbox"
                   checked={editor.is_published}
@@ -679,7 +679,7 @@ export default function AdminBlogPage() {
               </label>
             </div>
 
-            <div className="flex flex-wrap gap-2 border-t border-[#182433] pt-4">
+            <div className="flex flex-wrap gap-2 border-t border-[#2a2839] pt-4">
               <AdminButton variant="primary" disabled={busy} onClick={save}>
                 {busy ? "Saving…" : editor.id ? "Save changes" : "Create post"}
               </AdminButton>

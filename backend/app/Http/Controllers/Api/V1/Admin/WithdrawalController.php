@@ -58,6 +58,8 @@ class WithdrawalController extends Controller
             $row = $this->withdrawals->reject($withdrawal, $request->user(), $data);
         } catch (InvalidArgumentException $e) {
             return $this->error('WITHDRAWAL_REJECTED', $e->getMessage(), 422);
+        } catch (\Throwable $e) {
+            return $this->failed('reject', $e);
         }
 
         return $this->success($this->withdrawals->serialize($row));
@@ -85,9 +87,30 @@ class WithdrawalController extends Controller
             );
         } catch (InvalidArgumentException $e) {
             return $this->error('WITHDRAWAL_REJECTED', $e->getMessage(), 422);
+        } catch (\Throwable $e) {
+            return $this->failed('pay', $e);
         }
 
         return $this->success($this->withdrawals->serialize($row));
+    }
+
+    /**
+     * Admin-only endpoint: show the real cause instead of Laravel's bare "Server Error"
+     * so the toast says what actually broke (and the log still gets the full trace).
+     */
+    private function failed(string $action, \Throwable $e): JsonResponse
+    {
+        try {
+            report($e);
+        } catch (\Throwable) {
+            // logging itself may be what is broken (file permissions, disk full)
+        }
+
+        return $this->error(
+            'WITHDRAWAL_ERROR',
+            'Could not '.$action.' withdrawal: '.class_basename($e).' - '.\Illuminate\Support\Str::limit($e->getMessage(), 220),
+            500,
+        );
     }
 
     public function evidence(WithdrawalRequest $withdrawal): StreamedResponse

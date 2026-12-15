@@ -114,5 +114,5 @@ if (existsSync(htaccessSrc)) {
 }
 
 console.log("\nCreated frontend/dist (static HTML — upload ALL files to public_html).");
-console.log("Includes .htaccess for /p/{handle} and other dynamic URLs on Apache.");
+console.log("Includes .htaccess for /profile/@{handle} and other dynamic URLs on Apache.");
 console.log("Backend CORS + API:", env.NEXT_PUBLIC_API_URL);

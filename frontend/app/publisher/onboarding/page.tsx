@@ -1,26 +1,26 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Globe, Plug, Rocket, Users } from "lucide-react";
+import { Globe, Users } from "lucide-react";
 import OnboardingShell from "@/components/auth/OnboardingShell";
 import MultiSelect from "@/components/ui/MultiSelect";
 import { authField, authFieldError, authLabel, authTextarea } from "@/components/auth/authStyles";
 import { fetchMe } from "@/lib/api/auth";
 import { ApiClientError } from "@/lib/api/client";
 import { fetchNiches } from "@/lib/api/creator";
+import { OPPORTUNITY_CATEGORIES } from "@/lib/jobs/opportunityTypes";
 import type { Niche } from "@/lib/api/types";
 import {
+  completePublisherOnboarding,
   createPublisherCommunity,
   fetchPublisherCommunities,
-  fetchPublisherIntegrations,
   fetchPublisherSettings,
-  updatePublisherIntegrationPreference,
   updatePublisherProfile,
 } from "@/lib/api/publisher";
 import { clearOnboardingPending } from "@/lib/auth/onboardingFlag";
-import { homePathForUser, navigateTo, roleFlags } from "@/lib/auth/redirect";
+import { classifyAuthError } from "@/lib/auth/authFailure";
+import { homePathForUser, navigateTo, publisherOnboardingPending, roleFlags } from "@/lib/auth/redirect";
 import { getAuthToken } from "@/lib/auth/session";
 import {
   isValidHttpUrl,
@@ -40,28 +40,13 @@ const steps = [
     icon: Users,
     title: "Create your first community",
     description:
-      "A community is the group of members you invite and earn from. You can add more later.",
-  },
-  {
-    icon: Plug,
-    title: "How will you connect?",
-    description: "Choose how your platform will exchange data with Upclift.",
-  },
-  {
-    icon: Rocket,
-    title: "You're ready",
-    description: "Pick campaigns from the marketplace and start inviting members.",
+      "A community is the group of members you invite and earn from. You can add more later. Integrations (API / XML / webhook) can be set up anytime from the dashboard.",
   },
 ];
 
-const integrations = [
-  { value: "dashboard", label: "Dashboard", hint: "Manage everything from the Upclift dashboard." },
-  { value: "api", label: "API", hint: "Create and track via API keys." },
-  { value: "xml", label: "XML feed", hint: "Pull listings through an XML feed." },
-  { value: "webhook", label: "Webhook", hint: "Receive events on your own endpoint." },
-];
+type CommunityErrors = Partial<Record<"name" | "category" | "otherCategory", string>>;
 
-type ProfileErrors = Partial<Record<"country" | "networkType" | "niches" | "jobs" | "links", string>>;
+type ProfileErrors = Partial<Record<"country" | "networkType" | "niches" | "jobs" | "social" | "links", string>>;
 
 function FieldMsg({ message }: { message?: string }) {
   if (!message) return null;
@@ -75,10 +60,13 @@ export default function PublisherOnboardingPage() {
   const [step, setStep] = useState(0);
   const [hasCommunity, setHasCommunity] = useState(false);
   const [name, setName] = useState("");
+  // Campaign category id from the dropdown ("jobs", "courses", ... or "other").
   const [category, setCategory] = useState("");
+  // Free text, only used when "Other" is chosen.
+  const [otherCategory, setOtherCategory] = useState("");
   const [description, setDescription] = useState("");
   const [commissionPercent, setCommissionPercent] = useState(12);
-  const [integration, setIntegration] = useState("dashboard");
+  const [communityErrors, setCommunityErrors] = useState<CommunityErrors>({});
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [country, setCountry] = useState("");
@@ -101,9 +89,14 @@ export default function PublisherOnboardingPage() {
         userId.current = u.id;
         if (!roleFlags(u).isPublisher) {
           navigateTo(router, homePathForUser(u));
+        } else if (!publisherOnboardingPending(u)) {
+          // Already finished (or a manager): nothing to do here.
+          router.replace("/publisher/dashboard");
         }
       })
-      .catch(() => router.replace("/publisher/login"));
+      .catch((err) => {
+        if (classifyAuthError(err) === "signed-out") router.replace("/publisher/login");
+      });
     fetchNiches()
       .then(setNiches)
       .catch(() => setNiches([]));
@@ -120,9 +113,6 @@ export default function PublisherOnboardingPage() {
     fetchPublisherCommunities()
       .then((c) => setHasCommunity(c.length > 0))
       .catch(() => undefined);
-    fetchPublisherIntegrations()
-      .then((i) => i.integration_preference && setIntegration(i.integration_preference))
-      .catch(() => undefined);
   }, [router]);
 
   const done = () => {
@@ -137,10 +127,13 @@ export default function PublisherOnboardingPage() {
     if (!networkType) errs.networkType = "Select a network type.";
     if (selectedNiches.length < 1) errs.niches = "Select at least one audience niche.";
     if (selectedJobs.length < 1) errs.jobs = "Select at least one job preference.";
-    if (!social && !website) {
-      errs.links = "Add a social media URL or a website / community URL (at least one).";
-    } else if ((social && !isValidHttpUrl(social)) || (website && !isValidHttpUrl(website))) {
-      errs.links = "Enter valid URLs starting with https://";
+    if (!social) {
+      errs.social = "Add your social media link (required).";
+    } else if (!isValidHttpUrl(social)) {
+      errs.social = "Enter a valid URL starting with https://";
+    }
+    if (website && !isValidHttpUrl(website)) {
+      errs.links = "Enter a valid URL starting with https://";
     }
     return errs;
   }
@@ -170,24 +163,58 @@ export default function PublisherOnboardingPage() {
           ...(websiteUrl.trim() ? { website_url: websiteUrl.trim() } : {}),
         });
       }
-      if (step === 1 && !hasCommunity && name.trim()) {
-        await createPublisherCommunity({
-          name: name.trim(),
-          category: category.trim() || undefined,
-          categories: category.trim() ? [category.trim()] : undefined,
-          commission_percent: commissionPercent,
-          description: description.trim() || undefined,
-        });
+      if (step === 1 && !hasCommunity) {
+        const errs: CommunityErrors = {};
+        if (!name.trim()) errs.name = "Enter a community name.";
+        if (!category) errs.category = "Choose a category.";
+        if (category === "other" && !otherCategory.trim()) {
+          errs.otherCategory = "Write your category.";
+        }
+        setCommunityErrors(errs);
+        if (Object.keys(errs).length > 0) return;
+        const categoryValue =
+          category === "other"
+            ? otherCategory.trim()
+            : OPPORTUNITY_CATEGORIES.find((c) => c.id === category)?.label ?? category;
+        try {
+          await createPublisherCommunity({
+            name: name.trim(),
+            category: categoryValue,
+            categories: [categoryValue],
+            commission_percent: commissionPercent,
+            description: description.trim() || undefined,
+            // Campaigns can be attached later from the dashboard.
+            allow_empty_campaigns: true,
+          });
+        } catch (err) {
+          if (err instanceof ApiClientError) {
+            const d = err.details as Record<string, string[] | string> | undefined;
+            const pick = (k: string) => {
+              const v = d?.[k];
+              return Array.isArray(v) ? v[0] : v;
+            };
+            const nameMsg = pick("name");
+            const catMsg = pick("category") || pick("categories") || pick("xml_job_refs");
+            if (nameMsg || catMsg || /campaign|job|niche/i.test(err.message)) {
+              // Show the server's complaint next to the field, on the page.
+              setCommunityErrors({
+                ...(nameMsg ? { name: nameMsg } : {}),
+                category: catMsg || "Could not use this category. Choose another one.",
+              });
+              return;
+            }
+          }
+          throw err;
+        }
         setHasCommunity(true);
-      }
-      if (step === 2) {
-        await updatePublisherIntegrationPreference(integration);
       }
       if (step < steps.length - 1) {
         setStep(step + 1);
       } else {
+        // Completing onboarding is what sends the account to admin for approval.
+        await completePublisherOnboarding();
         done();
-        router.push("/publisher/marketplace");
+        router.push("/publisher/dashboard");
       }
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : "Could not save. Please try again.");
@@ -203,13 +230,13 @@ export default function PublisherOnboardingPage() {
       intro="Welcome to Upclift. Let's set up your publisher account."
       error={error}
       exitHref="/publisher/dashboard"
-      exitLabel="Skip for now"
-      onExit={done}
+      hideExit
+      requireTerms={false}
       onBack={step === 0 ? undefined : () => setStep(step - 1)}
       onNext={next}
       nextDisabled={saving}
       nextLabel={
-        saving ? "Saving…" : step === steps.length - 1 ? "Browse campaigns" : "Save and continue"
+        saving ? "Saving…" : step === steps.length - 1 ? "Finish and submit for review" : "Save and continue"
       }
     >
       {step === 0 && (
@@ -322,26 +349,25 @@ export default function PublisherOnboardingPage() {
           </div>
 
           <div className="space-y-4">
-            <p className="text-xs text-slate-500">
-              Social media or website —{" "}
-              <span className="font-semibold text-violet-600">at least one required</span>.
-            </p>
             <div>
-              <label htmlFor="pp-social" className={authLabel}>Social media URL</label>
+              <label htmlFor="pp-social" className={authLabel}>
+                Social media URL<span className="text-violet-600"> *</span>
+              </label>
               <input
                 id="pp-social"
                 type="url"
                 value={socialUrl}
                 onChange={(e) => {
                   setSocialUrl(e.target.value);
-                  setProfileErrors((prev) => ({ ...prev, links: undefined }));
+                  setProfileErrors((prev) => ({ ...prev, social: undefined }));
                 }}
-                placeholder="https://…"
-                className={profileErrors.links ? authFieldError : authField}
+                placeholder="https://instagram.com/yourpage"
+                className={profileErrors.social ? authFieldError : authField}
               />
+              <FieldMsg message={profileErrors.social} />
             </div>
             <div>
-              <label htmlFor="pp-website" className={authLabel}>Website / community URL</label>
+              <label htmlFor="pp-website" className={authLabel}>Website / community URL (optional)</label>
               <input
                 id="pp-website"
                 type="url"
@@ -367,24 +393,60 @@ export default function PublisherOnboardingPage() {
         ) : (
           <div className="space-y-5">
             <div>
-              <label htmlFor="pc-name" className={authLabel}>Community name</label>
+              <label htmlFor="pc-name" className={authLabel}>
+                Community name<span className="text-violet-600"> *</span>
+              </label>
               <input
                 id="pc-name"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setCommunityErrors((p) => ({ ...p, name: undefined }));
+                }}
                 placeholder="e.g. Delhi Job Seekers"
-                className={authField}
+                className={communityErrors.name ? authFieldError : authField}
               />
+              <FieldMsg message={communityErrors.name} />
             </div>
             <div>
-              <label htmlFor="pc-cat" className={authLabel}>Category (optional)</label>
-              <input
+              <label htmlFor="pc-cat" className={authLabel}>
+                Category<span className="text-violet-600"> *</span>
+              </label>
+              <select
                 id="pc-cat"
                 value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                placeholder="e.g. Jobs, Courses, Tech"
-                className={authField}
-              />
+                onChange={(e) => {
+                  setCategory(e.target.value);
+                  setCommunityErrors((p) => ({ ...p, category: undefined, otherCategory: undefined }));
+                }}
+                className={communityErrors.category ? authFieldError : authField}
+              >
+                <option value="">Select category</option>
+                {OPPORTUNITY_CATEGORIES.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+              <FieldMsg message={communityErrors.category} />
+              {category === "other" ? (
+                <div className="mt-3">
+                  <input
+                    id="pc-cat-other"
+                    value={otherCategory}
+                    maxLength={120}
+                    autoFocus
+                    onChange={(e) => {
+                      setOtherCategory(e.target.value);
+                      setCommunityErrors((p) => ({ ...p, otherCategory: undefined }));
+                    }}
+                    placeholder="Write your category, e.g. Internships, Finance"
+                    aria-label="Your category"
+                    className={communityErrors.otherCategory ? authFieldError : authField}
+                  />
+                  <FieldMsg message={communityErrors.otherCategory} />
+                </div>
+              ) : null}
             </div>
             <div>
               <label htmlFor="pc-desc" className={authLabel}>Description (optional)</label>
@@ -418,45 +480,9 @@ export default function PublisherOnboardingPage() {
                 Upclift keeps 30% first; your rate is from the remaining pool.
               </p>
             </div>
-            <p className="text-xs text-slate-500">Leave the name empty to skip this step.</p>
           </div>
         ))}
 
-      {step === 2 && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {integrations.map((i) => (
-            <button
-              key={i.value}
-              type="button"
-              onClick={() => setIntegration(i.value)}
-              className={`rounded-xl border p-4 text-left transition ${
-                integration === i.value
-                  ? "border-violet-600 bg-violet-50"
-                  : "border-slate-200 bg-white hover:border-violet-300"
-              }`}
-            >
-              <p className="font-semibold text-slate-900">{i.label}</p>
-              <p className="mt-1 text-xs text-slate-500">{i.hint}</p>
-            </button>
-          ))}
-        </div>
-      )}
-
-      {step === 3 && (
-        <div className="space-y-3 text-sm text-slate-600">
-          <p>
-            Next, assign campaigns to your community from the marketplace, then invite members with
-            your community link.
-          </p>
-          <Link
-            href="/publisher/dashboard"
-            onClick={done}
-            className="inline-block font-semibold text-violet-700 hover:underline"
-          >
-            Go to dashboard instead
-          </Link>
-        </div>
-      )}
     </OnboardingShell>
   );
 }

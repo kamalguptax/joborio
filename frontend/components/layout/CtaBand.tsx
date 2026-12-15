@@ -49,7 +49,7 @@ function LinkPreview() {
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-700">
               <LinkIcon />
             </span>
-            <span className="truncate text-xs font-semibold sm:text-sm">https://upclift.com/p/static/?handle=yourname</span>
+            <span className="truncate text-xs font-semibold sm:text-sm">https://upclift.com/profile/@yourname</span>
           </span>
           <span className="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">Copy</span>
         </div>

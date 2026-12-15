@@ -27,14 +27,14 @@ function stateClass(state: string): string {
       return "text-emerald-400";
     case "payable":
     case "approved":
-      return "text-[#8bb7ec]";
+      return "text-[#aeabe8]";
     case "pending":
     case "held":
       return "text-amber-300";
     case "reversed":
       return "text-red-400";
     default:
-      return "text-[#98a6b8]";
+      return "text-[#b4b2c6]";
   }
 }
 
@@ -197,13 +197,13 @@ export default function AdminLedgerPage() {
         </div>
       ) : null}
 
-      <p className="mt-4 text-sm text-[#7b8899]">
+      <p className="mt-4 text-sm text-[#8e8ca3]">
         Showing {items.length} of {total} ledger row{total === 1 ? "" : "s"}
       </p>
 
       <div className="mt-3">
         <AdminTableWrap>
-          <thead className="border-b border-[#182433] text-[10.5px] uppercase tracking-[0.06em] text-[#98a6b8]">
+          <thead className="border-b border-[#2a2839] text-[10.5px] uppercase tracking-[0.06em] text-[#b4b2c6]">
             <tr>
               <th className="px-3 py-2 text-left font-medium">ID</th>
               <th className="px-3 py-2 text-left font-medium">Creator</th>
@@ -221,7 +221,7 @@ export default function AdminLedgerPage() {
               <tr>
                 <td
                   colSpan={9}
-                  className="px-3 py-8 text-center text-sm text-[#7b8899]"
+                  className="px-3 py-8 text-center text-sm text-[#8e8ca3]"
                 >
                   No ledger rows for this filter.
                 </td>
@@ -230,45 +230,45 @@ export default function AdminLedgerPage() {
               items.map((row) => (
                 <tr
                   key={row.id}
-                  className="border-t border-[#182433] hover:bg-[#0b131d]"
+                  className="border-t border-[#2a2839] hover:bg-[#1c1b27]"
                 >
-                  <td className="px-3 py-2.5 font-mono text-[12px] text-[#7b8899]">
+                  <td className="px-3 py-2.5 font-mono text-[12px] text-[#8e8ca3]">
                     #{row.id}
                   </td>
                   <td className="px-3 py-2.5">
-                    <div className="font-semibold text-[#ecf0f5]">
+                    <div className="font-semibold text-[#f4f3fa]">
                       {row.creator?.handle
                         ? `@${row.creator.handle}`
                         : row.creator?.name || "—"}
                     </div>
-                    <div className="text-[12px] text-[#7b8899]">
+                    <div className="text-[12px] text-[#8e8ca3]">
                       {row.creator?.email || ""}
                     </div>
                   </td>
-                  <td className="px-3 py-2.5 uppercase text-[12px] text-[#98a6b8]">
+                  <td className="px-3 py-2.5 uppercase text-[12px] text-[#b4b2c6]">
                     {row.earning_type || "—"}
                   </td>
-                  <td className="px-3 py-2.5 text-[13px] text-[#98a6b8]">
+                  <td className="px-3 py-2.5 text-[13px] text-[#b4b2c6]">
                     {row.listing?.title || "—"}
                     {row.listing?.company_name ? (
-                      <span className="block text-[11px] text-[#7b8899]">
+                      <span className="block text-[11px] text-[#8e8ca3]">
                         {row.listing.company_name}
                       </span>
                     ) : null}
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-[13px] text-[#ecf0f5]">
+                  <td className="px-3 py-2.5 font-mono text-[13px] text-[#f4f3fa]">
                     {formatMoney(row.gross_usd)}
                   </td>
                   <td className="px-3 py-2.5 font-mono text-[13px] text-amber-300/90">
                     {formatMoney(row.platform_fee_usd)}
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-[13px] font-semibold text-[#8bb7ec]">
+                  <td className="px-3 py-2.5 font-mono text-[13px] font-semibold text-[#aeabe8]">
                     {formatMoney(row.net_usd)}
                   </td>
                   <td className={`px-3 py-2.5 text-[13px] font-medium ${stateClass(row.state)}`}>
                     {row.state}
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-[12px] text-[#7b8899]">
+                  <td className="px-3 py-2.5 font-mono text-[12px] text-[#8e8ca3]">
                     {row.created_at?.slice(0, 10) || "—"}
                   </td>
                 </tr>
@@ -287,7 +287,7 @@ export default function AdminLedgerPage() {
           >
             Prev
           </AdminButton>
-          <span className="text-sm text-[#7b8899]">
+          <span className="text-sm text-[#8e8ca3]">
             Page {page} / {lastPage}
           </span>
           <AdminButton

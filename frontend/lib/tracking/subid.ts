@@ -76,8 +76,8 @@ export function jobIdFromSlug(slug: string): string {
 
 /**
  * Link a creator / network member copies: `/@{handleOrCode}/{position-company-location-jobId}`.
- * The sharer's id (e.g. VIG001) follows the "@". Opening it on Upclift counts the click,
- * then sends the visitor straight to the job with the same subid (no job page in between).
+ * The sharer's id (e.g. VIG001) follows the "@". Opening it shows the job in a pop-up with
+ * the description, similar jobs and "Apply now"; the click is counted when Apply now is pressed.
  * Needs the nginx rewrite for `/@name/slug` (see GoRedirect).
  */
 export function shareJobUrl(code: string, referenceId: string, meta?: ShareJobMeta): string {
@@ -95,7 +95,7 @@ export function shareJobUrl(code: string, referenceId: string, meta?: ShareJobMe
 function ownHandleFor(code: string): string {
   if (typeof window === "undefined" || !code) return "";
   try {
-    const raw = localStorage.getItem("upclift_user_cache");
+    const raw = sessionStorage.getItem("upclift_user_cache");
     if (!raw) return "";
     const user = (JSON.parse(raw) as { user?: { id: number; public_code?: string | null; creator?: { handle?: string | null } | null } }).user;
     const handle = user?.creator?.handle?.trim();

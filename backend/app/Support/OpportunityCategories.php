@@ -145,9 +145,8 @@ class OpportunityCategories
         if (in_array('education', $visible, true)) {
             $out['education'] = self::stringList($prefs['education'] ?? []);
         }
-        if (in_array('skills', $visible, true)) {
-            $out['skills'] = self::stringList($prefs['skills'] ?? []);
-        }
+        // Skills follow the creator's industries, so they are always kept.
+        $out['skills'] = self::stringList($prefs['skills'] ?? []);
 
         return $out;
     }

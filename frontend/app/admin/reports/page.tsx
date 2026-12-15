@@ -252,8 +252,8 @@ export default function AdminReportsPage() {
               rows.map((row) => (
                 <tr
                   key={row.id}
-                  className={`cursor-pointer border-t border-zinc-800 hover:bg-[#0b131d] ${
-                    selected?.id === row.id ? "bg-[#0b131d]" : ""
+                  className={`cursor-pointer border-t border-zinc-800 hover:bg-[#1c1b27] ${
+                    selected?.id === row.id ? "bg-[#1c1b27]" : ""
                   }`}
                   onClick={() => openDetail(row)}
                 >
@@ -335,7 +335,7 @@ export default function AdminReportsPage() {
                 <input
                   value={outcome}
                   onChange={(e) => setOutcome(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-white/15 bg-[#0b131d] px-3 py-2 text-sm font-normal normal-case text-zinc-100"
+                  className="mt-1 w-full rounded-lg border border-white/15 bg-[#1c1b27] px-3 py-2 text-sm font-normal normal-case text-zinc-100"
                   placeholder="e.g. Partner warned / content removed"
                 />
               </label>
@@ -345,7 +345,7 @@ export default function AdminReportsPage() {
                   value={adminNote}
                   onChange={(e) => setAdminNote(e.target.value)}
                   rows={3}
-                  className="mt-1 w-full rounded-lg border border-white/15 bg-[#0b131d] px-3 py-2 text-sm font-normal normal-case text-zinc-100"
+                  className="mt-1 w-full rounded-lg border border-white/15 bg-[#1c1b27] px-3 py-2 text-sm font-normal normal-case text-zinc-100"
                 />
               </label>
 
@@ -366,7 +366,7 @@ export default function AdminReportsPage() {
                 {selected.brand?.user_id ? (
                   <Link
                     href={adminPath(`/admin/brands`)}
-                    className="text-[#8bb7ec] hover:underline"
+                    className="text-[#aeabe8] hover:underline"
                   >
                     Brands
                   </Link>
@@ -374,7 +374,7 @@ export default function AdminReportsPage() {
                 {selected.program?.id ? (
                   <Link
                     href={adminPath(`/admin/campaigns`)}
-                    className="text-[#8bb7ec] hover:underline"
+                    className="text-[#aeabe8] hover:underline"
                   >
                     Campaigns
                   </Link>

@@ -12,7 +12,7 @@ const tokenTag = (token: string) => token.slice(-12);
 export function cacheUser(user: User, token: string | null): void {
   if (typeof window === "undefined" || !token) return;
   try {
-    localStorage.setItem(KEY, JSON.stringify({ t: tokenTag(token), user }));
+    sessionStorage.setItem(KEY, JSON.stringify({ t: tokenTag(token), user }));
   } catch {
     /* storage full / blocked: ignore */
   }
@@ -21,7 +21,7 @@ export function cacheUser(user: User, token: string | null): void {
 export function readCachedUser(token: string): User | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = sessionStorage.getItem(KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { t?: string; user?: User };
     if (parsed.t !== tokenTag(token) || !parsed.user) return null;
@@ -34,7 +34,7 @@ export function readCachedUser(token: string): User | null {
 export function clearCachedUser(): void {
   if (typeof window === "undefined") return;
   try {
-    localStorage.removeItem(KEY);
+    sessionStorage.removeItem(KEY);
   } catch {
     /* ignore */
   }

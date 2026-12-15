@@ -143,6 +143,21 @@ export default function LoginForm({
         err instanceof ApiClientError
           ? err.message
           : "Unable to sign in. Check the API is running.";
+      // Email not verified yet: the server just sent a fresh code, so go enter it.
+      if (err instanceof ApiClientError && err.code === "EMAIL_NOT_VERIFIED") {
+        const d = (err.details ?? {}) as {
+          email?: string;
+          debug_otp?: string | null;
+          verify_path?: string;
+        };
+        const target = (d.email || email).trim();
+        const path = d.verify_path ?? "/creator/verify";
+        const who = path.split("/")[1];
+        sessionStorage.setItem(`upclift_${who}_verify_email`, target);
+        if (d.debug_otp) sessionStorage.setItem(`upclift_${who}_debug_otp`, d.debug_otp);
+        router.push(`${path}?email=${encodeURIComponent(target)}`);
+        return;
+      }
       // The server already refused this account type for this login page.
       if (err instanceof ApiClientError && err.code === "ROLE_MISMATCH") {
         const d = (err.details ?? {}) as { use_login_path?: string };

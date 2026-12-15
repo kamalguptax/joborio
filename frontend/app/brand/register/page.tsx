@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function BrandRegisterPage() {
   return (
-    <GuestOnly>
+    <GuestOnly wide fields={6}>
       <>
         <AuthShell
           title="Brand & Company Registration"

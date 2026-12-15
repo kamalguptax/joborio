@@ -33,11 +33,11 @@ export function formatScheduleDisplay(value: string): string {
 
 const styles = {
   admin: {
-    label: "block text-sm",
-    labelText: "text-zinc-400",
+    label: "block",
+    labelText: "mb-1.5 block text-[12.5px] font-medium text-zinc-300",
     input:
-      "mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 [color-scheme:dark]",
-    hint: "mt-1 text-[11px] text-zinc-500",
+      "mt-1 w-full rounded-[10px] border border-[#34324a] bg-[#0f0e16] px-3.5 py-2.5 text-sm text-zinc-100 [color-scheme:dark]",
+    hint: "mt-1.5 text-[11.5px] text-zinc-500",
     wrap: "contents",
   },
   employer: {

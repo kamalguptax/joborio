@@ -5,6 +5,15 @@ import type { User } from "@/lib/api/types";
 
 type AuthPayload = { user: User; token: string };
 
+/** Signup no longer signs the person in: the email must be verified first. */
+export type RegisterResult = {
+  verification_required: true;
+  email: string;
+  message: string;
+  otp_sent: boolean;
+  debug_otp?: string | null;
+};
+
 export function register(input: {
   name: string;
   email: string;
@@ -13,7 +22,7 @@ export function register(input: {
   captcha_answer?: string;
   referral_code?: string;
 }) {
-  return apiFetch<AuthPayload>("/api/v1/auth/register", {
+  return apiFetch<RegisterResult>("/api/v1/auth/register", {
     method: "POST",
     body: JSON.stringify(input),
   });

@@ -159,17 +159,17 @@ class WithdrawalController extends Controller
 
         return match ($method) {
             'upi' => [
-                'holder_name' => $data['holder_name'] ?: $publisher->payout_holder_name,
-                'upi_id' => $data['upi_id'] ?: $publisher->payout_upi_id,
+                'holder_name' => ($data['holder_name'] ?? null) ?: $publisher->payout_holder_name,
+                'upi_id' => ($data['upi_id'] ?? null) ?: $publisher->payout_upi_id,
             ],
             'paypal' => [
-                'paypal_email' => $data['paypal_email'] ?: $publisher->payout_paypal_email,
+                'paypal_email' => ($data['paypal_email'] ?? null) ?: $publisher->payout_paypal_email,
             ],
             'bank_transfer' => [
-                'holder_name' => $data['holder_name'] ?: $publisher->payout_holder_name,
-                'bank_name' => $data['bank_name'] ?: $publisher->payout_bank_name,
-                'account_number' => $data['account_number'] ?: $publisher->payout_account_number,
-                'ifsc' => isset($data['ifsc']) && $data['ifsc'] !== ''
+                'holder_name' => ($data['holder_name'] ?? null) ?: $publisher->payout_holder_name,
+                'bank_name' => ($data['bank_name'] ?? null) ?: $publisher->payout_bank_name,
+                'account_number' => ($data['account_number'] ?? null) ?: $publisher->payout_account_number,
+                'ifsc' => ! empty($data['ifsc'])
                     ? strtoupper((string) $data['ifsc'])
                     : ($publisher->payout_ifsc ? strtoupper((string) $publisher->payout_ifsc) : null),
             ],

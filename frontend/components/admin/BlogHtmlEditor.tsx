@@ -48,7 +48,7 @@ function ToolBtn({
       className={`inline-flex h-8 w-8 items-center justify-center rounded-md border text-[#c5d0dc] transition ${
         active
           ? "border-amber-400/50 bg-amber-500/15 text-amber-200"
-          : "border-transparent hover:border-[#24303f] hover:bg-[#101925] hover:text-white"
+          : "border-transparent hover:border-[#34324a] hover:bg-[#232231] hover:text-white"
       }`}
     >
       {children}
@@ -120,15 +120,15 @@ export default function BlogHtmlEditor({
   };
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[#24303f] bg-[#0b131d] shadow-[0_20px_50px_-40px_rgba(0,0,0,0.9)]">
-      <div className="flex flex-wrap items-center gap-0.5 border-b border-[#1c2734] bg-[#101925] px-2 py-2">
+    <div className="overflow-hidden rounded-2xl border border-[#34324a] bg-[#1c1b27] shadow-[0_20px_50px_-40px_rgba(0,0,0,0.9)]">
+      <div className="flex flex-wrap items-center gap-0.5 border-b border-[#2a2839] bg-[#232231] px-2 py-2">
         <ToolBtn label="Undo" onClick={() => run("undo")}>
           <Undo2 size={15} />
         </ToolBtn>
         <ToolBtn label="Redo" onClick={() => run("redo")}>
           <Redo2 size={15} />
         </ToolBtn>
-        <span className="mx-1 h-5 w-px bg-[#24303f]" />
+        <span className="mx-1 h-5 w-px bg-[#34324a]" />
         <ToolBtn label="Bold" onClick={() => run("bold")}>
           <Bold size={15} />
         </ToolBtn>
@@ -138,7 +138,7 @@ export default function BlogHtmlEditor({
         <ToolBtn label="Underline" onClick={() => run("underline")}>
           <Underline size={15} />
         </ToolBtn>
-        <span className="mx-1 h-5 w-px bg-[#24303f]" />
+        <span className="mx-1 h-5 w-px bg-[#34324a]" />
         <ToolBtn label="Paragraph" onClick={() => run("formatBlock", "p")}>
           <Pilcrow size={15} />
         </ToolBtn>
@@ -148,7 +148,7 @@ export default function BlogHtmlEditor({
         <ToolBtn label="Heading 3" onClick={() => run("formatBlock", "h3")}>
           <Heading3 size={15} />
         </ToolBtn>
-        <span className="mx-1 h-5 w-px bg-[#24303f]" />
+        <span className="mx-1 h-5 w-px bg-[#34324a]" />
         <ToolBtn label="Bullet list" onClick={() => run("insertUnorderedList")}>
           <List size={15} />
         </ToolBtn>
@@ -158,7 +158,7 @@ export default function BlogHtmlEditor({
         <ToolBtn label="Quote" onClick={() => run("formatBlock", "blockquote")}>
           <Quote size={15} />
         </ToolBtn>
-        <span className="mx-1 h-5 w-px bg-[#24303f]" />
+        <span className="mx-1 h-5 w-px bg-[#34324a]" />
         <ToolBtn label="Insert link" onClick={insertLink}>
           <Link2 size={15} />
         </ToolBtn>
@@ -194,11 +194,11 @@ export default function BlogHtmlEditor({
           suppressContentEditableWarning
           onInput={emit}
           onBlur={emit}
-          className="blog-html-editor min-h-[320px] max-h-[560px] overflow-y-auto px-5 py-4 text-[15px] leading-7 text-[#e8eef6] outline-none [&_a]:text-[#8bb7ec] [&_a]:underline [&_blockquote]:my-4 [&_blockquote]:border-l-4 [&_blockquote]:border-amber-400/70 [&_blockquote]:bg-amber-500/5 [&_blockquote]:px-4 [&_blockquote]:py-3 [&_blockquote]:italic [&_h2]:mt-6 [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-white [&_h3]:mt-5 [&_h3]:text-xl [&_h3]:font-semibold [&_h3]:text-white [&_img]:my-4 [&_img]:max-h-80 [&_img]:rounded-xl [&_img]:object-cover [&_li]:my-1 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-3 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6"
+          className="blog-html-editor min-h-[320px] max-h-[560px] overflow-y-auto px-5 py-4 text-[15px] leading-7 text-[#e8eef6] outline-none [&_a]:text-[#aeabe8] [&_a]:underline [&_blockquote]:my-4 [&_blockquote]:border-l-4 [&_blockquote]:border-amber-400/70 [&_blockquote]:bg-amber-500/5 [&_blockquote]:px-4 [&_blockquote]:py-3 [&_blockquote]:italic [&_h2]:mt-6 [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-white [&_h3]:mt-5 [&_h3]:text-xl [&_h3]:font-semibold [&_h3]:text-white [&_img]:my-4 [&_img]:max-h-80 [&_img]:rounded-xl [&_img]:object-cover [&_li]:my-1 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-3 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6"
         />
       </div>
 
-      <div className="flex items-center justify-between border-t border-[#1c2734] px-4 py-2 text-[11px] text-[#7b8899]">
+      <div className="flex items-center justify-between border-t border-[#2a2839] px-4 py-2 text-[11px] text-[#8e8ca3]">
         <span>Rich text · headings, lists, links, images</span>
         <span>{uploading ? "Uploading image…" : "Autosaves into the post form"}</span>
       </div>

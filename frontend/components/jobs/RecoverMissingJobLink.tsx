@@ -26,9 +26,19 @@ export default function RecoverMissingJobLink() {
       window.location.replace(getAuthToken() ? next : loginUrlWithNext(next));
       return;
     }
-    const profile = path.match(/^\/p\/([^/]+)\/?$/);
+    // Oldest share links: /p/static/?handle=name
+    const legacyHandle = path.match(/^\/p\/static\/?$/)
+      ? new URLSearchParams(window.location.search).get("handle")?.trim().replace(/^@+/, "")
+      : "";
+    if (legacyHandle) {
+      window.location.replace(creatorProfilePath(legacyHandle));
+      return;
+    }
+    const profile = path.match(/^\/(?:p|profile)\/([^/]+)\/?$/);
     if (profile && profile[1] !== STATIC_EXPORT_PLACEHOLDER) {
-      window.location.replace(creatorProfilePath(decodeURIComponent(profile[1])));
+      const handle = decodeURIComponent(profile[1]).replace(/^@+/, "");
+      // Exported shell that always exists; it rewrites the address bar to /profile/@handle.
+      window.location.replace(`/profile/${STATIC_EXPORT_PLACEHOLDER}/?handle=${encodeURIComponent(handle)}`);
     }
   }, []);
 

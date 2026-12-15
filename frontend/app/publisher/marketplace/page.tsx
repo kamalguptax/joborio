@@ -19,6 +19,7 @@ import { formatMoney } from "@/lib/money";
 import { shareDestinationUrl } from "@/lib/tracking/subid";
 import { CardGridSkeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
+import { BrandLogo, CampaignCreative } from "@/components/campaigns/CampaignMedia";
 import PageHeader from "@/components/layout/PageHeader";
 
 function assignmentShareUrl(
@@ -238,7 +239,22 @@ export default function PublisherMarketplacePage() {
                 key={c.id}
                 className="flex h-full flex-col rounded-2xl border border-slate-100 bg-slate-50 p-4"
               >
-                <p className="font-bold text-[#2a4570]">{c.title}</p>
+                <CampaignCreative
+                  src={c.creative_url}
+                  alt={`${c.title} creative`}
+                  className="mb-3 aspect-[16/9]"
+                />
+                <div className="flex items-start gap-3">
+                  <BrandLogo
+                    src={c.brand_logo_url}
+                    name={c.employer || "Brand"}
+                    size={40}
+                    tone="light"
+                  />
+                  <p className="min-w-0 flex-1 font-bold text-[#2a4570]">
+                    {c.title}
+                  </p>
+                </div>
                 <p className="mt-2 text-sm text-slate-500">
                   {String(c.pricing_model).toUpperCase()}{" "}
                   {formatMoney(Number(c.rate_usd), "USD")}

@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\AttributionEvent;
 use App\Models\Creator;
 use App\Models\EarningLedger;
+use App\Models\Publisher;
 use App\Models\PprRegistration;
 use App\Models\User;
+use App\Services\Admin\PublisherAdminData;
 use App\Services\Auth\AccountDeletionService;
 use App\Services\Earnings\CampaignEarningsService;
 use App\Support\ApiResponse;
@@ -30,7 +32,7 @@ class AdminUserController extends Controller
         }
 
         $employerCols = ['id', 'user_id', 'company_name', 'created_at'];
-        foreach (['country_code', 'entity_region', 'job_preferences', 'prepaid_balance_usd'] as $col) {
+        foreach (['country_code', 'entity_region', 'job_preferences', 'prepaid_balance_usd', 'logo_path'] as $col) {
             if (Schema::hasColumn('employers', $col)) {
                 $employerCols[] = $col;
             }
@@ -292,6 +294,49 @@ class AdminUserController extends Controller
         return $out;
     }
 
+
+    /** Event types that count as a lead (PPL). */
+    public const LEAD_EVENT_TYPES = ['lead', 'application', 'form_fill', 'call'];
+
+    /**
+     * Per pricing-model totals (PPC, PPR, PPL, PPA, PPE) for one creator:
+     * how many records there are and what they earned, split by ledger state.
+     *
+     * @return array<string, array<string, int|float>>
+     */
+    private function modelsSummary(int $creatorId): array
+    {
+        $stats = function ($ledger, int $records): array {
+            return [
+                'records' => $records,
+                'ledger_count' => (int) (clone $ledger)->count(),
+                'net_usd' => round((float) (clone $ledger)->sum('net_usd'), 4),
+                'pending_usd' => round((float) (clone $ledger)->where('state', 'pending')->sum('net_usd'), 4),
+                'approved_usd' => round((float) (clone $ledger)->where('state', 'approved')->sum('net_usd'), 4),
+                'payable_usd' => round((float) (clone $ledger)->where('state', 'payable')->sum('net_usd'), 4),
+                'paid_usd' => round((float) (clone $ledger)->where('state', 'paid')->sum('net_usd'), 4),
+            ];
+        };
+
+        $ledgerOf = fn (string $type) => EarningLedger::query()
+            ->where('creator_id', $creatorId)
+            ->where('earning_type', $type);
+
+        $events = fn () => AttributionEvent::query()->where('creator_id', $creatorId);
+
+        $leadLedger = EarningLedger::query()
+            ->where('creator_id', $creatorId)
+            ->whereHas('attributionEvent', fn ($q) => $q->whereIn('event_type', self::LEAD_EVENT_TYPES));
+
+        return [
+            'ppc' => $stats($ledgerOf('ppc'), (int) $events()->verifiedClicks()->count()),
+            'ppr' => $stats($ledgerOf('ppr'), (int) PprRegistration::query()->where('creator_id', $creatorId)->count()),
+            'ppl' => $stats($leadLedger, (int) $events()->whereIn('event_type', self::LEAD_EVENT_TYPES)->count()),
+            'ppa' => $stats($ledgerOf('ppa'), (int) $events()->where('event_type', 'ppa')->count()),
+            'ppe' => $stats($ledgerOf('ppe'), (int) $ledgerOf('ppe')->count()),
+        ];
+    }
+
     public function show(User $user, CampaignEarningsService $campaignEarnings): JsonResponse
     {
         $user->load([
@@ -328,6 +373,7 @@ class AdminUserController extends Controller
 
         $earningsSummary = null;
         $earningsByType = null;
+        $modelsSummary = null;
         $earningsByCampaign = [];
         $recentEarnings = [];
         $duplicateClicks = [];
@@ -417,6 +463,7 @@ class AdminUserController extends Controller
             }
 
             $earningsByCampaign = $campaignEarnings->forCreator($creator->id);
+            $modelsSummary = $this->modelsSummary($creator->id);
 
             $recentEarnings = EarningLedger::query()
                 ->where('creator_id', $creator->id)
@@ -425,17 +472,53 @@ class AdminUserController extends Controller
                 ->get(['id', 'earning_type', 'gross_usd', 'platform_fee_usd', 'net_usd', 'state', 'hold_until', 'approved_at', 'created_at']);
         }
 
+        // Publisher accounts: same cards (earnings / activity / models) built from the publisher tables.
+        $publisherBlock = null;
+        if (! $creator && ($publisherModel = $user->publishers()->first())) {
+            $publisherBlock = app(PublisherAdminData::class)->payload($publisherModel);
+            $earningsSummary = $publisherBlock['earnings_summary'];
+            $activitySummary = array_merge($activitySummary, $publisherBlock['activity_summary']);
+            $modelsSummary = $publisherBlock['models_summary'];
+        }
+
         return $this->success([
             'user' => $user,
+            'publisher' => $publisherBlock ? $publisherBlock['profile'] : null,
             'recent_attribution_events' => $recentActivity,
             'ppr_registrations' => $registrations,
             'activity_summary' => $activitySummary,
             'earnings_summary' => $earningsSummary,
             'earnings_by_type' => $earningsByType,
+            'models_summary' => $modelsSummary,
             'earnings_by_campaign' => $earningsByCampaign,
             'recent_earnings' => $recentEarnings,
             'duplicate_clicks' => $duplicateClicks,
         ]);
+    }
+
+    /** Paged records for a publisher's detail tabs (activity | assignments | ledger | withdrawals). */
+    public function publisherRecords(Request $request, User $user): JsonResponse
+    {
+        $publisher = $user->publishers()->first();
+        if (! $publisher) {
+            return $this->success([], 200, ['current_page' => 1, 'last_page' => 1, 'total' => 0]);
+        }
+
+        $kind = $request->string('kind')->toString() ?: 'activity';
+        if (! in_array($kind, ['activity', 'assignments', 'ledger', 'withdrawals'], true)) {
+            $kind = 'activity';
+        }
+
+        [$rows, $meta] = app(PublisherAdminData::class)->records(
+            $publisher,
+            $user->id,
+            $kind,
+            $request->filled('model') ? $request->string('model')->toString() : null,
+            $request->integer('page', 1),
+            (int) $request->input('per_page', 40),
+        );
+
+        return $this->success($rows, 200, $meta + ['kind' => $kind]);
     }
 
     public function update(Request $request, User $user): JsonResponse
@@ -446,12 +529,28 @@ class AdminUserController extends Controller
             'creator_approval_status' => ['sometimes', 'string', Rule::in(['incomplete', 'pending', 'approved', 'rejected'])],
             // Optional note shown to the user in the notification / email.
             'reason' => ['sometimes', 'nullable', 'string', 'max:500'],
+            // Emergency only: disable without a prior final warning (needs config allow_skip).
+            'skip_warning' => ['sometimes', 'boolean'],
+            'publisher' => ['sometimes', 'array'],
+            'publisher.display_name' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'publisher.country_code' => ['sometimes', 'nullable', 'string', 'size:2'],
+            'publisher.network_type' => ['sometimes', 'nullable', 'string', Rule::in(Publisher::NETWORK_TYPES)],
+            'publisher.social_url' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'publisher.website_url' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'publisher.integration_preference' => ['sometimes', 'nullable', 'string', Rule::in(Publisher::INTEGRATIONS)],
             'creator' => ['sometimes', 'array'],
             'creator.handle' => ['sometimes', 'nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9._-]+$/'],
             'creator.bio' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'creator.trust_tier' => ['sometimes', 'nullable', 'string', 'max:32'],
             'creator.accent_color' => ['sometimes', 'nullable', 'string', 'max:32'],
             'creator.audience_size_estimate' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000000'],
+            'creator.location' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'creator.location_country_code' => ['sometimes', 'nullable', 'string', 'size:2'],
+            'creator.goals' => ['sometimes', 'nullable', 'array', 'max:20'],
+            'creator.goals.*' => ['string', 'max:80'],
+            'creator.audience_countries' => ['sometimes', 'nullable', 'array', 'max:60'],
+            'creator.audience_countries.*' => ['string', 'size:2'],
+            'creator.prefer_remote' => ['sometimes', 'boolean'],
             'creator.social_links' => ['sometimes', 'nullable', 'array'],
             'creator.social_links.instagram' => ['sometimes', 'nullable', 'string', 'max:500'],
             'creator.social_links.youtube' => ['sometimes', 'nullable', 'string', 'max:500'],
@@ -463,6 +562,19 @@ class AdminUserController extends Controller
 
         if ($request->user()->id === $user->id && isset($data['is_active']) && ! $data['is_active']) {
             return $this->error('FORBIDDEN', 'You cannot deactivate your own account.', 403);
+        }
+
+        // Disabling a creator / publisher needs a reason, and the user must have been sent
+        // a "last warning" (mail + notification) before it.
+        $isDisabling = isset($data['is_active']) && ! $data['is_active'] && (bool) $user->is_active;
+        if ($isDisabling && ! $user->hasRole('admin')) {
+            if (trim((string) ($data['reason'] ?? '')) === '') {
+                return $this->error('REASON_REQUIRED', 'Enter the reason for disabling this account. The user will see it.', 422);
+            }
+            $blocker = $this->finalWarningBlocker($user, $request->boolean('skip_warning'));
+            if ($blocker !== null) {
+                return $this->error($blocker['code'], $blocker['message'], 409, $blocker['extra']);
+            }
         }
 
         $wasActive = (bool) $user->is_active;
@@ -511,6 +623,15 @@ class AdminUserController extends Controller
                     $creatorPatch[$field] = $incoming[$field];
                 }
             }
+            foreach (['location', 'location_country_code', 'goals', 'audience_countries', 'prefer_remote'] as $field) {
+                if (array_key_exists($field, $incoming) && Schema::hasColumn('creators', $field)) {
+                    $value = $incoming[$field];
+                    if ($field === 'location_country_code' && is_string($value)) {
+                        $value = strtoupper($value);
+                    }
+                    $creatorPatch[$field] = $value;
+                }
+            }
             if (array_key_exists('audience_size_estimate', $incoming)) {
                 $creatorPatch['audience_size_estimate'] = $incoming['audience_size_estimate'];
             }
@@ -540,6 +661,19 @@ class AdminUserController extends Controller
             }
         }
 
+        if (isset($data['publisher']) && ($publisherModel = $user->publishers()->first())) {
+            $patch = [];
+            foreach (['display_name', 'country_code', 'network_type', 'social_url', 'website_url', 'integration_preference'] as $field) {
+                if (array_key_exists($field, $data['publisher'])) {
+                    $value = $data['publisher'][$field];
+                    $patch[$field] = $field === 'country_code' && is_string($value) ? strtoupper($value) : $value;
+                }
+            }
+            if ($patch !== []) {
+                $publisherModel->update($patch);
+            }
+        }
+
         // Tell the user (in-app + email) about every change an admin makes to their account.
         // An approval / rejection already sends its own message, so no second one for the
         // activation it causes. Admins editing their own account are not notified.
@@ -550,6 +684,14 @@ class AdminUserController extends Controller
             if (! $approvalChanged && $nowActive !== $wasActive) {
                 $notifier->statusChanged($user, $nowActive ? 'activated' : 'disabled', ['reason' => $reason]);
             }
+            // Account is enabled again: the old warning must not count for a future disable.
+            if ($nowActive && ! $wasActive && Schema::hasColumn('users', 'final_warning_sent_at')) {
+                $user->forceFill([
+                    'final_warning_sent_at' => null,
+                    'final_warning_reason' => null,
+                    'final_warning_by' => null,
+                ])->save();
+            }
             if (isset($data['name']) && trim((string) $data['name']) !== trim($oldName)) {
                 $notifier->statusChanged($user, 'name_changed', [
                     'old_name' => $oldName,
@@ -559,6 +701,99 @@ class AdminUserController extends Controller
         }
 
         return $this->success($user->fresh()->load('roles:id,name', 'creator', 'employer'));
+    }
+
+    /**
+     * Last warning before an account is disabled. Sends the user an email and an in-app
+     * notification with the reason, and records it so the disable step can check for it.
+     */
+    public function finalWarning(Request $request, User $user): JsonResponse
+    {
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'min:5', 'max:500'],
+        ]);
+
+        if ($request->user()->id === $user->id) {
+            return $this->error('FORBIDDEN', 'You cannot send a warning to your own account.', 403);
+        }
+        if ($user->hasRole('admin')) {
+            return $this->error('FORBIDDEN', 'Admin accounts cannot be warned. Use another process for admins.', 403);
+        }
+        if (Schema::hasColumn('users', 'deleted_at') && $user->deleted_at) {
+            return $this->error('ALREADY_DELETED', 'This account is already deleted.', 409);
+        }
+        if (! $user->is_active) {
+            return $this->error('ALREADY_DISABLED', 'This account is already disabled.', 409);
+        }
+        if (! Schema::hasColumn('users', 'final_warning_sent_at')) {
+            return $this->error('MIGRATION_MISSING', 'Run php artisan migrate to enable final warnings.', 500);
+        }
+
+        $reason = trim($data['reason']);
+        $graceHours = max(0, (int) config('upclift.final_warning.min_hours', 24));
+
+        $user->forceFill([
+            'final_warning_sent_at' => now(),
+            'final_warning_reason' => $reason,
+            'final_warning_by' => $request->user()->id,
+        ])->save();
+
+        app(\App\Services\Auth\AccountApprovalNotifier::class)->statusChanged($user, 'final_warning', [
+            'reason' => $reason,
+            'grace_hours' => $graceHours,
+        ]);
+
+        return $this->success([
+            'message' => 'Final warning sent by email and notification.',
+            'id' => $user->id,
+            'final_warning_sent_at' => $user->final_warning_sent_at?->toIso8601String(),
+            'can_disable_after' => $user->final_warning_sent_at?->copy()->addHours($graceHours)->toIso8601String(),
+        ]);
+    }
+
+    /**
+     * Returns null when the account may be disabled now, or the error to answer with.
+     *
+     * @return array{code: string, message: string, extra: array<string, mixed>}|null
+     */
+    private function finalWarningBlocker(User $user, bool $skipRequested): ?array
+    {
+        if (! config('upclift.final_warning.required', true)) {
+            return null;
+        }
+        if ($skipRequested && config('upclift.final_warning.allow_skip', false)) {
+            return null;
+        }
+        if (! Schema::hasColumn('users', 'final_warning_sent_at')) {
+            return null;
+        }
+
+        $sentAt = $user->final_warning_sent_at;
+        $validDays = max(1, (int) config('upclift.final_warning.valid_days', 30));
+
+        if (! $sentAt || $sentAt->lt(now()->subDays($validDays))) {
+            return [
+                'code' => 'FINAL_WARNING_REQUIRED',
+                'message' => 'Send the final warning first. The user gets a last warning by email and notification before the account can be disabled.',
+                'extra' => ['warning' => ['needs_warning' => true]],
+            ];
+        }
+
+        $graceHours = max(0, (int) config('upclift.final_warning.min_hours', 24));
+        $earliest = $sentAt->copy()->addHours($graceHours);
+        if ($earliest->isFuture()) {
+            return [
+                'code' => 'FINAL_WARNING_WAITING',
+                'message' => 'The user was warned on '.$sentAt->format('d M Y H:i T').'. You can disable the account after '.$earliest->format('d M Y H:i T').' so they have time to respond. (Waiting time: '.$graceHours.' hours.)',
+                // Nested on purpose: the frontend shows the first plain string in "details" instead of the message.
+                'extra' => ['warning' => [
+                    'needs_warning' => false,
+                    'can_disable_after' => $earliest->toIso8601String(),
+                ]],
+            ];
+        }
+
+        return null;
     }
 
     /**

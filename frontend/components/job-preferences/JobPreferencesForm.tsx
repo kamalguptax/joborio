@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MapPin, Building2, Star } from "lucide-react";
+import { MapPin, Building2, Star, Wrench } from "lucide-react";
 import MultiSelect from "@/components/ui/MultiSelect";
 import { toast } from "@/components/ui/Toast";
 import { fetchJobMasterFilters } from "@/lib/api/jobMasters";
 import {
   EXPERIENCE_LEVELS,
 } from "@/lib/jobs/opportunityTypes";
+import { pruneSkills, skillsForIndustries } from "@/lib/jobs/industrySkills";
 
 const COUNTRY_OPTIONS = [
   { code: "IN", label: "India" },
@@ -105,6 +106,7 @@ function buildValues(
   countries: string[],
   industries: string[],
   experience: string[],
+  skills: string[],
 ): JobPreferencesValues {
   return {
     niche_ids: initial.niche_ids,
@@ -120,6 +122,7 @@ function buildValues(
     opportunity_preferences: {
       ...(initial.opportunity_preferences ?? defaultPrefs()),
       experience,
+      skills,
     },
   };
 }
@@ -142,6 +145,9 @@ export default function JobPreferencesForm({
       ? initial.opportunity_preferences.experience
       : initial.opportunity_targeting?.audience_type ?? [],
   );
+  const [skills, setSkills] = useState<string[]>(
+    initial.opportunity_preferences?.skills ?? [],
+  );
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -152,6 +158,7 @@ export default function JobPreferencesForm({
         ? initial.opportunity_preferences.experience
         : initial.opportunity_targeting?.audience_type ?? [],
     );
+    setSkills(initial.opportunity_preferences?.skills ?? []);
     onJobTypesChange?.(initial.job_types);
   }, [initial, onJobTypesChange]);
 
@@ -159,8 +166,11 @@ export default function JobPreferencesForm({
     nextCountries: string[],
     nextIndustries: string[],
     nextExperience: string[],
+    nextSkills: string[],
   ) => {
-    onChange?.(buildValues(initial, nextCountries, nextIndustries, nextExperience));
+    onChange?.(
+      buildValues(initial, nextCountries, nextIndustries, nextExperience, nextSkills),
+    );
   };
 
   useEffect(() => {
@@ -190,19 +200,17 @@ export default function JobPreferencesForm({
   const addCountry = (code: string) => {
     const next = code.toUpperCase();
     if (!next) return;
-    setCountries((prev) => {
-      const list = prev.includes(next) ? prev : [...prev, next];
-      emitChange(list, industries, experience);
-      return list;
-    });
+    const list = countries.includes(next) ? countries : [...countries, next];
+    setCountries(list);
+    emitChange(list, industries, experience, skills);
   };
 
   const toggleExperience = (id: string) => {
-    setExperience((prev) => {
-      const list = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
-      emitChange(countries, industries, list);
-      return list;
-    });
+    const list = experience.includes(id)
+      ? experience.filter((x) => x !== id)
+      : [...experience, id];
+    setExperience(list);
+    emitChange(countries, industries, list, skills);
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -210,7 +218,7 @@ export default function JobPreferencesForm({
     if (!onSave) return;
     setSaving(true);
     try {
-      await onSave(buildValues(initial, countries, industries, experience));
+      await onSave(buildValues(initial, countries, industries, experience, skills));
       toast.success("Preferences saved.");
     } catch (err) {
       toast.error(
@@ -222,6 +230,8 @@ export default function JobPreferencesForm({
       setSaving(false);
     }
   };
+
+  const { options: skillOptions, hasUnknownIndustry } = skillsForIndustries(industries);
 
   const body = (
     <div className="space-y-4">
@@ -249,7 +259,7 @@ export default function JobPreferencesForm({
                   onChange={(next) => {
                     const list = next.map((c) => c.toUpperCase());
                     setCountries(list);
-                    emitChange(list, industries, experience);
+                    emitChange(list, industries, experience, skills);
                   }}
                   placeholder="Select country"
                   searchPlaceholder="Search country…"
@@ -280,11 +290,11 @@ export default function JobPreferencesForm({
                       type="button"
                       onClick={() =>
                         on
-                          ? setCountries((prev) => {
-                              const list = prev.filter((c) => c !== code);
-                              emitChange(list, industries, experience);
-                              return list;
-                            })
+                          ? (() => {
+                              const list = countries.filter((c) => c !== code);
+                              setCountries(list);
+                              emitChange(list, industries, experience, skills);
+                            })()
                           : addCountry(code)
                       }
                       className={`font-semibold ${
@@ -322,11 +332,57 @@ export default function JobPreferencesForm({
                 value={industries}
                 onChange={(next) => {
                   const list = next.slice(0, 20);
+                  // Skills depend on the industry: drop the ones that no longer fit.
+                  const nextSkills = pruneSkills(skills, list);
                   setIndustries(list);
-                  emitChange(countries, list, experience);
+                  setSkills(nextSkills);
+                  emitChange(countries, list, experience, nextSkills);
                 }}
                 placeholder="Select industry"
                 searchPlaceholder="Search industry…"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Skills (depend on the selected industries) */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600">
+            <Wrench size={18} strokeWidth={2} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-[15px] font-bold text-[#041b55]">Skills</h3>
+            <p className="mt-0.5 text-sm text-slate-500">
+              {industries.length > 0
+                ? `Skills for ${industries[industries.length - 1]}${
+                    industries.length > 1 ? " and your other industries" : ""
+                  }.`
+                : "Pick an industry first — skills are shown based on it."}
+            </p>
+
+            <div className="mt-4 block text-xs font-semibold text-slate-500">
+              Select Skills
+              <MultiSelect
+                options={skillOptions.map((o) => ({ value: o, label: o }))}
+                value={skills}
+                onChange={(next) => {
+                  const list = next.slice(0, 30);
+                  setSkills(list);
+                  emitChange(countries, industries, experience, list);
+                }}
+                disabled={industries.length === 0}
+                allowCreate={hasUnknownIndustry}
+                placeholder={
+                  industries.length === 0 ? "Select an industry first" : "Select skills"
+                }
+                searchPlaceholder="Search skills…"
+                emptyLabel={
+                  hasUnknownIndustry
+                    ? "No match — press Enter to add your skill"
+                    : "No skills found"
+                }
               />
             </div>
           </div>

@@ -78,6 +78,9 @@ class CreatorPageController extends Controller
 
     public function show(Request $request, string $handle): JsonResponse
     {
+        // Profile URLs are /profile/@{handle}; accept the handle with or without "@".
+        $handle = ltrim(rawurldecode($handle), '@');
+
         $creator = Creator::where('handle', $handle)
             ->with(['niches', 'user:id,name,public_code,avatar_path,cover_path'])
             ->first();
@@ -86,9 +89,8 @@ class CreatorPageController extends Controller
             return $this->error('NOT_FOUND', 'Creator not found.', 404);
         }
 
-        if (! $creator->isApproved()) {
-            return $this->error('NOT_PUBLIC', 'This creator profile is not public yet.', 404);
-        }
+        // The public page is open to everyone, whether or not the account has been
+        // approved yet, so a shared /profile/@handle link never 404s once onboarding is done.
 
         $listings = $creator->listings()
             ->active()

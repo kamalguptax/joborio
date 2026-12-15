@@ -1,0 +1,23 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Creators must now verify their email before signing in. Accounts that already
+ * exist were never asked to, so mark them verified to avoid locking them out.
+ */
+return new class extends Migration
+{
+    public function up(): void
+    {
+        DB::table('users')
+            ->whereNull('email_verified_at')
+            ->update(['email_verified_at' => DB::raw('COALESCE(created_at, CURRENT_TIMESTAMP)')]);
+    }
+
+    public function down(): void
+    {
+        // Irreversible on purpose: we cannot tell which accounts were backfilled.
+    }
+};

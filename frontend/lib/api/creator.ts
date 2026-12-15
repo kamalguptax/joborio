@@ -39,6 +39,11 @@ export function createCreatorOnboarding(body: {
   audience_size_estimate?: number;
   referral_code?: string;
   promote_job_types?: string[];
+  /** City the creator typed in onboarding, and its country (ISO-2). */
+  location?: string;
+  location_country_code?: string;
+  /** What they want to promote: jobs, courses, campaigns. */
+  goals?: string[];
 }) {
   return apiFetch<{ creator: { handle: string }; public_url: string }>(
     "/api/v1/creator/onboarding",

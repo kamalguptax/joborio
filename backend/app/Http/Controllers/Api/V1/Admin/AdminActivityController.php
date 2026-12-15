@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AttributionEvent;
 use App\Models\Creator;
+use App\Models\EarningLedger;
 use App\Models\MemberActivityEvent;
 use App\Models\PprRegistration;
 use App\Models\User;
@@ -35,6 +36,10 @@ class AdminActivityController extends Controller
 
         if ($type === 'signups') {
             return $this->signups($request);
+        }
+
+        if ($type === 'model') {
+            return $this->modelRecords($request);
         }
 
         return $this->clicks($request);
@@ -858,6 +863,98 @@ class AdminActivityController extends Controller
         ]);
     }
 
+
+    /**
+     * Records behind one pricing model (ppc | ppr | ppl | ppa | ppe) for one user,
+     * in one common row shape so a single table can show any model.
+     */
+    private function modelRecords(Request $request): JsonResponse
+    {
+        $model = strtolower($request->string('model')->toString());
+        $userId = $request->integer('user_id');
+        $perPage = min((int) $request->input('per_page', 40), 100);
+        $creatorIds = fn ($q) => $q->whereHas('creator', fn ($c) => $c->where('user_id', $userId));
+
+        // Publisher accounts have no creator row: read their numbers from the publisher tables.
+        if ($userId > 0 && in_array($model, ['ppc', 'ppr', 'ppl', 'ppa', 'ppe'], true)) {
+            $owner = \App\Models\User::query()->find($userId);
+            $publisher = $owner && ! $owner->creator ? $owner->publishers()->first() : null;
+            if ($publisher) {
+                [$rows, $meta] = app(\App\Services\Admin\PublisherAdminData::class)
+                    ->records($publisher, $userId, 'activity', $model, $request->integer('page', 1), $perPage);
+
+                return $this->success($rows, 200, $meta + ['type' => 'model', 'model' => $model]);
+            }
+        }
+
+        if (! in_array($model, ['ppc', 'ppr', 'ppl', 'ppa', 'ppe'], true) || $userId <= 0) {
+            return $this->success([], 200, ['type' => 'model', 'current_page' => 1, 'last_page' => 1, 'total' => 0]);
+        }
+
+        if ($model === 'ppr') {
+            $paginator = $creatorIds(PprRegistration::query())
+                ->with(['listing:id,title,company_name'])
+                ->orderByDesc('created_at')
+                ->paginate($perPage);
+            $rows = collect($paginator->items())->map(fn ($r) => [
+                'id' => $r->id,
+                'title' => $r->listing?->title ?: 'Registration',
+                'detail' => (string) $r->email,
+                'status' => (string) $r->status,
+                'amount_usd' => null,
+                'created_at' => optional($r->created_at)?->toIso8601String(),
+            ]);
+        } elseif ($model === 'ppe') {
+            $paginator = EarningLedger::query()
+                ->whereHas('creator', fn ($c) => $c->where('user_id', $userId))
+                ->where('earning_type', 'ppe')
+                ->orderByDesc('id')
+                ->paginate($perPage);
+            $rows = collect($paginator->items())->map(fn ($r) => [
+                'id' => $r->id,
+                'title' => 'Post promote earning',
+                'detail' => '',
+                'status' => (string) $r->state,
+                'amount_usd' => (float) $r->net_usd,
+                'created_at' => optional($r->created_at)?->toIso8601String(),
+            ]);
+        } else {
+            $query = $creatorIds(AttributionEvent::query())
+                ->with(['listing:id,title,company_name', 'earning:id,attribution_event_id,net_usd,state'])
+                ->orderByDesc('created_at');
+
+            if ($model === 'ppc') {
+                $query->verifiedClicks();
+            } elseif ($model === 'ppl') {
+                $query->whereIn('event_type', AdminUserController::LEAD_EVENT_TYPES);
+            } else {
+                $query->where('event_type', 'ppa');
+            }
+
+            $paginator = $query->paginate($perPage);
+            $rows = collect($paginator->items())->map(function ($e) {
+                $meta = is_array($e->meta) ? $e->meta : [];
+
+                return [
+                    'id' => $e->id,
+                    'title' => $e->listing?->title ?: ($meta['title'] ?? 'Job'),
+                    'detail' => (string) ($e->ip_address ?? ''),
+                    'status' => $e->earning?->state ?: (string) ($e->fraud_status ?: $e->event_type),
+                    'amount_usd' => $e->earning ? (float) $e->earning->net_usd : null,
+                    'created_at' => optional($e->created_at)?->toIso8601String(),
+                ];
+            });
+        }
+
+        return $this->success($rows->values()->all(), 200, [
+            'type' => 'model',
+            'model' => $model,
+            'current_page' => $paginator->currentPage(),
+            'last_page' => $paginator->lastPage(),
+            'total' => $paginator->total(),
+        ]);
+    }
+
     private function signups(Request $request): JsonResponse
     {
         $query = PprRegistration::query()
@@ -867,6 +964,11 @@ class AdminActivityController extends Controller
                 'listing:id,title,company_name',
             ])
             ->orderByDesc('created_at');
+
+        // Only this user's registrations when a user is given (was returning everyone's).
+        if ($userId = $request->integer('user_id')) {
+            $query->whereHas('creator', fn ($creator) => $creator->where('user_id', $userId));
+        }
 
         if ($request->filled('status')) {
             $query->where('status', $request->string('status')->toString());

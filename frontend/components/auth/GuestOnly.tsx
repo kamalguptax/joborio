@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { fetchMe } from "@/lib/api/auth";
 import { ApiClientError } from "@/lib/api/client";
 import { clearAuthToken, getAuthToken } from "@/lib/auth/session";
+import { clearCachedUser } from "@/lib/auth/userCache";
 import {
   canVisit,
   hasLoginRole,
@@ -15,7 +16,7 @@ import {
   type LoginRole,
 } from "@/lib/auth/redirect";
 import { sanitizeNextParam } from "@/lib/auth/safeRedirect";
-import { CenteredCardSkeleton } from "@/components/ui/Skeleton";
+import AuthShellSkeleton from "@/components/auth/AuthShellSkeleton";
 
 /**
  * For login / signup / register pages. A signed-in user is sent straight to their
@@ -29,9 +30,15 @@ export default function GuestOnly({
   children,
   prefer,
   role,
+  wide = false,
+  fields = 3,
 }: {
   children: ReactNode;
   prefer?: "employer";
+  /** Skeleton shape: same as AuthShell's `wide` (registration pages). */
+  wide?: boolean;
+  /** Skeleton shape: number of input rows. */
+  fields?: number;
   /**
    * Creator / brand / publisher pages: only a signed-in user of THIS account
    * type is sent on to the dashboard. Someone signed in as another type still
@@ -72,10 +79,12 @@ export default function GuestOnly({
       })
       .catch((err) => {
         if (cancelled) return;
-        // Only drop the token when the server says it is no longer valid; if the
-        // API is merely unreachable, keep it and let the visitor see the form.
-        if (err instanceof ApiClientError && (err.status === 401 || err.status === 403)) {
+        // Only drop the token when the server says it is no longer valid (401); if the
+        // API is merely unreachable (or it is an admin-console token), keep it and let
+        // the visitor see the form.
+        if (err instanceof ApiClientError && err.status === 401) {
           clearAuthToken();
+          clearCachedUser();
         }
         setIsGuest(true);
       });
@@ -85,6 +94,6 @@ export default function GuestOnly({
     };
   }, [router, prefer, role]);
 
-  if (!isGuest) return <CenteredCardSkeleton />;
+  if (!isGuest) return <AuthShellSkeleton wide={wide} fields={fields} />;
   return <>{children}</>;
 }
