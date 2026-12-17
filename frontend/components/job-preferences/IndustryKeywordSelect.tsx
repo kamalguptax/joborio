@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { fetchJobMasterFilters } from "@/lib/api/jobMasters";
+import { fetchNiches } from "@/lib/api/creator";
 import { fetchSyndicatedJobs } from "@/lib/api/syndication";
 import MultiSelect, { type MultiSelectOption } from "@/components/ui/MultiSelect";
 
@@ -364,17 +364,13 @@ export default function IndustryKeywordSelect({
   const [loadingKeywords, setLoadingKeywords] = useState(false);
 
   useEffect(() => {
-    fetchJobMasterFilters()
-      .then((masters) => {
-        const cats = (masters.category ?? [])
-          .map((row) => row.name.trim())
+    fetchNiches()
+      .then((rows) => {
+        const cats = (rows ?? [])
+          .map((row) => String(row.name ?? "").trim())
           .filter(Boolean);
-        // Keep curated industries (Engineering, Marketing, …) so keyword maps apply.
-        setIndustryBase(
-          cats.length > 0
-            ? [...INDUSTRY_FALLBACK, ...cats]
-            : INDUSTRY_FALLBACK,
-        );
+        // Same creator niches the admin picks as campaign categories.
+        setIndustryBase(cats.length > 0 ? cats : INDUSTRY_FALLBACK);
       })
       .catch(() => setIndustryBase(INDUSTRY_FALLBACK));
   }, []);

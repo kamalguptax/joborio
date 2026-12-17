@@ -53,13 +53,16 @@ export function verifyEmailOtp(body: { email: string; otp: string }) {
 }
 
 export function resendEmailOtp(body: { email: string }) {
-  return apiFetch<{ message: string; otp_sent?: boolean; debug_otp?: string }>(
-    "/api/v1/auth/email/resend-otp",
-    {
-      method: "POST",
-      body: JSON.stringify(body),
-    },
-  );
+  return apiFetch<{
+    message: string;
+    otp_sent?: boolean;
+    debug_otp?: string | null;
+    already_verified?: boolean;
+    resent?: boolean;
+  }>("/api/v1/auth/email/resend-otp", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
 }
 
 export function forgotPassword(body: {

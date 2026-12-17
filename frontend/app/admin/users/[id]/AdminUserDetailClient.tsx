@@ -662,7 +662,6 @@ export default function AdminUserDetailClient() {
     ...(creator
       ? ([
           ["Approval", String(creator.approval_status ?? "pending")],
-          ["Trust tier", String(creator.trust_tier ?? "—")],
           ["Referral code", String(rawCreator?.referral_code ?? "—")],
           [
             "Onboarding done",
@@ -1910,20 +1909,6 @@ export default function AdminUserDetailClient() {
                   />
                 </label>
                 <label className="block text-xs font-semibold uppercase text-slate-500">
-                  Trust tier
-                  <input
-                    value={profileForm.trust_tier}
-                    onChange={(e) =>
-                      setProfileForm((p) => ({
-                        ...p,
-                        trust_tier: e.target.value,
-                      }))
-                    }
-                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#1c1b27] px-3 py-2 text-sm font-normal normal-case text-zinc-100"
-                    placeholder="standard / trusted"
-                  />
-                </label>
-                <label className="block text-xs font-semibold uppercase text-slate-500">
                   Audience size
                   <input
                     type="number"
@@ -1939,38 +1924,12 @@ export default function AdminUserDetailClient() {
                   />
                 </label>
                 <label className="block text-xs font-semibold uppercase text-slate-500">
-                  Accent color
-                  <input
-                    value={profileForm.accent_color}
-                    onChange={(e) =>
-                      setProfileForm((p) => ({
-                        ...p,
-                        accent_color: e.target.value,
-                      }))
-                    }
-                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#1c1b27] px-3 py-2 text-sm font-normal normal-case text-zinc-100"
-                    placeholder="#6664a8"
-                  />
-                </label>
-                <label className="block text-xs font-semibold uppercase text-slate-500">
                   Location
                   <input
                     value={profileForm.location}
                     onChange={(e) => setProfileForm((p) => ({ ...p, location: e.target.value }))}
                     className="mt-1 w-full rounded-lg border border-white/15 bg-[#1c1b27] px-3 py-2 text-sm font-normal normal-case text-zinc-100"
                     placeholder="Lucknow, India"
-                  />
-                </label>
-                <label className="block text-xs font-semibold uppercase text-slate-500">
-                  Country code
-                  <input
-                    maxLength={2}
-                    value={profileForm.location_country_code}
-                    onChange={(e) =>
-                      setProfileForm((p) => ({ ...p, location_country_code: e.target.value }))
-                    }
-                    className="mt-1 w-full rounded-lg border border-white/15 bg-[#1c1b27] px-3 py-2 text-sm font-normal normal-case text-zinc-100"
-                    placeholder="IN"
                   />
                 </label>
                 <label className="block text-xs font-semibold uppercase text-slate-500">

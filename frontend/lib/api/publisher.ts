@@ -339,6 +339,7 @@ export type MarketplaceCampaign = {
   brand_logo_url?: string | null;
   creative_url?: string | null;
   category?: string | null;
+  description?: string | null;
   country_code?: string | null;
   listing_title?: string | null;
   destination_url?: string | null;
@@ -354,11 +355,19 @@ export type PublisherAssignment = {
   accepted_rate_usd?: string | number | null;
   rate_version?: number;
   destination_url?: string | null;
+  brand_name?: string | null;
+  brand_logo_url?: string | null;
+  creative_url?: string | null;
   program?: {
     id: number;
     title: string;
+    description?: string | null;
     pricing_model?: string;
+    promotion_type?: string | null;
     status?: string;
+    creative_url?: string | null;
+    brand_logo_url?: string | null;
+    brand_name?: string | null;
   } | null;
   community?: { id: number; code: string; name: string } | null;
 };
@@ -366,7 +375,10 @@ export type PublisherAssignment = {
 export function fetchPublisherMarketplace(opts?: {
   type?: "all" | "job" | "campaign";
   community_id?: number | null;
-  /** Default true on API. Pass false for Post Studio full board. */
+  /**
+   * Default true on API: jobs match niches/preferences; PPC/PPE/PPR always show.
+   * Pass false for Post Studio / community pickers that need the full board.
+   */
   match_preferences?: boolean;
 }) {
   const q = new URLSearchParams();

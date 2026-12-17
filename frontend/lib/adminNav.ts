@@ -47,7 +47,15 @@ export const adminNavGroups: AdminNavGroup[] = [
       { href: "/admin/campaigns", label: "Campaigns", desc: "PPC · PPR · PPA · PPE · Courses" },
       { href: "/admin/distribution", label: "Distribution", desc: "Feeds & job distribution" },
       { href: "/admin/jobs", label: "Jobs catalog", desc: "Cached XML jobs" },
-      { href: "/admin/listings", label: "Listings", desc: "Active listings" },
+      {
+        href: "/admin/listings",
+        label: "Job listings",
+        desc: "Add & manage jobs",
+        children: [
+          { href: "/admin/listings", label: "All jobs" },
+          { href: "/admin/listings/new", label: "Add job" },
+        ],
+      },
       { href: "/admin/programs", label: "Programs", desc: "Employer programs" },
     ],
   },
@@ -62,7 +70,12 @@ export const adminNavGroups: AdminNavGroup[] = [
     label: "Tracking and data",
     items: [
       { href: "/admin/website-tracking", label: "Tracking links", desc: "Embed & tracked sites" },
-      { href: "/admin/activity", label: "Conversions", desc: "Clicks & signups" },
+      {
+        href: "/admin/activity/?panel=jobs",
+        label: "Conversions",
+        desc: "Jobs / campaign conversions",
+        aliases: ["/admin/activity"],
+      },
       { href: "/admin/client-api", label: "Client API links", desc: "S2S / webhook / pull" },
       { href: "/admin/job-masters", label: "Filter masters", desc: "Job filter options" },
       { href: "/admin/geo", label: "Geo map", desc: "Traffic map" },
@@ -127,11 +140,18 @@ export const adminSidebarGroups: AdminNavGroup[] = [
         aliases: ["/admin/syndication-feeds"],
         children: [
           { href: "/admin/syndication-feeds", label: "XML feeds" },
-          { href: "/admin/import", label: "Data import" },
         ],
       },
       { href: "/admin/jobs", label: "Jobs catalog", desc: "Cached XML jobs" },
-      { href: "/admin/listings", label: "Listings", desc: "Active listings" },
+      {
+        href: "/admin/listings",
+        label: "Job listings",
+        desc: "Add & manage jobs",
+        children: [
+          { href: "/admin/listings", label: "All jobs" },
+          { href: "/admin/listings/new", label: "Add job" },
+        ],
+      },
       { href: "/admin/programs", label: "Programs", desc: "Employer programs" },
     ],
   },
@@ -150,7 +170,16 @@ export const adminSidebarGroups: AdminNavGroup[] = [
     label: "Tracking and data",
     items: [
       { href: "/admin/website-tracking", label: "Tracking links", desc: "Tracked sites" },
-      { href: "/admin/activity", label: "Conversions", desc: "Clicks & signups" },
+      {
+        href: "/admin/activity/?panel=jobs",
+        label: "Conversions",
+        desc: "Jobs / campaign conversions",
+        aliases: ["/admin/activity"],
+        children: [
+          { href: "/admin/activity/?panel=jobs", label: "By job / campaign" },
+          { href: "/admin/activity/?panel=conversions", label: "Conversions (by job)" },
+        ],
+      },
       { href: "/admin/client-api", label: "Client API links", desc: "Client integrations" },
       { href: "/admin/job-masters", label: "Filter masters", desc: "Job filters" },
       { href: "/admin/geo", label: "Geo map", desc: "Traffic map" },

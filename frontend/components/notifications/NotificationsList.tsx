@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   fetchNotifications,
   markAllNotificationsReadFor,
@@ -16,7 +15,6 @@ import Pager from "@/components/wallet/Pager";
 const PER_PAGE = 10;
 
 export default function NotificationsList({ scope }: { scope: NotificationScope }) {
-  const router = useRouter();
   const [page, setPage] = useState(1);
   const [data, setData] = useState<NotificationPage | null>(null);
   const [failed, setFailed] = useState(false);
@@ -48,9 +46,16 @@ export default function NotificationsList({ scope }: { scope: NotificationScope 
             }
           : d,
       );
-      markNotificationRead(scope, n.id).catch(() => load());
+      void markNotificationRead(scope, n.id).catch(() => load());
     }
-    if (n.meta?.link) router.push(n.meta.link);
+    const fromMeta =
+      typeof n.meta?.link === "string" ? n.meta.link.trim() : "";
+    const link =
+      fromMeta ||
+      (scope === "creator"
+        ? "/creator/campaigns"
+        : "/publisher/marketplace");
+    window.location.assign(link);
   };
 
   const rows = data?.items ?? [];

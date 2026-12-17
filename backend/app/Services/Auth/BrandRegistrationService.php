@@ -135,8 +135,9 @@ class BrandRegistrationService
             report(new \RuntimeException('Brand OTP mail failed for '.$user->email));
         }
 
-        // In non-production, attach OTP only when mailer is "log" so QA can verify.
-        $debugOtp = app()->environment('local') && config('mail.default') === 'log'
+        // Non-production log/array mailers: expose OTP so verify still works without a real inbox.
+        $mailer = (string) config('mail.default');
+        $debugOtp = (! app()->environment('production') && in_array($mailer, ['log', 'array'], true))
             ? $otp
             : null;
 

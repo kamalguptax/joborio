@@ -39,8 +39,11 @@ export const metadata: Metadata = {
   description:
     "Find opportunities. Grow your career. Earn on verified clicks and registrations with Upclift.",
   icons: {
-    icon: [{ url: "/favicon.ico" }, { url: "/images/upclift-icon.png", type: "image/png" }],
-    apple: "/images/upclift-icon.png",
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/images/upclift-icon.png", type: "image/png", sizes: "512x512" },
+    ],
+    apple: [{ url: "/images/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
 };
 

@@ -10,7 +10,11 @@ import {
   type AdminOpsSnapshot,
   type AdminOverview,
 } from "@/lib/api/admin";
-import { AdminAlert, AdminLinkButton } from "@/components/admin/admin-ui";
+import {
+  AdminAlert,
+  AdminLinkButton,
+  AdminSelect,
+} from "@/components/admin/admin-ui";
 import { PageSkeleton } from "@/components/ui/Skeleton";
 import { adminPath } from "@/lib/adminNav";
 import { adminUserPath } from "@/lib/staticExport";
@@ -45,12 +49,6 @@ const CAMPAIGN_OPTIONS: Array<{ id: AdminOpsCampaignType; label: string }> = [
   { id: "job", label: "Jobs" },
   { id: "other", label: "Other" },
 ];
-
-function filterChipClass(active: boolean) {
-  return active
-    ? "border-[#6664a8] bg-[#2b2940] text-[#f4f3fa]"
-    : "border-[#34324a] bg-[#15141e] text-[#b4b2c6] hover:border-[#6664a8]/hover:text-[#f4f3fa]";
-}
 
 function fmt(n: number) {
   return Number(n || 0).toLocaleString();
@@ -325,30 +323,16 @@ export default function AdminDashboardPage() {
             {loading ? " · updating…" : ""}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <AdminLinkButton href={adminPath("/admin/client-api")}>
-            Add client API link
-          </AdminLinkButton>
-          <AdminLinkButton
-            href={adminPath("/admin/users/?roles=admin,sub_admin")}
-            variant="primary"
-          >
-            Users
-          </AdminLinkButton>
-        </div>
-      </div>
-
-      <div className="mb-4 flex flex-col gap-3 rounded-[10px] border border-[#2a2839] bg-[#15141e] p-3.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="mr-1 text-[11.5px] font-medium uppercase tracking-wide text-[#8e8ca3]">
-            Date
-          </span>
-          {RANGE_OPTIONS.map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => {
-                if (opt.id === "custom" && (!customFrom || !customTo)) {
+        <div className="ml-auto flex flex-wrap items-end justify-end gap-2.5">
+          <label className="flex min-w-[8.5rem] flex-col gap-1">
+            <span className="text-[11.5px] font-medium uppercase tracking-wide text-[#8e8ca3]">
+              Date
+            </span>
+            <AdminSelect
+              value={range}
+              onChange={(e) => {
+                const next = e.target.value as AdminOpsRange;
+                if (next === "custom" && (!customFrom || !customTo)) {
                   const to = new Date();
                   const from = new Date();
                   from.setDate(from.getDate() - 29);
@@ -356,59 +340,80 @@ export default function AdminDashboardPage() {
                   setCustomFrom(iso(from));
                   setCustomTo(iso(to));
                 }
-                setRange(opt.id);
+                setRange(next);
               }}
-              className={`rounded-md border px-2.5 py-1 text-[12.5px] font-medium transition ${filterChipClass(
-                range === opt.id,
-              )}`}
+              className="w-auto min-w-[8.5rem] py-2 pl-3 pr-8 text-[12.5px]"
+              aria-label="Date range"
             >
-              {opt.label}
-            </button>
-          ))}
+              {RANGE_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </AdminSelect>
+          </label>
+          <label className="flex min-w-[8.5rem] flex-col gap-1">
+            <span className="text-[11.5px] font-medium uppercase tracking-wide text-[#8e8ca3]">
+              Campaign
+            </span>
+            <AdminSelect
+              value={campaignType}
+              onChange={(e) =>
+                setCampaignType(e.target.value as AdminOpsCampaignType)
+              }
+              className="w-auto min-w-[8.5rem] py-2 pl-3 pr-8 text-[12.5px]"
+              aria-label="Campaign type"
+            >
+              {CAMPAIGN_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </AdminSelect>
+          </label>
           {range === "custom" ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="flex items-center gap-1.5 text-[12px] text-[#b4b2c6]">
-                From
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="flex flex-col gap-1 text-[12px] text-[#b4b2c6]">
+                <span className="text-[11.5px] font-medium uppercase tracking-wide text-[#8e8ca3]">
+                  From
+                </span>
                 <input
                   type="date"
                   value={customFrom}
                   onChange={(e) => setCustomFrom(e.target.value)}
-                  className="rounded-md border border-[#34324a] bg-[#1c1b27] px-2 py-1 text-[12.5px] text-[#f4f3fa]"
+                  className="rounded-[10px] border border-[#34324a] bg-[#0f0e16] px-3 py-2 text-[12.5px] text-[#f4f3fa]"
                 />
               </label>
-              <label className="flex items-center gap-1.5 text-[12px] text-[#b4b2c6]">
-                To
+              <label className="flex flex-col gap-1 text-[12px] text-[#b4b2c6]">
+                <span className="text-[11.5px] font-medium uppercase tracking-wide text-[#8e8ca3]">
+                  To
+                </span>
                 <input
                   type="date"
                   value={customTo}
                   onChange={(e) => setCustomTo(e.target.value)}
-                  className="rounded-md border border-[#34324a] bg-[#1c1b27] px-2 py-1 text-[12.5px] text-[#f4f3fa]"
+                  className="rounded-[10px] border border-[#34324a] bg-[#0f0e16] px-3 py-2 text-[12.5px] text-[#f4f3fa]"
                 />
               </label>
             </div>
           ) : null}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="mr-1 text-[11.5px] font-medium uppercase tracking-wide text-[#8e8ca3]">
-            Campaign
-          </span>
-          {CAMPAIGN_OPTIONS.map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => setCampaignType(opt.id)}
-              className={`rounded-md border px-2.5 py-1 text-[12.5px] font-medium transition ${filterChipClass(
-                campaignType === opt.id,
-              )}`}
+          <div className="flex flex-wrap gap-2 self-end">
+            <AdminLinkButton href={adminPath("/admin/client-api")}>
+              Add client API link
+            </AdminLinkButton>
+            <AdminLinkButton
+              href={adminPath("/admin/users/?roles=admin,sub_admin")}
+              variant="primary"
             >
-              {opt.label}
-            </button>
-          ))}
+              Users
+            </AdminLinkButton>
+          </div>
         </div>
-        {error ? (
-          <p className="text-[12.5px] text-[#ff8a96]">{error}</p>
-        ) : null}
       </div>
+
+      {error ? (
+        <p className="mb-4 text-[12.5px] text-[#ff8a96]">{error}</p>
+      ) : null}
 
       <DashboardHero
         counts={c as unknown as Record<string, number>}
@@ -758,7 +763,7 @@ export default function AdminDashboardPage() {
             ["Creators", c.creators ?? 0, "/admin/users/?role=creator"],
             ["Publishers", c.publishers ?? 0, "/admin/publishers"],
             ["Tracking links", c.tracked_websites ?? 0, "/admin/website-tracking"],
-            ["Listings", c.listings_active ?? 0, "/admin/listings"],
+            ["Job listings", c.listings_active ?? 0, "/admin/listings"],
             ["API links", c.syndication_feeds_total ?? feeds.length, "/admin/client-api"],
             ["XML jobs", c.syndication_jobs ?? 0, "/admin/jobs"],
           ].map(([label, value, href]) => (

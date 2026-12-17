@@ -9,6 +9,7 @@ use App\Support\ApiResponse;
 use App\Support\TrackingPublicUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 
 class CreatorListingController extends Controller
 {
@@ -23,19 +24,41 @@ class CreatorListingController extends Controller
             return $this->error('NOT_A_CREATOR', 'Creator profile not found.', 404);
         }
 
+        $programCols = ['id', 'employer_id', 'pricing_model', 'promotion_type', 'title'];
+        if (Schema::hasColumn('programs', 'creative_path')) {
+            $programCols[] = 'creative_path';
+        }
+        $employerCols = ['id', 'user_id', 'company_name'];
+        if (Schema::hasColumn('employers', 'trading_name')) {
+            $employerCols[] = 'trading_name';
+        }
+        if (Schema::hasColumn('employers', 'logo_path')) {
+            $employerCols[] = 'logo_path';
+        }
+
         $listings = $creator->listings()
             ->active()
+            ->with([
+                'program:'.implode(',', $programCols),
+                'program.employer:'.implode(',', $employerCols),
+                'program.employer.user:id,avatar_path',
+            ])
             ->orderByDesc('creator_listing.is_pinned')
             ->orderByDesc('listings.updated_at')
             ->get()
             ->map(function (Listing $listing) use ($creator) {
                 $token = $this->tracking->getOrCreateToken($creator, $listing);
+                $program = $listing->program;
+                $employer = $program?->employer;
 
                 return [
                     'listing' => $listing,
                     'is_pinned' => (bool) $listing->pivot->is_pinned,
                     'is_hidden' => (bool) $listing->pivot->is_hidden,
                     'tracked_url' => TrackingPublicUrl::forToken($token->token),
+                    'brand_name' => $employer?->trading_name ?: $employer?->company_name ?: $listing->company_name,
+                    'brand_logo_url' => $employer?->logo_url,
+                    'creative_url' => $program?->creative_url,
                 ];
             });
 

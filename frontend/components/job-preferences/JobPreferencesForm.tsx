@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { MapPin, Building2, Star, Wrench } from "lucide-react";
 import MultiSelect from "@/components/ui/MultiSelect";
 import { toast } from "@/components/ui/Toast";
-import { fetchJobMasterFilters } from "@/lib/api/jobMasters";
+import { fetchNiches } from "@/lib/api/creator";
 import {
   EXPERIENCE_LEVELS,
 } from "@/lib/jobs/opportunityTypes";
@@ -175,22 +175,17 @@ export default function JobPreferencesForm({
 
   useEffect(() => {
     let cancelled = false;
-    fetchJobMasterFilters()
-      .then((res) => {
+    fetchNiches()
+      .then((rows) => {
         if (cancelled) return;
-        const fromApi = (res.category ?? [])
+        // Same creator niches the admin picks as campaign categories.
+        const fromApi = (rows ?? [])
           .map((row) => String(row.name ?? "").trim())
           .filter(Boolean);
-        if (fromApi.length) {
-          setIndustryOptions(
-            Array.from(new Set([...INDUSTRY_FALLBACK, ...fromApi])).sort((a, b) =>
-              a.localeCompare(b),
-            ),
-          );
-        }
+        if (fromApi.length) setIndustryOptions(Array.from(new Set(fromApi)));
       })
       .catch(() => {
-        /* keep fallback */
+        /* API down: keep the fallback list */
       });
     return () => {
       cancelled = true;
@@ -328,8 +323,13 @@ export default function JobPreferencesForm({
             <div className="mt-4 block text-xs font-semibold text-slate-500">
               Select Industry
                 <MultiSelect
-                options={industryOptions.map((o) => ({ value: o, label: o }))}
+                options={Array.from(new Set([...industryOptions, ...industries])).map((o) => ({
+                  value: o,
+                  label: o,
+                }))}
                 value={industries}
+                allowCreate
+                createLabel={(q) => `Add custom industry “${q}”`}
                 onChange={(next) => {
                   const list = next.slice(0, 20);
                   // Skills depend on the industry: drop the ones that no longer fit.

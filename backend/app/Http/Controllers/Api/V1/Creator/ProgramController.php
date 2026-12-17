@@ -24,6 +24,7 @@ class ProgramController extends Controller
 
         $available = $this->programs->availableFor($creator);
         $joined = $creator->programs()
+            ->where('programs.status', 'active')
             ->wherePivot('status', 'active')
             ->with(CreatorProgramService::relations())
             ->get();
@@ -34,6 +35,11 @@ class ProgramController extends Controller
             'campaigns' => $campaigns->map(function (Program $p) use ($joinedIds) {
                 $listing = $p->listing;
                 $payload = $p->toArray();
+                $media = CreatorProgramService::mediaPayload($p);
+                // Always surface media fields (APP_URL / accessors can be easy to miss on clients).
+                $payload['creative_url'] = $media['creative_url'];
+                $payload['brand_logo_url'] = $media['brand_logo_url'];
+                $payload['brand_name'] = $media['brand_name'];
                 if ($listing) {
                     $payload['listing'] = array_merge(
                         is_array($payload['listing'] ?? null) ? $payload['listing'] : [
@@ -46,6 +52,12 @@ class ProgramController extends Controller
                             'ppa_rate_usd' => $listing->ppa_rate_usd,
                         ],
                     );
+                }
+                if (is_array($payload['employer'] ?? null)) {
+                    $payload['employer']['logo_url'] = $media['brand_logo_url'];
+                    if ($media['brand_name'] && empty($payload['employer']['company_name'])) {
+                        $payload['employer']['company_name'] = $media['brand_name'];
+                    }
                 }
 
                 return [

@@ -2,6 +2,7 @@
 
 namespace App\Services\Programs;
 
+use App\Models\Creator;
 use App\Models\Employer;
 use App\Models\Listing;
 use App\Models\Program;
@@ -100,10 +101,10 @@ class ProgramService
                 $programPayload['engage_brief'] = $data['engage_brief'];
             }
             if (array_key_exists('starts_at', $data)) {
-                $programPayload['starts_at'] = $data['starts_at'] ?: null;
+                $programPayload['starts_at'] = self::asUtcInstant($data['starts_at']);
             }
             if (array_key_exists('ends_at', $data)) {
-                $programPayload['ends_at'] = $data['ends_at'] ?: null;
+                $programPayload['ends_at'] = self::asUtcInstant($data['ends_at']);
             }
             if (Schema::hasColumn('programs', 'lead_type') && array_key_exists('lead_type', $data)) {
                 $programPayload['lead_type'] = $data['lead_type'] ?: null;
@@ -250,10 +251,10 @@ class ProgramService
                 ));
             }
             if (array_key_exists('starts_at', $data)) {
-                $payload['starts_at'] = $data['starts_at'] ?: null;
+                $payload['starts_at'] = self::asUtcInstant($data['starts_at']);
             }
             if (array_key_exists('ends_at', $data)) {
-                $payload['ends_at'] = $data['ends_at'] ?: null;
+                $payload['ends_at'] = self::asUtcInstant($data['ends_at']);
             }
             if (Schema::hasColumn('programs', 'lead_type') && array_key_exists('lead_type', $data)) {
                 $payload['lead_type'] = $data['lead_type'] ?: null;
@@ -293,6 +294,7 @@ class ProgramService
             }
 
             $program->update($payload);
+            $this->shareOpenCampaignWithCreators($program->fresh());
 
             if ($program->listing) {
                 $listingPayload = [
@@ -332,6 +334,7 @@ class ProgramService
 
         $fresh = $program->fresh(['listing']);
         $this->ads->queueForProgram($fresh);
+        $this->shareOpenCampaignWithCreators($fresh);
 
         return $fresh;
     }
@@ -367,6 +370,59 @@ class ProgramService
                 'linkedin_configured' => app(\App\Services\Ads\LinkedInAdsService::class)->isConfigured(),
             ],
         ];
+    }
+
+    /**
+     * Every active campaign is placed on every creator.
+     * Existing pins and hides are left alone.
+     */
+    private function shareOpenCampaignWithCreators(Program $program): void
+    {
+        if ($program->status !== 'active' || ! $program->listing_id) {
+            return;
+        }
+
+        Creator::query()
+            ->whereHas('user', fn ($q) => $q->where('is_active', true))
+            ->select('id')
+            ->chunkById(200, function ($creators) use ($program) {
+                $rows = [];
+                foreach ($creators as $creator) {
+                    $rows[] = [
+                        'creator_id' => $creator->id,
+                        'listing_id' => $program->listing_id,
+                        'is_pinned' => false,
+                        'is_hidden' => false,
+                    ];
+                }
+                if ($rows !== []) {
+                    DB::table('creator_listing')->insertOrIgnore($rows);
+                }
+            });
+    }
+
+    /**
+     * Datetime-local has no timezone. India wall-clock values are converted to UTC.
+     * Values that already include Z or an offset are left as that instant.
+     */
+    private static function asUtcInstant(mixed $value): mixed
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        if ($value instanceof \DateTimeInterface) {
+            return \Illuminate\Support\Carbon::parse($value)->utc();
+        }
+
+        $text = trim((string) $value);
+        if ($text === '') {
+            return null;
+        }
+        if (preg_match('/(?:Z|[+-]\d{2}:?\d{2})$/', $text)) {
+            return \Illuminate\Support\Carbon::parse($text)->utc();
+        }
+
+        return \Illuminate\Support\Carbon::parse($text, 'Asia/Kolkata')->utc();
     }
 
     /** Category text can be several niche names joined together; keep it within the column. */

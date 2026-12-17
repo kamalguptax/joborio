@@ -262,6 +262,15 @@ export function defaultCampaignSchedule(days = 30): {
   };
 }
 
+/** datetime-local is the browser clock. Send UTC so India time is not stored as UTC. */
+export function campaignInstantIso(localValue: string): string | undefined {
+  const raw = localValue.trim();
+  if (!raw) return undefined;
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return raw;
+  return parsed.toISOString();
+}
+
 export function toLocalDateTimeInput(value?: string | null): string {
   if (!value) return "";
   const d = new Date(value);

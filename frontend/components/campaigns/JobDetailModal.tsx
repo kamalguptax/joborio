@@ -7,20 +7,19 @@ import {
   Check,
   CheckCircle2,
   Clock,
-  Copy,
   ExternalLink,
   Info,
-  Link2,
   ListChecks,
   Megaphone,
+  Copy,
   MapPin,
   ShieldAlert,
   Target,
   Wallet,
   X,
 } from "lucide-react";
-import ShareLinkButton from "@/components/share/ShareLinkButton";
 import JobDescription from "@/components/jobs/JobDescription";
+import { toast } from "@/components/ui/Toast";
 
 export type DetailSectionTone = "default" | "info" | "warn";
 
@@ -125,9 +124,10 @@ export default function JobDetailModal({ detail, onClose }: Props) {
     try {
       await navigator.clipboard.writeText(detail.shareUrl);
       setCopied(true);
+      toast.success("Link copied");
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      /* clipboard blocked */
+      toast.error("Could not copy the link.");
     }
   };
 
@@ -316,38 +316,18 @@ export default function JobDetailModal({ detail, onClose }: Props) {
           })}
         </div>
 
-        {/* Share footer */}
+        {/* Share copies the link. The URL stays off the screen. */}
         <div className="shrink-0 border-t border-slate-200 bg-white px-5 py-4 sm:px-7">
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-            <Link2 size={13} aria-hidden="true" />
-            Your share link
-          </p>
-          <div className="mt-2 flex min-w-0 items-center gap-2 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-3 pr-1.5">
-            <span className="min-w-0 flex-1 truncate text-xs text-slate-600">
-              {detail.shareUrl || "Preparing your link…"}
-            </span>
+          <div className="flex gap-2">
             <button
               type="button"
               onClick={() => void copyLink()}
               disabled={!detail.shareUrl}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#2a4570] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#1f3556] disabled:opacity-50"
+              className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-700 disabled:opacity-50"
             >
-              {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-              {copied ? "Copied" : "Copy"}
+              {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+              {copied ? "Link copied" : "Copy link"}
             </button>
-          </div>
-          <div className="mt-3 flex gap-2">
-            {detail.shareUrl ? (
-              <ShareLinkButton
-                url={detail.shareUrl}
-                title={detail.title}
-                urlOnly
-                placement="top"
-                wrapperClassName="flex-1"
-                onShare={detail.onShare}
-                className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-700"
-              />
-            ) : null}
             <button
               type="button"
               onClick={onClose}

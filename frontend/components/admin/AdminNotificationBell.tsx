@@ -1,7 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Bell,
   Building2,
@@ -31,6 +30,7 @@ import {
 const POLL_MS = 15_000;
 const HEARD_KEY = "upclift:admin:alerts:heard";
 const SEEN_FEED_KEY = "upclift:admin:alerts:seen-feed";
+const READ_FEED_KEY = "upclift:admin:alerts:read-feed";
 
 function readHeardTotal(): number {
   try {
@@ -48,9 +48,9 @@ function writeHeardTotal(total: number) {
   }
 }
 
-function readSeenFeedIds(): Set<string> {
+function readIdSet(key: string): Set<string> {
   try {
-    const raw = window.localStorage.getItem(SEEN_FEED_KEY);
+    const raw = window.localStorage.getItem(key);
     if (!raw) return new Set();
     const parsed = JSON.parse(raw) as string[];
     return new Set(Array.isArray(parsed) ? parsed : []);
@@ -59,9 +59,9 @@ function readSeenFeedIds(): Set<string> {
   }
 }
 
-function writeSeenFeedIds(ids: string[]) {
+function writeIdSet(key: string, ids: string[]) {
   try {
-    window.localStorage.setItem(SEEN_FEED_KEY, JSON.stringify(ids.slice(0, 80)));
+    window.localStorage.setItem(key, JSON.stringify(ids.slice(0, 120)));
   } catch {
     /* ignore */
   }
@@ -111,11 +111,11 @@ const TYPE_TONE: Record<string, string> = {
 };
 
 export default function AdminNotificationBell() {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<AdminAlertItem[]>([]);
   const [feed, setFeed] = useState<AdminAlertFeedItem[]>([]);
-  const [total, setTotal] = useState(0);
+  const [pendingTotal, setPendingTotal] = useState(0);
+  const [readIds, setReadIds] = useState<Set<string>>(() => new Set());
   const [muted, setMuted] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -134,19 +134,19 @@ export default function AdminNotificationBell() {
         const nextTotal = Number(res.total ?? 0);
         setItems(nextItems);
         setFeed(nextFeed);
-        setTotal(nextTotal);
+        setPendingTotal(nextTotal);
         setUpdatedAt(new Date().toISOString());
         setLoading(false);
 
         const heard = readHeardTotal();
-        const seen = readSeenFeedIds();
+        const seen = readIdSet(SEEN_FEED_KEY);
         const freshIds = nextFeed.map((f) => f.id).filter((id) => !seen.has(id));
         const grew = nextTotal > heard;
         if (!firstLoad.current && (grew || freshIds.length > 0)) {
           playNotificationSound();
         }
         writeHeardTotal(nextTotal);
-        writeSeenFeedIds([
+        writeIdSet(SEEN_FEED_KEY, [
           ...nextFeed.map((f) => f.id),
           ...Array.from(seen),
         ]);
@@ -163,6 +163,7 @@ export default function AdminNotificationBell() {
 
   useEffect(() => {
     setMuted(isNotificationSoundMuted());
+    setReadIds(readIdSet(READ_FEED_KEY));
     primeNotificationSound();
     void load();
     const timer = setInterval(() => void load(), POLL_MS);
@@ -179,7 +180,6 @@ export default function AdminNotificationBell() {
     };
   }, [load]);
 
-  // Close when clicking/tapping anywhere outside the bell + panel, or on Escape.
   useEffect(() => {
     if (!open) return;
     const onPointer = (e: MouseEvent | TouchEvent) => {
@@ -200,9 +200,29 @@ export default function AdminNotificationBell() {
     };
   }, [open]);
 
-  const openHref = (href: string) => {
-    setOpen(false);
-    router.push(adminPath(href));
+  const markRead = useCallback((ids: string[]) => {
+    if (ids.length === 0) return;
+    setReadIds((prev) => {
+      const next = new Set(prev);
+      for (const id of ids) next.add(id);
+      writeIdSet(READ_FEED_KEY, Array.from(next));
+      return next;
+    });
+  }, []);
+
+  const openHref = useCallback(
+    (href: string, feedId?: string) => {
+      if (feedId) markRead([feedId]);
+      setOpen(false);
+      const path = adminPath(href);
+      // Hard navigate so pages that only read ?query on mount always apply filters.
+      window.location.assign(path);
+    },
+    [markRead],
+  );
+
+  const markAllRead = () => {
+    markRead(feed.map((f) => f.id));
   };
 
   const toggleSound = () => {
@@ -212,6 +232,12 @@ export default function AdminNotificationBell() {
     if (!next) playNotificationSound();
   };
 
+  const unreadFeed = useMemo(
+    () => feed.filter((item) => !readIds.has(item.id)),
+    [feed, readIds],
+  );
+  const unreadCount = unreadFeed.length;
+  const badgeCount = unreadCount > 0 ? unreadCount : 0;
   const list = feed.length > 0 ? feed : null;
 
   return (
@@ -229,27 +255,32 @@ export default function AdminNotificationBell() {
             : "border-[#3d3b57] bg-[#26253a] text-[#d9d8e6] hover:border-[#6664a8] hover:bg-[#2f2d4a] hover:text-[#f4f3fa]"
         }`}
         aria-label={
-          total > 0 ? `Requests, ${total} pending` : "Requests and alerts"
+          badgeCount > 0
+            ? `Requests, ${badgeCount} unread`
+            : "Requests and alerts"
         }
       >
         <Bell size={16} />
-        {total > 0 ? (
+        {badgeCount > 0 ? (
           <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#e5484d] px-1 text-[10px] font-bold text-white ring-2 ring-[#0e0d15]">
-            {total > 99 ? "99+" : total}
+            {badgeCount > 99 ? "99+" : badgeCount}
           </span>
         ) : null}
       </button>
 
       {open ? (
         <div className="absolute right-0 top-full z-50 mt-2.5 w-[400px] max-w-[calc(100vw-1.5rem)] origin-top-right overflow-hidden rounded-2xl border border-[#34324a] bg-[#16151f] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.7)]">
-          {/* header */}
           <div className="flex items-center justify-between gap-3 bg-gradient-to-b from-[#222036] to-[#16151f] px-4 py-3.5">
             <div className="min-w-0">
               <p className="flex items-center gap-2 text-[14px] font-semibold text-[#f4f3fa]">
                 Live requests
-                {total > 0 ? (
+                {unreadCount > 0 ? (
                   <span className="rounded-full bg-[#e5484d]/15 px-2 py-0.5 text-[11px] font-bold text-[#ff8a96]">
-                    {total} pending
+                    {unreadCount} unread
+                  </span>
+                ) : pendingTotal > 0 ? (
+                  <span className="rounded-full bg-[#6664a8]/15 px-2 py-0.5 text-[11px] font-bold text-[#aeabe8]">
+                    {pendingTotal} pending
                   </span>
                 ) : null}
               </p>
@@ -288,13 +319,13 @@ export default function AdminNotificationBell() {
             </div>
           </div>
 
-          {/* category chips (wrap, so none are cut off) */}
           {items.length > 0 ? (
             <div className="flex flex-wrap gap-1.5 border-y border-[#2a2839] px-4 py-2.5">
               {items.map((item) => (
                 <button
                   key={item.id}
                   type="button"
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => openHref(item.href)}
                   className="inline-flex items-center gap-1.5 rounded-full border border-[#34324a] bg-[#1c1b27] px-2.5 py-1 text-[11.5px] text-[#b4b2c6] transition hover:border-[#6664a8] hover:bg-[#232231] hover:text-[#f4f3fa]"
                 >
@@ -309,19 +340,38 @@ export default function AdminNotificationBell() {
             </div>
           ) : null}
 
-          {/* feed */}
+          {list && list.length > 0 ? (
+            <div className="flex items-center justify-between border-b border-[#2a2839] px-4 py-2">
+              <p className="text-[11px] font-medium uppercase tracking-wide text-[#8e8ca3]">
+                Recent
+              </p>
+              <button
+                type="button"
+                disabled={unreadCount === 0}
+                onClick={markAllRead}
+                className="text-[11.5px] font-semibold text-[#aeabe8] transition hover:text-[#f4f3fa] disabled:opacity-40"
+              >
+                Mark all read
+              </button>
+            </div>
+          ) : null}
+
           <ul className="admin-sidebar-scroll max-h-[min(420px,60vh)] overflow-y-auto p-1.5">
             {list && list.length > 0 ? (
               list.map((item) => {
                 const Icon = typeIcon(item.type);
                 const tone =
                   TYPE_TONE[item.type] ?? "bg-[#6664a8]/15 text-[#aeabe8]";
+                const isRead = readIds.has(item.id);
                 return (
                   <li key={item.id}>
                     <button
                       type="button"
-                      onClick={() => openHref(item.href)}
-                      className="flex w-full items-start gap-3 rounded-xl px-2.5 py-2.5 text-left transition hover:bg-[#1f1e2d]"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => openHref(item.href, item.id)}
+                      className={`flex w-full items-start gap-3 rounded-xl px-2.5 py-2.5 text-left transition hover:bg-[#1f1e2d] ${
+                        isRead ? "opacity-55" : ""
+                      }`}
                     >
                       <span
                         className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tone}`}
@@ -330,8 +380,16 @@ export default function AdminNotificationBell() {
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-start justify-between gap-2">
-                          <span className="block text-[13px] font-semibold text-[#f4f3fa]">
-                            {item.title}
+                          <span className="flex min-w-0 items-center gap-2">
+                            {!isRead ? (
+                              <span
+                                aria-hidden="true"
+                                className="h-2 w-2 shrink-0 rounded-full bg-[#e5484d]"
+                              />
+                            ) : null}
+                            <span className="block truncate text-[13px] font-semibold text-[#f4f3fa]">
+                              {item.title}
+                            </span>
                           </span>
                           <span className="shrink-0 pt-0.5 text-[10.5px] text-[#8e8ca3]">
                             {relativeTime(item.created_at)}

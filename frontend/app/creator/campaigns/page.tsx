@@ -7,7 +7,7 @@ import {
 } from "@/components/campaigns/CampaignMedia";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Copy, Check, Pin, EyeOff } from "lucide-react";
+import { Copy, Check, Pin, EyeOff, Loader2 } from "lucide-react";
 import { toast } from "@/components/ui/Toast";
 import {
   fetchCreatorCampaigns,
@@ -28,6 +28,14 @@ import {
   jobPrefHaystack,
   prefSearchQuery,
 } from "@/lib/jobs/prefMatch";
+import {
+  MAX_PREF_TERMS,
+  countPreferenceJobs,
+  fetchPreferenceJobsPage,
+  firstMatchingTerm,
+  preferenceTerms,
+  type PrefJobCount,
+} from "@/lib/jobs/prefJobCount";
 import { shareJobUrl } from "@/lib/tracking/subid";
 import { rememberPublicCode } from "@/lib/auth/session";
 import {
@@ -35,12 +43,17 @@ import {
   postedAgo,
 } from "@/lib/home/opportunityCards";
 import { companyName } from "@/lib/jobs/companyName";
+import { displayJobCategory } from "@/lib/jobs/displayCategory";
 import { formatMoney } from "@/lib/money";
 import ShareLinkButton from "@/components/share/ShareLinkButton";
 import JobDetailModal, {
   type DetailSection,
   type JobDetail,
 } from "@/components/campaigns/JobDetailModal";
+import CampaignViewPopup, {
+  campaignTargetCountries,
+  type CampaignViewData,
+} from "@/components/campaigns/CampaignViewPopup";
 import PageHeader from "@/components/layout/PageHeader";
 import {
   emptyFilterState,
@@ -73,7 +86,8 @@ const TABS: Array<{ id: TabId; label: string }> = [
 
 const DEFAULT_PPC_RATE = 0.01;
 const XML_PAGE_SIZE = 24;
-const MAX_PREF_TERMS = 4;
+/** Chip filter value for jobs matched only by saved skills. */
+const SKILLS_FILTER = "__skills__";
 /** How many API pages to scan while hunting title matches for one UI batch. */
 const MAX_TITLE_SCAN_PAGES = 10;
 
@@ -98,6 +112,21 @@ function campaignSortTs(row: CreatorCampaignRow): number {
 function xmlSortTs(job: SyndicatedJob): number {
   const ts = job.publishdate ? Date.parse(job.publishdate) : NaN;
   return Number.isFinite(ts) ? ts : 0;
+}
+
+/** Admin "Running (active)" only. A joined campaign that was later paused is not counted. */
+function runningCampaignRows(rows: CreatorCampaignRow[]): CreatorCampaignRow[] {
+  const seen = new Set<number>();
+  const out: CreatorCampaignRow[] = [];
+  for (const row of rows) {
+    const id = Number(row.program.id);
+    if (!Number.isFinite(id) || id <= 0 || seen.has(id)) continue;
+    const status = String(row.program.status ?? "active").toLowerCase();
+    if (status !== "active" && status !== "running") continue;
+    seen.add(id);
+    out.push(row);
+  }
+  return out;
 }
 
 function campaignMatchesTab(row: CreatorCampaignRow, tab: TabId): boolean {
@@ -378,6 +407,40 @@ function buildCampaignDetail(
   };
 }
 
+/** Popup copy: saved description plus the rest of the campaign text. */
+function fullCampaignCopy(
+  p: CreatorCampaignRow["program"],
+  model: string,
+): string {
+  const detail = buildCampaignDetail(p, model);
+  const blocks: string[] = [];
+  const push = (value: string) => {
+    const text = value.trim();
+    if (!text) return;
+    const shorter = blocks.findIndex(
+      (block) => block.includes(text) || text.includes(block),
+    );
+    if (shorter >= 0) {
+      if (text.length > blocks[shorter].length) blocks[shorter] = text;
+      return;
+    }
+    blocks.push(text);
+  };
+  push(detail.description ?? "");
+  for (const section of detail.sections ?? []) {
+    push(section.text ?? "");
+    if (section.items?.length) push(section.items.join("\n"));
+    if (section.pairs?.length) {
+      push(
+        section.pairs
+          .map((pair) => `${pair.label}: ${pair.value}`)
+          .join("\n"),
+      );
+    }
+  }
+  return blocks.join("\n\n");
+}
+
 function campaignListingId(program: CreatorCampaignRow["program"]): number {
   const nested = Number(program.listing?.id ?? 0);
   if (nested > 0) return nested;
@@ -418,13 +481,73 @@ export default function CreatorCampaignsPage() {
   const [campaigns, setCampaigns] = useState<CreatorCampaignRow[]>([]);
   const [xmlJobs, setXmlJobs] = useState<SyndicatedJob[]>([]);
   const [publicCode, setPublicCode] = useState<string | null>(null);
+  const [audienceSize, setAudienceSize] = useState<number | null>(null);
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [copiedXml, setCopiedXml] = useState<string | null>(null);
   const [copiedCampaign, setCopiedCampaign] = useState<number | null>(null);
   const [detail, setDetail] = useState<
     { kind: "xml"; job: SyndicatedJob } | { kind: "campaign"; row: CreatorCampaignRow } | null
   >(null);
+  const [viewCampaign, setViewCampaign] = useState<CreatorCampaignRow | null>(null);
+  const [viewListing, setViewListing] = useState<CreatorListingRow | null>(null);
   const closeDetail = useCallback(() => setDetail(null), []);
+  const closeViewCampaign = useCallback(() => setViewCampaign(null), []);
+  const closeViewListing = useCallback(() => setViewListing(null), []);
+
+  const listingToView = useCallback((row: CreatorListingRow): CampaignViewData => {
+    const listing = row.listing;
+    const ppc = Number(listing.ppc_rate_usd ?? 0);
+    const ppr = Number(listing.ppr_rate_usd ?? 0);
+    const ppa = Number(listing.ppa_rate_usd ?? 0);
+    const model = ppr > 0 ? "ppr" : ppa > 0 ? "ppa" : "ppc";
+    const rate =
+      model === "ppr" ? ppr : model === "ppa" ? ppa : ppc || DEFAULT_PPC_RATE;
+    return {
+      id: Number(listing.id),
+      title: String(listing.title ?? "Listing"),
+      status: row.is_hidden ? "hidden" : "active",
+      brandName: row.brand_name || listing.company_name || "Brand",
+      brandLogoUrl: row.brand_logo_url,
+      creativeUrl: row.creative_url,
+      pricingModel: model,
+      promotionType: String(listing.type ?? "job"),
+      description: String(listing.description ?? "").trim() || null,
+      countries: listing.country_code
+        ? [String(listing.country_code).toUpperCase()]
+        : ["ALL"],
+      budgetSpentUsd: 0,
+      budgetTotalUsd: 0,
+      rateUsd: rate,
+      rateUnit: rateLabel(model),
+      audienceSize,
+    };
+  }, [audienceSize]);
+
+  const toCampaignView = useCallback(
+    (row: CreatorCampaignRow): CampaignViewData => {
+      const p = row.program as Record<string, unknown>;
+      const media = programMedia(p);
+      const model = String(p.pricing_model ?? "ppc").toLowerCase();
+      return {
+        id: Number(p.id),
+        title: String(p.title ?? "Campaign"),
+        status: String(p.status ?? "active"),
+        brandName: media.brandName || "Brand",
+        brandLogoUrl: media.logoUrl,
+        creativeUrl: media.creativeUrl,
+        pricingModel: String(p.pricing_model ?? ""),
+        promotionType: String(p.promotion_type ?? ""),
+        description: fullCampaignCopy(row.program, model) || null,
+        countries: campaignTargetCountries(p),
+        budgetSpentUsd: Number(p.budget_spent_usd ?? 0),
+        budgetTotalUsd: Number(p.budget_total_usd ?? 0),
+        rateUsd: campaignRateUsd(row.program, model),
+        rateUnit: rateLabel(model),
+        audienceSize,
+      };
+    },
+    [audienceSize],
+  );
   const [trackUrls, setTrackUrls] = useState<Record<number, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [xmlError, setXmlError] = useState<string | null>(null);
@@ -443,10 +566,16 @@ export default function CreatorCampaignsPage() {
   const [xmlHasMore, setXmlHasMore] = useState(false);
   const [xmlLoadingMore, setXmlLoadingMore] = useState(false);
   const [xmlLoading, setXmlLoading] = useState(false);
+  /** Jobs rendered so far; a long preference list is revealed in pages instead of all at once. */
+  const [xmlVisible, setXmlVisible] = useState(XML_PAGE_SIZE);
+  const filteredXmlCountRef = useRef(0);
   const [xmlTotal, setXmlTotal] = useState<number | null>(null);
   const [xmlInFeed, setXmlInFeed] = useState<number | null>(null);
   const [prefIndustry, setPrefIndustry] = useState<string[]>([]);
   const [prefKeywords, setPrefKeywords] = useState<string[]>([]);
+  /** Industries + keywords + skills — the same terms Preferences counts. */
+  const [prefTerms, setPrefTerms] = useState<string[]>([]);
+  const [jobsTotal, setJobsTotal] = useState<PrefJobCount | null>(null);
   /** "" = all saved preferences (same combined set as Preferences). */
   const [prefFilter, setPrefFilter] = useState<string>("");
   const [prefCounts, setPrefCounts] = useState<Record<string, number>>({});
@@ -460,13 +589,18 @@ export default function CreatorCampaignsPage() {
     [prefIndustry, prefKeywords],
   );
 
-  const prefCountCacheKey = (terms: string[]) =>
-    `upclift_pref_counts_v2:${terms.map((t) => t.toLowerCase()).sort().join("|")}`;
+  /** Saved skills have no chip of their own; their jobs share one "Skills" chip. */
+  const skillTerms = useMemo(() => {
+    const chipKeys = new Set(allPrefTerms.map((t) => t.toLowerCase()));
+    return prefTerms.filter((t) => !chipKeys.has(t.toLowerCase()));
+  }, [allPrefTerms, prefTerms]);
+  const skillsCount = skillTerms.reduce((sum, t) => sum + (prefCounts[t] ?? 0), 0);
 
   const activeXmlTerms = useMemo(() => {
+    if (prefFilter === SKILLS_FILTER) return skillTerms;
     if (prefFilter) return [prefFilter];
-    return allPrefTerms;
-  }, [allPrefTerms, prefFilter]);
+    return prefTerms;
+  }, [prefTerms, prefFilter, skillTerms]);
 
   const load = () => {
     fetchCreatorListings()
@@ -561,70 +695,6 @@ export default function CreatorCampaignsPage() {
     [],
   );
 
-  const refreshPrefCounts = useCallback(async (terms: string[]) => {
-    if (terms.length === 0) {
-      setPrefCounts({});
-      setPrefCountsReady(true);
-      return {};
-    }
-
-    // Instant paint from last visit (same preference set), then refresh.
-    try {
-      const cached = sessionStorage.getItem(prefCountCacheKey(terms));
-      if (cached) {
-        const parsed = JSON.parse(cached) as Record<string, number>;
-        if (parsed && typeof parsed === "object") {
-          setPrefCounts(parsed);
-          setPrefCountsReady(true);
-        }
-      }
-    } catch {
-      /* ignore cache */
-    }
-
-    const rows = await Promise.all(
-      terms.map(async (term) => {
-        try {
-          // Pull a real page and count with the same matcher as the list,
-          // so chip totals never disagree with "Jobs for you".
-          const res = await fetchPublicXmlJobs({
-            page: 1,
-            per_page: 50,
-            search: prefSearchQuery(term),
-            auth: true,
-            for_creator: false,
-          });
-          const matched = res.jobs.filter((job) =>
-            jobMatchesPrefTerm(job, term),
-          ).length;
-          const apiTotal =
-            res.meta.total != null ? Number(res.meta.total) : matched;
-          // Prefer API total when the first page is full of matches;
-          // otherwise use the matched sample so empty chips stay honest.
-          const total =
-            matched === 0
-              ? 0
-              : res.jobs.length > 0 && matched < res.jobs.length
-                ? matched
-                : Math.max(matched, apiTotal);
-          return [term, total] as const;
-        } catch {
-          return [term, 0] as const;
-        }
-      }),
-    );
-    const next: Record<string, number> = {};
-    for (const [term, total] of rows) next[term] = total;
-    setPrefCounts(next);
-    setPrefCountsReady(true);
-    try {
-      sessionStorage.setItem(prefCountCacheKey(terms), JSON.stringify(next));
-    } catch {
-      /* ignore quota */
-    }
-    return next;
-  }, []);
-
   useEffect(() => {
     let cancelled = false;
     setTabCountsReady(false);
@@ -654,7 +724,10 @@ export default function CreatorCampaignsPage() {
 
     fetchMe()
       .then((user) => {
-        if (!cancelled) setPublicCode(rememberPublicCode(user));
+        if (cancelled) return;
+        setPublicCode(rememberPublicCode(user));
+        const size = Number(user.creator?.audience_size_estimate ?? 0);
+        setAudienceSize(Number.isFinite(size) && size > 0 ? size : null);
       })
       .catch(() => {
         if (!cancelled) setPublicCode(null);
@@ -666,12 +739,41 @@ export default function CreatorCampaignsPage() {
 
       const industry = cleanPrefList(prefs?.opportunity_targeting?.industry);
       const keywords = cleanPrefList(prefs?.opportunity_targeting?.keywords);
-      const terms = cleanPrefList([...industry, ...keywords]);
+      const terms = preferenceTerms(prefs);
+      setPrefTerms(terms);
 
-      // Resolve counts before revealing chips so numbers appear together.
-      const countsP = refreshPrefCounts(terms);
+      // One request set gives the job list, the tab total and the chip counts.
       setXmlLoading(true);
-      const xmlP = loadXmlPage(1, terms, false)
+      const totalP = countPreferenceJobs(terms)
+        .then((t) => {
+          if (cancelled) return t;
+          setJobsTotal(t);
+          setPrefCounts(t.byTerm);
+          return t;
+        })
+        .catch(() => {
+          if (cancelled) return null;
+          setJobsTotal(null);
+          setPrefCounts({});
+          return null;
+        })
+        .finally(() => {
+          if (!cancelled) setPrefCountsReady(true);
+        });
+      const listP: Promise<number> =
+        terms.length > 0
+          ? totalP.then((t) => {
+              if (!t) throw new Error("Could not load jobs.");
+              if (!cancelled) {
+                setXmlJobs(t.jobs);
+                setXmlPage(1);
+                setXmlHasMore(t.capped);
+                setXmlTotal(t.jobs.length);
+              }
+              return t.jobs.length;
+            })
+          : loadXmlPage(1, terms, false);
+      const xmlP = listP
         .then((count) => {
           if (cancelled) return count;
           setXmlFeedNote(
@@ -694,6 +796,9 @@ export default function CreatorCampaignsPage() {
             "Live jobs could not be loaded. Refresh the page and try again.",
           );
           return 0;
+        })
+        .finally(() => {
+          if (!cancelled) setXmlLoading(false);
         });
 
       // Show chip labels right away; counts stay "…" until countsP finishes.
@@ -701,23 +806,28 @@ export default function CreatorCampaignsPage() {
       setPrefKeywords(keywords);
       setPrefFilter("");
 
-      await Promise.all([countsP, listingsP, campaignsP, xmlP]);
+      await Promise.all([totalP, listingsP, campaignsP, xmlP]);
       if (cancelled) return;
 
-      setXmlLoading(false);
       setTabCountsReady(true);
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [loadXmlPage, refreshPrefCounts]);
+  }, [loadXmlPage]);
 
   const selectPrefFilter = useCallback(
     (term: string) => {
       setPrefFilter(term);
       setTab("hiring");
-      const terms = term ? [term] : allPrefTerms;
+      setXmlVisible(XML_PAGE_SIZE);
+      // Preference jobs are already loaded: a chip only filters them.
+      if (prefTerms.length > 0) {
+        setXmlError(null);
+        return;
+      }
+      const terms = term === SKILLS_FILTER ? skillTerms : term ? [term] : prefTerms;
       setXmlLoading(true);
       loadXmlPage(1, terms, false)
         .then((count) => {
@@ -734,16 +844,38 @@ export default function CreatorCampaignsPage() {
         )
         .finally(() => setXmlLoading(false));
     },
-    [allPrefTerms, loadXmlPage],
+    [prefTerms, skillTerms, loadXmlPage],
   );
 
   const onLoadMoreXml = useCallback(() => {
-    if (xmlLoadingMore || !xmlHasMore) return;
+    if (xmlLoadingMore) return;
+    if (xmlVisible < filteredXmlCountRef.current) {
+      setXmlVisible((n) => n + XML_PAGE_SIZE);
+      return;
+    }
+    if (!xmlHasMore) return;
     setXmlLoadingMore(true);
-    loadXmlPage(xmlPage + 1, activeXmlTerms, true)
-      .catch(() => undefined)
-      .finally(() => setXmlLoadingMore(false));
-  }, [activeXmlTerms, loadXmlPage, xmlHasMore, xmlLoadingMore, xmlPage]);
+    const next =
+      prefTerms.length > 0
+        ? fetchPreferenceJobsPage(prefTerms, xmlPage + 1).then(({ jobs, more }) => {
+            setXmlJobs((prev) => mergeXmlJobs(prev, jobs));
+            setXmlPage(xmlPage + 1);
+            setXmlHasMore(more);
+            setXmlVisible((n) => n + XML_PAGE_SIZE);
+          })
+        : loadXmlPage(xmlPage + 1, activeXmlTerms, true).then(() =>
+            setXmlVisible((n) => n + XML_PAGE_SIZE),
+          );
+    next.catch(() => undefined).finally(() => setXmlLoadingMore(false));
+  }, [
+    activeXmlTerms,
+    loadXmlPage,
+    prefTerms,
+    xmlHasMore,
+    xmlLoadingMore,
+    xmlPage,
+    xmlVisible,
+  ]);
 
   useEffect(() => {
     let cancelled = false;
@@ -782,7 +914,7 @@ export default function CreatorCampaignsPage() {
   const q = search.trim().toLowerCase();
 
   const filteredCampaigns = useMemo(() => {
-    const list = campaigns.filter((row) => {
+    const list = runningCampaignRows(campaigns).filter((row) => {
       if (!campaignMatchesTab(row, tab)) return false;
       const hay = feedItemHaystack([
         row.program.title,
@@ -800,11 +932,18 @@ export default function CreatorCampaignsPage() {
   }, [campaigns, tab, q, activeFilterFields, filterState]);
 
   const filteredXml = useMemo(() => {
-    const prefTerms = prefFilter ? [prefFilter] : allPrefTerms;
     const list = xmlJobs.filter((job) => {
       if (!xmlMatchesTab(job, tab)) return false;
       // Same matcher as chip counts + XML load (title/company/category/body).
-      if (prefTerms.length > 0 && !jobMatchesAnyPref(job, prefTerms)) {
+      if (prefFilter) {
+        // A chip shows only the jobs counted under it, so the chips add up to the total.
+        const owner = firstMatchingTerm(job, prefTerms);
+        const inChip =
+          prefFilter === SKILLS_FILTER
+            ? owner != null && skillTerms.includes(owner)
+            : owner === prefFilter;
+        if (!inChip) return false;
+      } else if (prefTerms.length > 0 && !jobMatchesAnyPref(job, prefTerms)) {
         return false;
       }
       const hay = jobPrefHaystack(job);
@@ -815,7 +954,12 @@ export default function CreatorCampaignsPage() {
       return true;
     });
     return [...list].sort((a, b) => xmlSortTs(b) - xmlSortTs(a));
-  }, [xmlJobs, tab, q, prefFilter, allPrefTerms, activeFilterFields, filterState]);
+  }, [xmlJobs, tab, q, prefFilter, prefTerms, skillTerms, activeFilterFields, filterState]);
+  filteredXmlCountRef.current = filteredXml.length;
+
+  useEffect(() => {
+    setXmlVisible(XML_PAGE_SIZE);
+  }, [tab, q, activeFilterFields, filterState]);
 
   // Jobs tab = XML jobs only. PPC/PPR/PPA/PPE campaigns use their own tabs.
   const showCampaigns =
@@ -829,12 +973,7 @@ export default function CreatorCampaignsPage() {
   const showXml =
     tab === "all" || tab === "hiring" || tab === "course" || tab === "tools";
   const showListings =
-    tab === "all" ||
-    tab === "course" ||
-    tab === "tools" ||
-    tab === "ppc" ||
-    tab === "ppr" ||
-    tab === "ppa";
+    tab === "all" || tab === "course" || tab === "tools";
 
   type FeedItem =
     | { kind: "campaign"; row: CreatorCampaignRow; sortAt: number }
@@ -848,13 +987,13 @@ export default function CreatorCampaignsPage() {
       }
     }
     if (showXml) {
-      for (const job of filteredXml) {
+      for (const job of filteredXml.slice(0, xmlVisible)) {
         items.push({ kind: "xml", job, sortAt: xmlSortTs(job) });
       }
     }
     items.sort((a, b) => b.sortAt - a.sortAt);
     return items;
-  }, [filteredCampaigns, filteredXml, showCampaigns, showXml]);
+  }, [filteredCampaigns, filteredXml, showCampaigns, showXml, xmlVisible]);
 
   const filteredRows = useMemo(() => {
     return rows.filter(({ listing }) => {
@@ -949,11 +1088,15 @@ export default function CreatorCampaignsPage() {
         rateUnit: "per click",
         facts: [
           { label: "Job type", value: job.jobtype },
-          { label: "Category", value: job.category },
+          { label: "Category", value: displayJobCategory(job.category, job.title, job.description_text) },
           { label: "Salary", value: job.salary },
           { label: "Experience", value: job.experience },
           { label: "Education", value: job.education },
           { label: "Expires", value: formatFeedDate(job.expirydate) },
+          {
+            label: "Audience size",
+            value: audienceSize ? audienceSize.toLocaleString("en-US") : "",
+          },
         ],
         description: job.description_text,
         descriptionHtml: job.description_html,
@@ -971,6 +1114,13 @@ export default function CreatorCampaignsPage() {
       rate: formatMoney(campaignRateUsd(p, model)),
       rateUnit: `per ${rateLabel(model)}`,
       ...extra,
+      facts: [
+        ...(extra.facts ?? []),
+        {
+          label: "Audience size",
+          value: audienceSize ? audienceSize.toLocaleString("en-US") : "",
+        },
+      ],
       shareUrl: trackUrls[p.id] ?? "",
       onShare: () => ensureJoined(p.id, row.joined),
     };
@@ -979,6 +1129,90 @@ export default function CreatorCampaignsPage() {
   return (
     <>
       {detailView ? <JobDetailModal detail={detailView} onClose={closeDetail} /> : null}
+      {viewCampaign ? (
+        <CampaignViewPopup
+          campaign={toCampaignView(viewCampaign)}
+          onClose={closeViewCampaign}
+          actions={[
+            {
+              label: "Detail",
+              onClick: () => {
+                setDetail({ kind: "campaign", row: viewCampaign });
+                setViewCampaign(null);
+              },
+            },
+            {
+              label: "Copy link",
+              variant: "primary",
+              disabled: !trackUrls[viewCampaign.program.id],
+              onClick: () => {
+                const url = trackUrls[viewCampaign.program.id] ?? "";
+                if (!url) return;
+                ensureJoined(viewCampaign.program.id, viewCampaign.joined);
+                void navigator.clipboard.writeText(url);
+                toast.success("Share link copied.");
+              },
+            },
+            {
+              label: viewCampaign.joined ? "Promoting" : "Join & promote",
+              onClick: () => {
+                ensureJoined(viewCampaign.program.id, viewCampaign.joined);
+                if (!viewCampaign.joined) {
+                  toast.success("You're promoting this campaign.");
+                  setViewCampaign({ ...viewCampaign, joined: true });
+                  load();
+                }
+              },
+            },
+          ]}
+        />
+      ) : null}
+      {viewListing ? (
+        <CampaignViewPopup
+          campaign={listingToView(viewListing)}
+          onClose={closeViewListing}
+          actions={[
+            {
+              label: "Copy link",
+              variant: "primary",
+              disabled: !viewListing.tracked_url,
+              onClick: () => {
+                if (!viewListing.tracked_url) return;
+                void navigator.clipboard.writeText(viewListing.tracked_url);
+                toast.success("Share link copied.");
+              },
+            },
+            {
+              label: viewListing.is_pinned ? "Unpin" : "Pin",
+              onClick: () => {
+                void toggle(
+                  viewListing.listing.id,
+                  "is_pinned",
+                  !viewListing.is_pinned,
+                );
+                setViewListing({
+                  ...viewListing,
+                  is_pinned: !viewListing.is_pinned,
+                });
+              },
+            },
+            {
+              label: viewListing.is_hidden ? "Show" : "Hide",
+              onClick: () => {
+                void toggle(
+                  viewListing.listing.id,
+                  "is_hidden",
+                  !viewListing.is_hidden,
+                );
+                setViewListing({
+                  ...viewListing,
+                  is_hidden: !viewListing.is_hidden,
+                });
+              },
+            },
+          ]}
+        />
+      ) : null}
       <PageHeader title="Campaigns" />
       <div className="mb-8">
         <p className="mt-2 max-w-2xl text-slate-500">
@@ -1009,28 +1243,46 @@ export default function CreatorCampaignsPage() {
               item.id === "hiring"
                 ? hiringCount
                 : item.id === "all"
-                  ? campaigns.length + xmlJobs.length + rows.length
+                  ? runningCampaignRows(campaigns).length + xmlJobs.length + rows.length
                   : filteredCountPreview(campaigns, xmlJobs, rows, item.id);
-            const countLabel = !tabCountsReady
-              ? "…"
-              : item.id === "hiring" && xmlHasMore && hiringCount > 0
-                ? `${hiringCount.toLocaleString()}+`
-                : count.toLocaleString();
+            // Same numbers as Profile → Preferences: the total, or the selected chip's share.
+            const chipCount =
+              prefFilter === SKILLS_FILTER ? skillsCount : prefCounts[prefFilter];
+            const countLabel =
+              item.id === "hiring" && !prefFilter && jobsTotal
+                ? `${jobsTotal.count.toLocaleString()}${jobsTotal.capped ? "+" : ""}`
+                : item.id === "hiring" && prefFilter && chipCount != null
+                  ? chipCount.toLocaleString()
+                  : item.id === "hiring" && xmlHasMore && hiringCount > 0
+                  ? `${hiringCount.toLocaleString()}+`
+                  : count.toLocaleString();
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className={`rounded-full px-4 py-2 text-xs font-bold transition ${
+                className={`inline-flex items-center rounded-full px-4 py-2 text-xs font-bold transition ${
                   active
                     ? "bg-blue-600 text-white"
                     : "border border-slate-200 bg-slate-50 text-slate-600 hover:border-purple-200"
                 }`}
               >
                 {item.label}
-                <span className={`ml-1 ${active ? "text-white/80" : "text-slate-400"}`}>
-                  {countLabel}
-                </span>
+                {!tabCountsReady ? (
+                  <Loader2
+                    size={12}
+                    className={`ml-1.5 shrink-0 animate-spin ${
+                      active ? "text-white/80" : "text-slate-400"
+                    }`}
+                    aria-label="Loading count"
+                  />
+                ) : (
+                  <span
+                    className={`ml-1 ${active ? "text-white/80" : "text-slate-400"}`}
+                  >
+                    {countLabel}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -1061,6 +1313,11 @@ export default function CreatorCampaignsPage() {
                 }`}
               >
                 All preferences
+                {jobsTotal && !jobsTotal.allJobs ? (
+                  <span className={`ml-1 ${prefFilter === "" ? "text-white/80" : "opacity-70"}`}>
+                    ({jobsTotal.count.toLocaleString()}{jobsTotal.capped ? "+" : ""})
+                  </span>
+                ) : null}
               </button>
               {prefIndustry.map((term) => {
                 const active = prefFilter === term;
@@ -1108,6 +1365,26 @@ export default function CreatorCampaignsPage() {
                   </button>
                 );
               })}
+              {skillTerms.length > 0 && (!prefCountsReady || skillsCount > 0) ? (
+                <button
+                  type="button"
+                  onClick={() => selectPrefFilter(SKILLS_FILTER)}
+                  disabled={xmlLoading || !prefCountsReady}
+                  className={`rounded-full px-3 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
+                    prefFilter === SKILLS_FILTER
+                      ? "bg-sky-600 text-white"
+                      : "border border-sky-200 bg-sky-50 text-sky-900 hover:border-sky-300"
+                  }`}
+                  title={`Jobs matched only by your skills: ${skillTerms.join(", ")}`}
+                >
+                  Skills
+                  <span
+                    className={`ml-1 ${prefFilter === SKILLS_FILTER ? "text-white/80" : "opacity-70"}`}
+                  >
+                    ({prefCountsReady ? skillsCount.toLocaleString() : "…"})
+                  </span>
+                </button>
+              ) : null}
             </div>
           </div>
         ) : (
@@ -1176,27 +1453,50 @@ export default function CreatorCampaignsPage() {
                   const promo = String(p.promotion_type ?? "job");
                   const url = trackUrls[p.id] ?? "";
                   const media = programMedia(p);
+                  const employer = (p.employer ?? {}) as Record<string, unknown>;
+                  const listing = (p.listing ?? {}) as Record<string, unknown>;
+                  const companyName = String(
+                    employer.company_name ??
+                      employer.trading_name ??
+                      listing.company_name ??
+                      media.brandName ??
+                      "",
+                  ).trim();
                   return (
                     <li key={`camp-${p.id}`} className="h-full">
-                      <article className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                      <article
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setViewCampaign(row)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setViewCampaign(row);
+                          }
+                        }}
+                        className="flex h-full cursor-pointer flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-violet-200"
+                      >
                         <CampaignCreative
                           src={media.creativeUrl}
                           alt={`${p.title} creative`}
                           className="mb-4 aspect-[16/9]"
                         />
-                        {media.brandName || media.logoUrl ? (
-                          <div className="mb-3 flex items-center gap-2.5">
-                            <BrandLogo
-                              src={media.logoUrl}
-                              name={media.brandName || "Brand"}
-                              size={36}
-                              tone="light"
-                            />
-                            <span className="truncate text-sm font-semibold text-slate-600">
-                              {media.brandName}
-                            </span>
+                        <div className="mb-3 flex items-start gap-2.5">
+                          <BrandLogo
+                            src={media.logoUrl}
+                            name={companyName || p.title || "Brand"}
+                            size={36}
+                            tone="light"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <h3 className="line-clamp-2 text-sm font-bold text-[#2a4570]">
+                              {p.title}
+                            </h3>
+                            {companyName && companyName !== p.title ? (
+                              <p className="truncate text-xs text-slate-500">{companyName}</p>
+                            ) : null}
                           </div>
-                        ) : null}
+                        </div>
                         <div className="flex flex-wrap gap-2">
                           <span className="rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-bold uppercase text-purple-700">
                             {model}
@@ -1205,9 +1505,6 @@ export default function CreatorCampaignsPage() {
                             {promo}
                           </span>
                         </div>
-                        <h3 className="mt-3 line-clamp-2 font-bold text-[#2a4570]">
-                          {p.title}
-                        </h3>
                         <p className="mt-2 text-sm font-semibold text-purple-600">
                           {formatMoney(
                             (() => {
@@ -1238,10 +1535,19 @@ export default function CreatorCampaignsPage() {
                             offer rate
                           </span>
                         </p>
-                        <div className="mt-auto flex flex-wrap gap-2 pt-4">
+                        {audienceSize ? (
+                          <p className="mt-1 text-xs font-semibold text-slate-500">
+                            Audience size {audienceSize.toLocaleString("en-US")}
+                          </p>
+                        ) : null}
+                        <div
+                          className="mt-auto flex flex-wrap gap-2 pt-4"
+                          onClick={(e) => e.stopPropagation()}
+                          onKeyDown={(e) => e.stopPropagation()}
+                        >
                           <button
                             type="button"
-                            onClick={() => setDetail({ kind: "campaign", row })}
+                            onClick={() => setViewCampaign(row)}
                             className="inline-flex h-8 items-center justify-center rounded-full border border-slate-200 bg-white px-3 text-xs font-bold leading-none text-[#2a4570] transition hover:border-violet-200 hover:text-violet-700"
                           >
                             View more
@@ -1316,6 +1622,11 @@ export default function CreatorCampaignsPage() {
                       <p className="mt-2 text-sm font-semibold text-purple-600">
                         {formatMoney(xmlRate)} / click
                       </p>
+                      {audienceSize ? (
+                        <p className="mt-1 text-xs font-semibold text-slate-500">
+                          Audience size {audienceSize.toLocaleString("en-US")}
+                        </p>
+                      ) : null}
                       <p className="mt-1 text-xs font-semibold text-emerald-600">
                         {postedAgo(job.publishdate)}
                       </p>
@@ -1370,7 +1681,7 @@ export default function CreatorCampaignsPage() {
                 );
               })}
             </ul>
-            {xmlHasMore && showXml ? (
+            {(xmlHasMore || xmlVisible < filteredXml.length) && showXml ? (
               <div className="mt-5 flex justify-center">
                 <button
                   type="button"
@@ -1427,13 +1738,42 @@ export default function CreatorCampaignsPage() {
 
           {filteredRows.length > 0 ? (
             <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {filteredRows.map(({ listing, tracked_url, is_pinned, is_hidden }) => (
+              {filteredRows.map((row) => {
+                const { listing, tracked_url, is_pinned, is_hidden } = row;
+                return (
                 <li key={listing.id} className="h-full">
                   <article
-                    className={`flex h-full flex-col rounded-2xl border bg-white p-5 shadow-sm ${
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setViewListing(row)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setViewListing(row);
+                      }
+                    }}
+                    className={`flex h-full cursor-pointer flex-col rounded-2xl border bg-white p-5 shadow-sm transition hover:border-violet-200 ${
                       is_hidden ? "border-slate-100 opacity-60" : "border-slate-200"
                     }`}
                   >
+                    <CampaignCreative
+                      src={row.creative_url}
+                      alt={`${listing.title} creative`}
+                      className="mb-4 aspect-[16/9]"
+                    />
+                    {(row.brand_name || row.brand_logo_url) && (
+                      <div className="mb-3 flex items-center gap-2.5">
+                        <BrandLogo
+                          src={row.brand_logo_url}
+                          name={row.brand_name || listing.company_name || "Brand"}
+                          size={36}
+                          tone="light"
+                        />
+                        <span className="truncate text-sm font-semibold text-slate-600">
+                          {row.brand_name || listing.company_name}
+                        </span>
+                      </div>
+                    )}
                     <div className="flex flex-wrap gap-2">
                       {is_pinned ? (
                         <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-bold text-purple-700">
@@ -1476,7 +1816,23 @@ export default function CreatorCampaignsPage() {
                           ? "application"
                           : "click"}
                     </p>
-                    <div className="mt-auto flex flex-wrap gap-2 pt-4">
+                    {audienceSize ? (
+                      <p className="mt-1 text-xs font-semibold text-slate-500">
+                        Audience size {audienceSize.toLocaleString("en-US")}
+                      </p>
+                    ) : null}
+                    <div
+                      className="mt-auto flex flex-wrap gap-2 pt-4"
+                      onClick={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setViewListing(row)}
+                        className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-[#2a4570] hover:border-violet-200 hover:text-violet-700"
+                      >
+                        View
+                      </button>
                       <button
                         type="button"
                         onClick={() => toggle(listing.id, "is_pinned", !is_pinned)}
@@ -1512,7 +1868,8 @@ export default function CreatorCampaignsPage() {
                     </div>
                   </article>
                 </li>
-              ))}
+              );
+              })}
             </ul>
           ) : !error ? (
             <p className="text-sm text-slate-500">No listings match these filters.</p>
@@ -1529,7 +1886,13 @@ function filteredCountPreview(
   rows: CreatorListingRow[],
   tab: TabId,
 ): number {
-  const c = campaigns.filter((row) => campaignMatchesTab(row, tab)).length;
+  // PPC / PPR / PPA / PPE match the admin "running" campaign total.
+  // Page listings are not extra campaigns.
+  const live = runningCampaignRows(campaigns);
+  if (tab === "ppc" || tab === "ppr" || tab === "ppa" || tab === "ppe") {
+    return live.filter((row) => campaignMatchesTab(row, tab)).length;
+  }
+  const c = live.filter((row) => campaignMatchesTab(row, tab)).length;
   const x = xmlJobs.filter((job) => xmlMatchesTab(job, tab)).length;
   const r = rows.filter(({ listing }) => listingMatchesTab(listing, tab)).length;
   return c + x + r;

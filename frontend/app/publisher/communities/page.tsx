@@ -175,10 +175,22 @@ export default function PublisherCommunitiesPage() {
           String(c.promotion_type ?? "").toLowerCase() === "job";
         if (sourceKind === "job" && !isJob) continue;
         if (sourceKind === "campaign" && isJob) continue;
+        const pricing = String(c.pricing_model ?? "").toLowerCase();
+        const promo = String(c.promotion_type ?? "").toLowerCase();
+        // PPC / PPE / PPR always show — niches only gate jobs.
+        const preferenceExempt =
+          pricing === "ppc" ||
+          pricing === "ppr" ||
+          pricing === "ppe" ||
+          promo === "post_promote";
         const hay = [c.category, c.title, c.listing_title, c.promotion_type]
           .filter(Boolean)
           .join(" ");
-        if (applyNicheFilter && !matchesNicheNeedles(hay, categoryNeedles)) {
+        if (
+          applyNicheFilter &&
+          !preferenceExempt &&
+          !matchesNicheNeedles(hay, categoryNeedles)
+        ) {
           continue;
         }
         if (isJob) {

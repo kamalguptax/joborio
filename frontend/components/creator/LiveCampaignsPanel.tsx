@@ -8,6 +8,9 @@ import {
   CampaignCreative,
   programMedia,
 } from "@/components/campaigns/CampaignMedia";
+import CampaignViewPopup, {
+  campaignTargetCountries,
+} from "@/components/campaigns/CampaignViewPopup";
 import ShareLinkButton from "@/components/share/ShareLinkButton";
 import {
   fetchCreatorCampaigns,
@@ -16,6 +19,7 @@ import {
 } from "@/lib/api/creator";
 import { formatMoney } from "@/lib/money";
 import { CardGridSkeleton } from "@/components/ui/Skeleton";
+import { toast } from "@/components/ui/Toast";
 
 type TabId = "all" | "ppc" | "ppr" | "course" | "ppa" | "ppe" | "branding";
 
@@ -79,10 +83,13 @@ export default function LiveCampaignsPanel({
   currency = "USD",
   initialTab = "all",
   previewLimit = 6,
+  audienceSize = null,
 }: {
   currency?: string;
   initialTab?: TabId;
   previewLimit?: number;
+  /** Creator audience size. Shown on a campaign only when a number is set. */
+  audienceSize?: number | null;
 }) {
   const [rows, setRows] = useState<CreatorCampaignRow[]>([]);
   const [tab, setTab] = useState<TabId>(initialTab);
@@ -91,6 +98,7 @@ export default function LiveCampaignsPanel({
   const [expanded, setExpanded] = useState(false);
   const [trackUrls, setTrackUrls] = useState<Record<number, string>>({});
   const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [viewRow, setViewRow] = useState<CreatorCampaignRow | null>(null);
 
   useEffect(() => {
     setLoading(true);
@@ -158,6 +166,56 @@ export default function LiveCampaignsPanel({
 
   return (
     <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+      {viewRow
+        ? (() => {
+            const media = programMedia(viewRow.program);
+            const prog = viewRow.program as unknown as Record<string, unknown>;
+            return (
+              <CampaignViewPopup
+                campaign={{
+                  id: viewRow.program.id,
+                  title: viewRow.program.title,
+                  status: String(
+                    (viewRow.program as { status?: string }).status ?? "active",
+                  ),
+                  brandName: media.brandName || "Brand",
+                  brandLogoUrl: media.logoUrl,
+                  creativeUrl: media.creativeUrl,
+                  pricingModel: viewRow.program.pricing_model,
+                  promotionType: viewRow.program.promotion_type,
+                  description: String(prog.description ?? "").trim() || null,
+                  countries: campaignTargetCountries(prog),
+                  budgetSpentUsd: Number(prog.budget_spent_usd ?? 0),
+                  budgetTotalUsd: Number(viewRow.program.budget_total_usd ?? 0),
+                  rateUsd: campaignRateUsd(viewRow.program),
+                  rateUnit: rateUnit(String(viewRow.program.pricing_model)),
+                  audienceSize,
+                }}
+                onClose={() => setViewRow(null)}
+                actions={[
+                  {
+                    label: "Browse campaigns",
+                    onClick: () => {
+                      setViewRow(null);
+                      window.location.href = "/creator/campaigns";
+                    },
+                  },
+                  {
+                    label: "Copy link",
+                    variant: "primary",
+                    disabled: !trackUrls[viewRow.program.id],
+                    onClick: () => {
+                      const url = trackUrls[viewRow.program.id] ?? "";
+                      if (!url) return;
+                      void navigator.clipboard.writeText(url);
+                      toast.success("Share link copied.");
+                    },
+                  },
+                ]}
+              />
+            );
+          })()
+        : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-lg font-bold">Your campaigns</h2>
@@ -230,7 +288,16 @@ export default function LiveCampaignsPanel({
               return (
                 <li
                   key={p.id}
-                  className="flex h-full flex-col rounded-2xl border border-slate-200 bg-slate-50/80 p-4"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setViewRow(row)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setViewRow(row);
+                    }
+                  }}
+                  className="flex h-full cursor-pointer flex-col rounded-2xl border border-slate-200 bg-slate-50/80 p-4 transition hover:border-violet-200"
                 >
                   <CampaignCreative
                     src={media.creativeUrl}
@@ -258,13 +325,23 @@ export default function LiveCampaignsPanel({
                       offer rate
                     </span>
                   </p>
-                  <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
-                    <Link
-                      href="/creator/campaigns"
+                  {Number(audienceSize) > 0 ? (
+                    <p className="mt-1 text-xs font-semibold text-slate-500">
+                      Audience size {Number(audienceSize).toLocaleString("en-US")}
+                    </p>
+                  ) : null}
+                  <div
+                    className="mt-auto flex flex-wrap items-center gap-2 pt-4"
+                    onClick={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setViewRow(row)}
                       className="inline-flex h-8 items-center justify-center rounded-full border border-slate-200 bg-white px-3 text-xs font-bold leading-none text-[#2a4570]"
                     >
                       View more
-                    </Link>
+                    </button>
                     {shareUrl ? (
                       <ShareLinkButton
                         url={shareUrl}

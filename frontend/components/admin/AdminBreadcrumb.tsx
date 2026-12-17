@@ -29,6 +29,8 @@ const EXTRA_LABELS: Record<string, string> = {
   "client-api": "Client API",
   "sub-admins": "Sub-admins",
   static: "Details",
+  new: "Add job",
+  edit: "Edit job",
 };
 
 function matchNav(

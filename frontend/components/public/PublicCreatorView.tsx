@@ -55,6 +55,7 @@ export type PublicCreator = {
   } | null;
   public_code?: string | null;
   audience_countries?: string[];
+  audience_size_estimate?: number | null;
   payout?: {
     ready?: boolean;
     method_label?: string | null;
@@ -250,6 +251,12 @@ export default function PublicCreatorView({
                 <BadgeCheck size={14} aria-hidden="true" />
                 Verified creator
               </span>
+              {Number(creator.audience_size_estimate ?? 0) > 0 ? (
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-sky-50 px-3 py-1 text-xs font-bold text-sky-700 ring-1 ring-sky-100">
+                  <Users size={14} aria-hidden="true" />
+                  Audience {Number(creator.audience_size_estimate).toLocaleString("en-US")}
+                </span>
+              ) : null}
             </div>
 
             {showHandle || creator.public_code ? (

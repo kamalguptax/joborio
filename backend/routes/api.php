@@ -434,6 +434,7 @@ Route::prefix('v1')->group(function () {
             Route::delete('/job-masters/{jobMaster}', [AdminJobMasterController::class, 'destroy']);
             Route::get('/listings', [AdminListingController::class, 'index']);
             Route::post('/listings', [AdminListingController::class, 'store']);
+            Route::get('/listings/{listing}', [AdminListingController::class, 'show']);
             Route::put('/listings/{listing}', [AdminListingController::class, 'update']);
             Route::delete('/listings/{listing}', [AdminListingController::class, 'destroy']);
             Route::post('/listings/ingest', [AdminListingController::class, 'ingestNow']);

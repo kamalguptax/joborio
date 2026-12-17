@@ -43,6 +43,11 @@ export function adminUserPath(
   return `/admin/users/${STATIC_EXPORT_PLACEHOLDER}/?${q.toString()}`;
 }
 
+/** Static-export-safe admin job edit page. Pretty `/admin/listings/{id}/edit` 404s without a rewrite. */
+export function adminListingEditPath(id: string | number): string {
+  return `/admin/listings/${STATIC_EXPORT_PLACEHOLDER}/edit/?id=${encodeURIComponent(String(id))}`;
+}
+
 /** Publisher community dashboard (static-export safe). */
 export function publisherCommunityPath(
   id: string | number,

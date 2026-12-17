@@ -15,6 +15,10 @@ export type PostStudioPick = {
   badge: string;
   rateText?: string;
   shareUrl: string;
+  /** Brand logo + campaign creative from admin launch. */
+  brandName?: string;
+  brandLogoUrl?: string | null;
+  creativeUrl?: string | null;
   /** Optional job posting details for richer drafts. */
   company?: string;
   location?: string;

@@ -16,7 +16,19 @@ class JobPreferenceMatchingService
      */
     public function matchingQuery(array $nicheIds, array $countries, bool $remoteOnly = false): Builder
     {
-        $query = Listing::active();
+        // Preferences only match jobs. PPC / PPE / PPR campaigns are attached separately.
+        $query = Listing::active()->where(function ($q) {
+            $q->whereDoesntHave('program')
+                ->orWhereHas('program', function ($program) {
+                    $program->where(function ($inner) {
+                        $inner->whereNull('pricing_model')
+                            ->orWhereNotIn('pricing_model', ['ppc', 'ppr', 'ppe']);
+                    })->where(function ($inner) {
+                        $inner->whereNull('promotion_type')
+                            ->orWhere('promotion_type', '!=', 'post_promote');
+                    });
+                });
+        });
 
         $nicheIds = collect($nicheIds)->filter()->values();
         if ($nicheIds->isNotEmpty()) {
@@ -86,7 +98,7 @@ class JobPreferenceMatchingService
 
         // Soft fallback: job types only when niches still empty.
         if ($jobs->isEmpty() && $jobTypes !== []) {
-            $jobs = Listing::active()
+            $jobs = $this->matchingQuery([], [], $remoteOnly)
                 ->orderByDesc('updated_at')
                 ->limit(250)
                 ->get();

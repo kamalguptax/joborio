@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  adminActivity,
   adminListListings,
   adminListSyndicationFeeds,
   adminRefreshAllSyndicationFeeds,
@@ -15,11 +16,75 @@ import { ApiClientError } from "@/lib/api/client";
 import type { Listing } from "@/lib/api/types";
 import { getApiBaseUrl } from "@/lib/config";
 import { companyName } from "@/lib/jobs/companyName";
+import { formatMoney } from "@/lib/money";
 import { SITE_URL } from "@/lib/site";
+import { adminPath } from "@/lib/adminNav";
 import { syndicatedJobPath } from "@/lib/staticExport";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
 import AdminExportButtons from "@/components/admin/AdminExportButtons";
+
+type JobStat = {
+  job_key: string;
+  clicks: number;
+  counted_clicks: number;
+  duplicate_clicks: number;
+  conversions: number;
+  creators: number;
+  earned_usd: number;
+  gross_usd: number;
+};
+
+const EMPTY_STAT: JobStat = {
+  job_key: "",
+  clicks: 0,
+  counted_clicks: 0,
+  duplicate_clicks: 0,
+  conversions: 0,
+  creators: 0,
+  earned_usd: 0,
+  gross_usd: 0,
+};
+
+function xmlJobStatKeys(job: Record<string, unknown>): string[] {
+  const ref = String(job.reference_id ?? "").trim();
+  const title = String(job.title ?? "").trim().toLowerCase();
+  const company = companyName(
+    typeof job.company === "string" ? job.company : "",
+    "",
+  )
+    .trim()
+    .toLowerCase();
+  const keys: string[] = [];
+  if (ref) keys.push(`r:${ref}`);
+  if (title && company) keys.push(`tc:${title}|${company}`);
+  if (title) keys.push(`t:${title}`);
+  return keys;
+}
+
+function lookupStat(
+  map: Map<string, JobStat>,
+  keys: string[],
+): JobStat {
+  for (const key of keys) {
+    const hit = map.get(key);
+    if (hit) return hit;
+  }
+  return EMPTY_STAT;
+}
+
+function StatCell({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-white/10 bg-black/20 px-2.5 py-2">
+      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+        {label}
+      </p>
+      <p className="mt-0.5 text-sm font-semibold tabular-nums text-zinc-100">
+        {value}
+      </p>
+    </div>
+  );
+}
 
 type JobFilters = {
   search: string;
@@ -114,6 +179,7 @@ export default function AdminJobsPage() {
   const [syndicationTotal, setSyndicationTotal] = useState(0);
   const [syndicationMeta, setSyndicationMeta] = useState<Record<string, unknown>>({});
   const [sampleSyndicated, setSampleSyndicated] = useState<Array<Record<string, unknown>>>([]);
+  const [jobStats, setJobStats] = useState<Map<string, JobStat>>(() => new Map());
   const [page, setPage] = useState(1);
   const [lastPage, setLastPage] = useState(1);
   const [loadingXml, setLoadingXml] = useState(false);
@@ -170,9 +236,31 @@ export default function AdminJobsPage() {
   );
 
   useEffect(() => {
-    adminListListings({ per_page: 50 } as { per_page?: number })
+    adminListListings({ type: "job", per_page: 50 })
       .then(({ data }) => setListings(data))
       .catch(() => setMsg("Failed to load marketplace listings"));
+
+    adminActivity({ view: "jobs", per_page: 2000 })
+      .then(({ data }) => {
+        const map = new Map<string, JobStat>();
+        for (const row of data ?? []) {
+          const key = String(row.job_key ?? "").trim();
+          if (!key) continue;
+          const stat: JobStat = {
+            job_key: key,
+            clicks: Number(row.clicks ?? 0),
+            counted_clicks: Number(row.counted_clicks ?? 0),
+            duplicate_clicks: Number(row.duplicate_clicks ?? 0),
+            conversions: Number(row.conversions ?? 0),
+            creators: Number(row.creators ?? 0),
+            earned_usd: Number(row.earned_usd ?? 0),
+            gross_usd: Number(row.gross_usd ?? 0),
+          };
+          map.set(key, stat);
+        }
+        setJobStats(map);
+      })
+      .catch(() => setJobStats(new Map()));
 
     const params = new URLSearchParams(window.location.search);
     const requested = params.get("feed") ?? "";
@@ -732,66 +820,104 @@ export default function AdminJobsPage() {
           </div>
         </div>
 
-        <ul className="mt-4 space-y-2 text-sm">
-          {loadingXml ? (
-            <li aria-hidden="true" className="space-y-2.5 list-none">
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-            </li>
-          ) : sampleSyndicated.length === 0 ? (
-            <li className="text-slate-500">
-              No syndicated jobs
-              {selectedFeed ? ` for ${activeFeedName}` : ""}
-              {hasActiveFilters ? " with these filters" : ""} right now.
-            </li>
-          ) : (
-            sampleSyndicated.map((j) => {
+        {loadingXml ? (
+          <div aria-hidden="true" className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <Skeleton className="h-44 w-full rounded-2xl" />
+            <Skeleton className="h-44 w-full rounded-2xl" />
+            <Skeleton className="h-44 w-full rounded-2xl" />
+          </div>
+        ) : sampleSyndicated.length === 0 ? (
+          <p className="mt-4 text-sm text-slate-500">
+            No syndicated jobs
+            {selectedFeed ? ` for ${activeFeedName}` : ""}
+            {hasActiveFilters ? " with these filters" : ""} right now.
+          </p>
+        ) : (
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {sampleSyndicated.map((j) => {
               const ref = String(j.reference_id ?? "");
               const loc =
                 String(j.location_label || j.location || "").trim() || "—";
+              const company = companyName(
+                typeof j.company === "string" ? j.company : "",
+                "",
+              );
+              const stats = lookupStat(jobStats, xmlJobStatKeys(j));
+              const jobKey =
+                stats.job_key ||
+                (ref ? `r:${ref}` : "");
               return (
                 <li
                   key={ref || String(j.title)}
-                  className="flex flex-wrap items-start justify-between gap-2 border-t border-white/10 pt-2"
+                  className="flex flex-col rounded-2xl border border-white/10 bg-[#15141e] p-4"
                 >
-                  <div className="min-w-0 flex-1">
-                    <span className="font-medium">{String(j.title)}</span>
-                    {" · "}
-                    {companyName(typeof j.company === "string" ? j.company : "", "")}
-                    {" · "}
-                    <span className="text-slate-400">{loc}</span>
-                    {j.category ? (
-                      <>
-                        {" · "}
-                        {String(j.category)}
-                      </>
-                    ) : null}
+                  <p className="w-full min-w-0 font-semibold leading-snug text-zinc-50">
+                    {String(j.title)}
+                  </p>
+                  <p className="mt-1.5 text-xs text-slate-400">
+                    {company || "Company"} · {loc}
+                    {j.category ? ` · ${String(j.category)}` : ""}
+                    {j.jobtype ? ` · ${String(j.jobtype)}` : ""}
+                  </p>
+
+                  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    <StatCell
+                      label="Clicks"
+                      value={stats.clicks.toLocaleString()}
+                    />
+                    <StatCell
+                      label="Counted"
+                      value={stats.counted_clicks.toLocaleString()}
+                    />
+                    <StatCell
+                      label="Conv."
+                      value={stats.conversions.toLocaleString()}
+                    />
+                    <StatCell
+                      label="Creators"
+                      value={stats.creators.toLocaleString()}
+                    />
+                    <StatCell
+                      label="Earned"
+                      value={formatMoney(stats.earned_usd, "USD", 2)}
+                    />
+                    <StatCell
+                      label="Gross"
+                      value={formatMoney(stats.gross_usd, "USD", 2)}
+                    />
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
-                      {String(j.syndication_feed_name || j.syndication_feed_slug || "XML")}
-                    </span>
+
+                  <div className="mt-auto flex flex-wrap gap-2 border-t border-white/10 pt-3">
                     <button
                       type="button"
                       onClick={() => void shareJob(j)}
-                      className="rounded border border-white/15 px-2 py-0.5 text-[11px] font-semibold text-[#aeabe8] hover:border-[#aeabe8]/50"
+                      className="rounded-lg border border-white/15 px-3 py-1.5 text-[12px] font-semibold text-[#aeabe8] hover:border-[#aeabe8]/50"
                     >
                       Share
                     </button>
                     <Link
                       href={syndicatedJobPath(ref)}
                       target="_blank"
-                      className="rounded border border-white/15 px-2 py-0.5 text-[11px] font-semibold text-slate-300 hover:border-white/30"
+                      className="rounded-lg border border-white/15 px-3 py-1.5 text-[12px] font-semibold text-slate-300 hover:border-white/30"
                     >
                       Open
                     </Link>
+                    {jobKey ? (
+                      <Link
+                        href={adminPath(
+                          `/admin/activity/?panel=jobs&job_key=${encodeURIComponent(jobKey)}`,
+                        )}
+                        className="rounded-lg border border-white/15 px-3 py-1.5 text-[12px] font-semibold text-slate-300 hover:border-white/30"
+                      >
+                        Stats
+                      </Link>
+                    ) : null}
                   </div>
                 </li>
               );
-            })
-          )}
-        </ul>
+            })}
+          </ul>
+        )}
 
         {lastPage > 1 ? (
           <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
@@ -820,24 +946,85 @@ export default function AdminJobsPage() {
 
       <section className="mt-10">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg font-bold">Marketplace listings (DB)</h2>
-          <Link href="/admin/listings" className="text-sm text-purple-300">
-            Manage listings →
+          <h2 className="text-lg font-bold">Job listings (DB)</h2>
+          <Link href={adminPath("/admin/listings")} className="text-sm text-purple-300">
+            Manage job listings →
           </Link>
         </div>
-        <ul className="mt-4 space-y-2 text-sm">
-          {listings.map((l) => (
-            <li
-              key={l.id}
-              className="flex flex-wrap justify-between gap-2 rounded-lg border border-white/10 px-3 py-2"
-            >
-              <span>
-                {l.title} · {l.company_name} · {l.status}
-              </span>
-              <span className="text-slate-400">{l.source ?? "—"}</span>
-            </li>
-          ))}
-        </ul>
+        {listings.length === 0 ? (
+          <p className="mt-4 text-sm text-slate-500">No DB job listings yet.</p>
+        ) : (
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {listings.map((l) => {
+              const stats = lookupStat(jobStats, [
+                `l:${l.id}`,
+                `tc:${String(l.title ?? "").toLowerCase()}|${String(l.company_name ?? "").toLowerCase()}`,
+              ]);
+              return (
+                <li
+                  key={l.id}
+                  className="flex flex-col rounded-2xl border border-white/10 bg-[#15141e] p-4"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="min-w-0 font-semibold leading-snug text-zinc-50">
+                      {l.title}
+                    </p>
+                    <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-300">
+                      {l.status ?? "active"}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-xs text-slate-400">
+                    #{l.id} · {l.company_name || "No company"}
+                    {l.country_code ? ` · ${l.country_code}` : ""}
+                    {l.source ? ` · ${l.source}` : ""}
+                  </p>
+                  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    <StatCell
+                      label="Clicks"
+                      value={stats.clicks.toLocaleString()}
+                    />
+                    <StatCell
+                      label="Counted"
+                      value={stats.counted_clicks.toLocaleString()}
+                    />
+                    <StatCell
+                      label="Conv."
+                      value={stats.conversions.toLocaleString()}
+                    />
+                    <StatCell
+                      label="Creators"
+                      value={stats.creators.toLocaleString()}
+                    />
+                    <StatCell
+                      label="Earned"
+                      value={formatMoney(stats.earned_usd, "USD", 2)}
+                    />
+                    <StatCell
+                      label="Gross"
+                      value={formatMoney(stats.gross_usd, "USD", 2)}
+                    />
+                  </div>
+                  <div className="mt-auto flex flex-wrap gap-2 border-t border-white/10 pt-3">
+                    <Link
+                      href={adminPath(`/admin/listings/${l.id}/edit`)}
+                      className="rounded-lg border border-white/15 px-3 py-1.5 text-[12px] font-semibold text-[#aeabe8] hover:border-[#aeabe8]/50"
+                    >
+                      Edit
+                    </Link>
+                    <Link
+                      href={adminPath(
+                        `/admin/activity/?panel=jobs&job_key=${encodeURIComponent(`l:${l.id}`)}`,
+                      )}
+                      className="rounded-lg border border-white/15 px-3 py-1.5 text-[12px] font-semibold text-slate-300 hover:border-white/30"
+                    >
+                      Stats
+                    </Link>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
     </>
   );

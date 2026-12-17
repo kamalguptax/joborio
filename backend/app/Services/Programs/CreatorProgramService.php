@@ -4,6 +4,7 @@ namespace App\Services\Programs;
 
 use App\Models\Creator;
 use App\Models\Program;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class CreatorProgramService
@@ -30,6 +31,29 @@ class CreatorProgramService
         ];
     }
 
+    /**
+     * Brand logo + campaign creative URLs for creator / publisher campaign cards.
+     *
+     * @return array{brand_name: string|null, brand_logo_url: string|null, creative_url: string|null}
+     */
+    public static function mediaPayload(Program $program): array
+    {
+        $employer = $program->relationLoaded('employer') ? $program->employer : null;
+        $listing = $program->relationLoaded('listing') ? $program->listing : null;
+        $brand = trim((string) (
+            $employer?->trading_name
+            ?: $employer?->company_name
+            ?: $listing?->company_name
+            ?: ''
+        ));
+
+        return [
+            'brand_name' => $brand !== '' ? $brand : null,
+            'brand_logo_url' => $employer?->logo_url,
+            'creative_url' => $program->creative_url,
+        ];
+    }
+
     public function __construct(private ProgramMatchingService $matching) {}
 
     /**
@@ -37,25 +61,47 @@ class CreatorProgramService
      */
     public function availableFor(Creator $creator)
     {
-        return Program::query()
+        $programs = Program::query()
             ->where('status', 'active')
             ->with(self::relations())
             ->latest('id')
             ->get()
             ->filter(fn (Program $p) => $this->matching->creatorEligible($p, $creator))
             ->values();
+
+        $this->attachCampaignListings($creator, $programs);
+
+        return $programs;
+    }
+
+    /**
+     * Put every active campaign on this creator without clearing pins or hides.
+     *
+     * @param  \Illuminate\Support\Collection<int, Program>  $programs
+     */
+    private function attachCampaignListings(Creator $creator, $programs): void
+    {
+        $rows = [];
+        foreach ($programs as $program) {
+            if (! $program->listing_id) {
+                continue;
+            }
+            $rows[] = [
+                'creator_id' => $creator->id,
+                'listing_id' => $program->listing_id,
+                'is_pinned' => false,
+                'is_hidden' => false,
+            ];
+        }
+        if ($rows !== []) {
+            DB::table('creator_listing')->insertOrIgnore($rows);
+        }
     }
 
     public function optIn(Creator $creator, Program $program): void
     {
         if ($program->status !== 'active') {
             throw ValidationException::withMessages(['program' => ['Program is not active.']]);
-        }
-
-        if (! $program->isWithinSchedule()) {
-            throw ValidationException::withMessages([
-                'program' => ['This campaign is outside its start/expiry window.'],
-            ]);
         }
 
         if (! $this->matching->creatorEligible($program, $creator)) {

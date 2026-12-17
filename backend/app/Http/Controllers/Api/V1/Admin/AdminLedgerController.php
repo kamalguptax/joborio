@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\V1\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\EarningLedger;
 use App\Support\ApiResponse;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -20,6 +22,7 @@ class AdminLedgerController extends Controller
         $state = strtolower(trim((string) $request->query('state', '')));
         $type = strtolower(trim((string) $request->query('earning_type', '')));
         $search = trim((string) $request->query('search', ''));
+        $dateFilter = $this->resolveDateFilter($request);
 
         $query = EarningLedger::query()
             ->with([
@@ -29,6 +32,8 @@ class AdminLedgerController extends Controller
                 'attributionEvent.listing:id,title,company_name',
             ])
             ->orderByDesc('id');
+
+        $this->applyDateFilter($query, $dateFilter);
 
         if (in_array($state, ['pending', 'approved', 'payable', 'paid', 'reversed', 'held'], true)) {
             $query->where('state', $state);
@@ -52,6 +57,7 @@ class AdminLedgerController extends Controller
         }
 
         $summaryBase = EarningLedger::query();
+        $this->applyDateFilter($summaryBase, $dateFilter);
         $byState = (clone $summaryBase)
             ->selectRaw('state, COUNT(*) as count, COALESCE(SUM(gross_usd),0) as gross_usd, COALESCE(SUM(platform_fee_usd),0) as platform_fee_usd, COALESCE(SUM(net_usd),0) as net_usd')
             ->groupBy('state')
@@ -111,10 +117,118 @@ class AdminLedgerController extends Controller
                 'platform_fee_usd' => round((float) $r->platform_fee_usd, 4),
                 'net_usd' => round((float) $r->net_usd, 4),
             ])->values(),
+            'filters' => [
+                'range' => $dateFilter['range'],
+                'date_from' => $dateFilter['date_from'],
+                'date_to' => $dateFilter['date_to'],
+                'label' => $dateFilter['label'],
+            ],
         ], 200, [
             'current_page' => $page->currentPage(),
             'last_page' => $page->lastPage(),
             'total' => $page->total(),
         ]);
+    }
+
+    /**
+     * @return array{
+     *   range: string,
+     *   date_from: string|null,
+     *   date_to: string|null,
+     *   from: \Carbon\CarbonInterface|null,
+     *   to: \Carbon\CarbonInterface|null,
+     *   label: string
+     * }
+     */
+    private function resolveDateFilter(Request $request): array
+    {
+        $tz = (string) config('app.timezone', 'UTC');
+        $now = now($tz);
+        $range = strtolower(trim((string) $request->input('range', 'today')));
+        if (! in_array($range, ['today', 'yesterday', 'week', 'month', 'custom', 'all'], true)) {
+            $range = 'today';
+        }
+
+        if ($range === 'all') {
+            return [
+                'range' => 'all',
+                'date_from' => null,
+                'date_to' => null,
+                'from' => null,
+                'to' => null,
+                'label' => 'All time',
+            ];
+        }
+
+        if ($range === 'today') {
+            $from = $now->copy()->startOfDay();
+            $to = $now->copy()->endOfDay();
+            $label = 'Today';
+        } elseif ($range === 'yesterday') {
+            $from = $now->copy()->subDay()->startOfDay();
+            $to = $now->copy()->subDay()->endOfDay();
+            $label = 'Yesterday';
+        } elseif ($range === 'week') {
+            $from = $now->copy()->subDays(6)->startOfDay();
+            $to = $now->copy()->endOfDay();
+            $label = 'Last 7 days';
+        } elseif ($range === 'custom') {
+            $fromRaw = trim((string) $request->input('date_from', ''));
+            $toRaw = trim((string) $request->input('date_to', ''));
+            try {
+                $from = $fromRaw !== ''
+                    ? Carbon::parse($fromRaw, $tz)->startOfDay()
+                    : $now->copy()->subDays(29)->startOfDay();
+            } catch (\Throwable) {
+                $from = $now->copy()->subDays(29)->startOfDay();
+            }
+            try {
+                $to = $toRaw !== ''
+                    ? Carbon::parse($toRaw, $tz)->endOfDay()
+                    : $now->copy()->endOfDay();
+            } catch (\Throwable) {
+                $to = $now->copy()->endOfDay();
+            }
+            if ($from->gt($to)) {
+                [$from, $to] = [$to->copy()->startOfDay(), $from->copy()->endOfDay()];
+            }
+            if ($from->diffInDays($to) > 366) {
+                $from = $to->copy()->subDays(365)->startOfDay();
+            }
+            $label = $from->toDateString().' → '.$to->toDateString();
+        } else {
+            $range = 'month';
+            $from = $now->copy()->subDays(29)->startOfDay();
+            $to = $now->copy()->endOfDay();
+            $label = 'Last 30 days';
+        }
+
+        return [
+            'range' => $range,
+            'date_from' => $from->toDateString(),
+            'date_to' => $to->toDateString(),
+            'from' => $from,
+            'to' => $to,
+            'label' => $label,
+        ];
+    }
+
+    /**
+     * @param  array{
+     *   range: string,
+     *   date_from: string|null,
+     *   date_to: string|null,
+     *   from: \Carbon\CarbonInterface|null,
+     *   to: \Carbon\CarbonInterface|null,
+     *   label: string
+     * }  $dateFilter
+     */
+    private function applyDateFilter(Builder $query, array $dateFilter): void
+    {
+        if ($dateFilter['from'] === null || $dateFilter['to'] === null) {
+            return;
+        }
+
+        $query->whereBetween('created_at', [$dateFilter['from'], $dateFilter['to']]);
     }
 }

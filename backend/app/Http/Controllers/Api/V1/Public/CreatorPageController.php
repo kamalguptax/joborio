@@ -163,6 +163,7 @@ class CreatorPageController extends Controller
             'social_links' => $creator->social_links,
             'niches' => $creator->niches,
             'audience_countries' => $creator->audience_countries ?? [],
+            'audience_size_estimate' => $creator->audience_size_estimate,
             'public_code' => $creator->user?->public_code,
             'payout' => [
                 'ready' => $payoutReady,
