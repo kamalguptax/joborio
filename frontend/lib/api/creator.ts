@@ -6,6 +6,9 @@ export type CreatorListingRow = {
   is_pinned: boolean;
   is_hidden: boolean;
   tracked_url: string;
+  brand_name?: string | null;
+  brand_logo_url?: string | null;
+  creative_url?: string | null;
 };
 
 export function fetchNiches() {

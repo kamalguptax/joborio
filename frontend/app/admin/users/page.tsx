@@ -123,6 +123,9 @@ export default function AdminUsersPage() {
     () => pendingOnPage.map((u) => u.id),
     [pendingOnPage],
   );
+  const selectedPendingCount = selected.filter((id) =>
+    selectablePendingIds.includes(id),
+  ).length;
 
   const load = () => {
     setError(null);
@@ -230,10 +233,7 @@ export default function AdminUsersPage() {
   };
 
   const bulkApprove = async () => {
-    const ids =
-      selected.length > 0
-        ? selected
-        : selectablePendingIds;
+    const ids = selected.filter((id) => selectablePendingIds.includes(id));
     if (ids.length === 0) {
       toast.error("Select pending creators to approve.");
       return;
@@ -428,12 +428,13 @@ export default function AdminUsersPage() {
           (approval === "pending" || selectablePendingIds.length > 0) && (
           <AdminButton
             variant="primary"
-            disabled={bulkBusy}
+            disabled={bulkBusy || selectedPendingCount === 0}
+            title={selectedPendingCount === 0 ? "Tick the creators you want to approve" : undefined}
             onClick={bulkApprove}
           >
             {bulkBusy
               ? "Approving…"
-              : `Bulk approve${selected.length ? ` (${selected.length})` : pendingOnPage.length ? ` (${pendingOnPage.length})` : ""}`}
+              : `Bulk approve${selectedPendingCount ? ` (${selectedPendingCount})` : ""}`}
           </AdminButton>
         )}
       </div>

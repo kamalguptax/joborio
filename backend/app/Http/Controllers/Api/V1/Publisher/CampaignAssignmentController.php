@@ -50,7 +50,8 @@ class CampaignAssignmentController extends Controller
             });
         }
 
-        $matchPreferences = $request->boolean('match_preferences', false);
+        // Default on: jobs match niches/preferences; PPC/PPE/PPR always included.
+        $matchPreferences = $request->boolean('match_preferences', true);
 
         $programs = $programsQuery
             ->latest()
@@ -106,6 +107,7 @@ class CampaignAssignmentController extends Controller
                     'brand_logo_url' => $p->employer?->logo_url,
                     'creative_url' => $p->creative_url,
                     'category' => $listing?->category,
+                    'description' => trim((string) ($p->description ?: $listing?->description ?: '')) ?: null,
                     'country_code' => $listing?->country_code,
                     'listing_title' => $listing?->title,
                     'destination_url' => $destination !== '' ? $destination : null,
@@ -129,11 +131,25 @@ class CampaignAssignmentController extends Controller
         $publisher = PublisherAccess::publisher($request->user());
         $scopedIds = PublisherAccess::managedCommunityIds($request->user());
 
+        $programCols = ['id', 'employer_id', 'title', 'description', 'pricing_model', 'promotion_type', 'status', 'rate_usd', 'post_url', 'listing_id'];
+        if (\Illuminate\Support\Facades\Schema::hasColumn('programs', 'creative_path')) {
+            $programCols[] = 'creative_path';
+        }
+        $employerCols = ['id', 'user_id', 'company_name'];
+        if (\Illuminate\Support\Facades\Schema::hasColumn('employers', 'trading_name')) {
+            $employerCols[] = 'trading_name';
+        }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('employers', 'logo_path')) {
+            $employerCols[] = 'logo_path';
+        }
+
         $query = PublisherCampaignAssignment::query()
             ->where('publisher_id', $publisher->id)
             ->with([
-                'program:id,title,pricing_model,promotion_type,status,rate_usd,post_url,listing_id',
-                'program.listing:id,destination_url,status',
+                'program:'.implode(',', $programCols),
+                'program.listing:id,destination_url,status,company_name',
+                'program.employer:'.implode(',', $employerCols),
+                'program.employer.user:id,avatar_path',
                 'community:id,code,name',
             ]);
 
@@ -362,6 +378,13 @@ class CampaignAssignmentController extends Controller
             ?: $a->program?->listing?->destination_url
             ?: ''
         ));
+        $employer = $a->program?->employer;
+        $brandName = trim((string) (
+            $employer?->trading_name
+            ?: $employer?->company_name
+            ?: $a->program?->listing?->company_name
+            ?: ''
+        ));
 
         return [
             'id' => $a->id,
@@ -371,11 +394,19 @@ class CampaignAssignmentController extends Controller
             'rate_version' => $showRates ? $a->rate_version : null,
             'accepted_at' => optional($a->accepted_at)?->toIso8601String(),
             'destination_url' => $destination !== '' ? $destination : null,
+            'brand_name' => $brandName !== '' ? $brandName : null,
+            'brand_logo_url' => $employer?->logo_url,
+            'creative_url' => $a->program?->creative_url,
             'program' => $a->program ? [
                 'id' => $a->program->id,
                 'title' => $a->program->title,
+                'description' => trim((string) ($a->program->description ?? '')) ?: null,
                 'pricing_model' => $showRates ? $a->program->pricing_model : null,
+                'promotion_type' => $a->program->promotion_type,
                 'status' => $a->program->status,
+                'creative_url' => $a->program->creative_url,
+                'brand_logo_url' => $employer?->logo_url,
+                'brand_name' => $brandName !== '' ? $brandName : null,
             ] : null,
             'community' => $a->community ? [
                 'id' => $a->community->id,

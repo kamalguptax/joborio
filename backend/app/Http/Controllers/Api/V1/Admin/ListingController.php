@@ -17,6 +17,19 @@ class ListingController extends Controller
     {
         $query = Listing::query()->orderByDesc('updated_at');
 
+        // Job listings page defaults to real jobs only — campaign/PPC rows
+        // (branding, course, tool, other, post_promote) stay out unless asked.
+        $type = strtolower(trim((string) $request->query('type', 'job')));
+        if ($type === 'all') {
+            // no type filter
+        } elseif ($type === 'job') {
+            $query->where(function ($q) {
+                $q->where('type', 'job')->orWhereNull('type')->orWhere('type', '');
+            });
+        } elseif (in_array($type, ['course', 'tool', 'branding', 'post_promote', 'other'], true)) {
+            $query->where('type', $type);
+        }
+
         if ($request->filled('status')) {
             $query->where('status', $request->string('status')->toString());
         }
@@ -43,6 +56,11 @@ class ListingController extends Controller
         $listing = app(\App\Services\Listings\ListingGeoService::class)->syncCoordinates($listing);
 
         return $this->success($listing, 201);
+    }
+
+    public function show(Listing $listing): JsonResponse
+    {
+        return $this->success($listing);
     }
 
     public function update(Request $request, Listing $listing): JsonResponse

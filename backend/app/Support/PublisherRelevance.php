@@ -37,8 +37,26 @@ class PublisherRelevance
         ));
     }
 
+    /**
+     * PPC / PPE / PPR are shown to every publisher — preferences only gate jobs.
+     */
+    public static function isPreferenceExempt(Program $program): bool
+    {
+        $pricing = strtolower((string) ($program->pricing_model ?? ''));
+        if (in_array($pricing, ['ppc', 'ppr', 'ppe'], true)) {
+            return true;
+        }
+
+        return strtolower((string) ($program->promotion_type ?? '')) === 'post_promote';
+    }
+
     public static function programMatches(Program $program, Publisher $publisher): bool
     {
+        // Paid campaign models are never preference-gated.
+        if (self::isPreferenceExempt($program)) {
+            return true;
+        }
+
         [$names, $types, $preferRemote] = self::criteria($publisher);
 
         if ($names === [] && $types === [] && ! $preferRemote) {
@@ -73,21 +91,13 @@ class PublisherRelevance
             'country' => $listing?->country_code ?? '',
         ];
 
-        // Niche / topic filter applies to every promotion type.
-        if ($names !== [] && ! CreatorRelevance::textMatchesNames(
-            strtolower(implode(' ', array_filter($hayParts))),
-            $names,
-        )) {
-            return false;
-        }
-
-        // Employment type + remote only gate job-shaped rows.
+        // Preferences only apply to job-shaped rows.
         $isJob = $promo === 'job' || $promo === '' || $promo === 'other';
-        if ($isJob) {
-            return CreatorRelevance::jobMatches($job, [], $types, [], $preferRemote);
+        if (! $isJob) {
+            return true;
         }
 
-        return true;
+        return CreatorRelevance::jobMatches($job, $names, $types, [], $preferRemote);
     }
 
     /**

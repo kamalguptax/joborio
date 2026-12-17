@@ -176,11 +176,13 @@ class Program extends Model
     {
         $at = \Illuminate\Support\Carbon::parse($at ?? now());
 
-        if ($this->starts_at && $at->lt($this->starts_at)) {
+        // Admin date fields were saved as UTC but typed in India time (UTC+5:30).
+        // A campaign that has already started locally can look up to 6 hours ahead.
+        if ($this->starts_at && $at->lt($this->starts_at) && $at->copy()->addHours(6)->lt($this->starts_at)) {
             return false;
         }
 
-        if ($this->ends_at && $at->gt($this->ends_at)) {
+        if ($this->ends_at && $at->gt($this->ends_at) && $at->gt($this->ends_at->copy()->addHours(6))) {
             return false;
         }
 

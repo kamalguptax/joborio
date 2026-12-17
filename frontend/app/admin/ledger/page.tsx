@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import {
   adminLedger,
   type AdminLedgerOverview,
+  type AdminLedgerRange,
   type AdminLedgerRow,
 } from "@/lib/api/admin";
 import {
@@ -20,6 +21,15 @@ import AdminExportButtons from "@/components/admin/AdminExportButtons";
 import { adminPath } from "@/lib/adminNav";
 import { formatMoney } from "@/lib/money";
 import { PageSkeleton } from "@/components/ui/Skeleton";
+
+const DATE_OPTIONS: Array<{ id: AdminLedgerRange; label: string }> = [
+  { id: "today", label: "Today" },
+  { id: "yesterday", label: "Yesterday" },
+  { id: "week", label: "1 week" },
+  { id: "month", label: "1 month" },
+  { id: "all", label: "All time" },
+  { id: "custom", label: "Custom" },
+];
 
 function stateClass(state: string): string {
   switch (state) {
@@ -43,6 +53,9 @@ export default function AdminLedgerPage() {
   const [items, setItems] = useState<AdminLedgerRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [state, setState] = useState("");
+  const [range, setRange] = useState<AdminLedgerRange>("today");
+  const [customFrom, setCustomFrom] = useState("");
+  const [customTo, setCustomTo] = useState("");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -54,6 +67,9 @@ export default function AdminLedgerPage() {
     adminLedger({
       state: state || undefined,
       search: query || undefined,
+      range,
+      date_from: range === "custom" ? customFrom || undefined : undefined,
+      date_to: range === "custom" ? customTo || undefined : undefined,
       page,
       per_page: 40,
     })
@@ -69,7 +85,7 @@ export default function AdminLedgerPage() {
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, state, query]);
+  }, [page, state, query, range, customFrom, customTo]);
 
   if (error && !data) {
     return <AdminAlert tone="error">{error}</AdminAlert>;
@@ -80,12 +96,16 @@ export default function AdminLedgerPage() {
   }
 
   const t = data.totals;
+  const periodLabel =
+    data.filters?.label ??
+    DATE_OPTIONS.find((o) => o.id === range)?.label ??
+    "Today";
 
   return (
     <>
       <AdminPageHeader
         title="Earning ledger"
-        description="Row-level creator earnings: gross, platform fee, net, and payout state. Separate from the campaign earnings rollup."
+        description={`Row-level creator earnings: gross, platform fee, net, and payout state. Showing ${periodLabel}.`}
         actions={
           <>
             <AdminExportButtons
@@ -157,7 +177,7 @@ export default function AdminLedgerPage() {
       </div>
 
       <form
-        className="mt-6 flex flex-wrap gap-2"
+        className="mt-6 flex flex-wrap items-end justify-end gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           setPage(1);
@@ -171,21 +191,88 @@ export default function AdminLedgerPage() {
             placeholder="Search creator handle, name, email…"
           />
         </div>
-        <AdminSelect
-          value={state}
-          onChange={(e) => {
-            setState(e.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">All states</option>
-          <option value="pending">Pending</option>
-          <option value="approved">Approved</option>
-          <option value="payable">Payable</option>
-          <option value="paid">Paid</option>
-          <option value="held">Held</option>
-          <option value="reversed">Reversed</option>
-        </AdminSelect>
+        <label className="flex min-w-[9rem] flex-col gap-1">
+          <span className="text-[11.5px] font-medium uppercase tracking-wide text-[#8e8ca3]">
+            Date
+          </span>
+          <AdminSelect
+            value={range}
+            onChange={(e) => {
+              const next = e.target.value as AdminLedgerRange;
+              if (next === "custom" && (!customFrom || !customTo)) {
+                const to = new Date();
+                const from = new Date();
+                from.setDate(from.getDate() - 29);
+                const iso = (d: Date) => d.toISOString().slice(0, 10);
+                setCustomFrom(iso(from));
+                setCustomTo(iso(to));
+              }
+              setRange(next);
+              setPage(1);
+            }}
+            className="w-auto min-w-[9rem]"
+            aria-label="Date range"
+          >
+            {DATE_OPTIONS.map((opt) => (
+              <option key={opt.id} value={opt.id}>
+                {opt.label}
+              </option>
+            ))}
+          </AdminSelect>
+        </label>
+        {range === "custom" ? (
+          <>
+            <label className="flex flex-col gap-1">
+              <span className="text-[11.5px] font-medium uppercase tracking-wide text-[#8e8ca3]">
+                From
+              </span>
+              <input
+                type="date"
+                value={customFrom}
+                onChange={(e) => {
+                  setCustomFrom(e.target.value);
+                  setPage(1);
+                }}
+                className="rounded-[10px] border border-[#34324a] bg-[#0f0e16] px-3 py-2.5 text-sm text-[#f4f3fa]"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[11.5px] font-medium uppercase tracking-wide text-[#8e8ca3]">
+                To
+              </span>
+              <input
+                type="date"
+                value={customTo}
+                onChange={(e) => {
+                  setCustomTo(e.target.value);
+                  setPage(1);
+                }}
+                className="rounded-[10px] border border-[#34324a] bg-[#0f0e16] px-3 py-2.5 text-sm text-[#f4f3fa]"
+              />
+            </label>
+          </>
+        ) : null}
+        <label className="flex min-w-[9rem] flex-col gap-1">
+          <span className="text-[11.5px] font-medium uppercase tracking-wide text-[#8e8ca3]">
+            State
+          </span>
+          <AdminSelect
+            value={state}
+            onChange={(e) => {
+              setState(e.target.value);
+              setPage(1);
+            }}
+            className="w-auto min-w-[9rem]"
+          >
+            <option value="">All states</option>
+            <option value="pending">Pending</option>
+            <option value="approved">Approved</option>
+            <option value="payable">Payable</option>
+            <option value="paid">Paid</option>
+            <option value="held">Held</option>
+            <option value="reversed">Reversed</option>
+          </AdminSelect>
+        </label>
         <AdminButton type="submit" variant="secondary">
           Search
         </AdminButton>
@@ -199,6 +286,7 @@ export default function AdminLedgerPage() {
 
       <p className="mt-4 text-sm text-[#8e8ca3]">
         Showing {items.length} of {total} ledger row{total === 1 ? "" : "s"}
+        {periodLabel ? ` · ${periodLabel}` : ""}
       </p>
 
       <div className="mt-3">

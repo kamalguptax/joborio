@@ -55,16 +55,13 @@ class ProgramMatchingService
     }
 
     /**
-     * Every launched (active) campaign is visible to every creator. Niche / country targeting
-     * only affects fit score and brand-side reach previews, never visibility.
+     * Every active campaign is visible to every creator.
+     * Niche, country, preferences, and the start clock do not hide it.
+     * Pause the campaign to take it off creator pages.
      */
     public function creatorEligible(Program $program, Creator $creator): bool
     {
-        if ($program->status !== 'active') {
-            return false;
-        }
-
-        return $program->isWithinSchedule();
+        return $program->status === 'active';
     }
 
     public function fitScore(Program $program, Creator $creator): float

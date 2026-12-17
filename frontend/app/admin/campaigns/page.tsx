@@ -39,6 +39,7 @@ import {
 import {
   LAUNCH_CATEGORIES,
   REQUIRED_FIELD_OPTIONS,
+  campaignInstantIso,
   defaultCampaignSchedule,
   launchCategoryForOption,
   launchOptionById,
@@ -149,6 +150,26 @@ const emptyForm = {
   starts_at: defaultSchedule.starts_at,
   ends_at: defaultSchedule.ends_at,
 };
+
+/** Longest saved copy, including wizard answers that never fit in description. */
+function savedCampaignDescription(
+  program: Record<string, unknown>,
+  listing: Record<string, unknown>,
+): string {
+  const wizard = (program.wizard_payload ?? {}) as Record<string, unknown>;
+  const form = (wizard.form ?? {}) as Record<string, unknown>;
+  const candidates = [
+    program.description,
+    listing.description,
+    form["Approved campaign description"],
+    form["Job description"],
+    form["Course description"],
+    form["Description"],
+  ]
+    .map((value) => String(value ?? "").trim())
+    .filter(Boolean);
+  return candidates.sort((a, b) => b.length - a.length)[0] ?? "";
+}
 
 export default function AdminManualCampaignsPage() {
   const [view, setView] = useState<"list" | "form">("list");
@@ -432,10 +453,15 @@ export default function AdminManualCampaignsPage() {
     const option = next.options[0];
     setCategoryId(id);
     setLaunchId(option.id);
+    const openToEveryone =
+      option.pricing_model === "ppc" ||
+      option.promotion_type === "branding" ||
+      option.promotion_type === "other";
     setForm((current) => ({
       ...current,
       rate_usd: current.trial_without_ip ? "0" : option.defaultRate,
       budget_total_usd: current.trial_without_ip ? "0" : option.defaultBudget,
+      ...(editingId || !openToEveryone ? {} : { niche_ids: [] }),
     }));
   };
 
@@ -444,10 +470,16 @@ export default function AdminManualCampaignsPage() {
     const cat = launchCategoryForOption(id);
     setCategoryId(cat.id);
     setLaunchId(id);
+    const openToEveryone =
+      option.pricing_model === "ppc" ||
+      option.promotion_type === "branding" ||
+      option.promotion_type === "other";
     setForm((current) => ({
       ...current,
       rate_usd: current.trial_without_ip ? "0" : option.defaultRate,
       budget_total_usd: current.trial_without_ip ? "0" : option.defaultBudget,
+      // New ads and PPC start open to every creator.
+      ...(editingId || !openToEveryone ? {} : { niche_ids: [] }),
     }));
   };
 
@@ -519,7 +551,7 @@ export default function AdminManualCampaignsPage() {
       employer_id: String(p.employer_id ?? employer.id ?? ""),
       wallet_topup_usd: "",
       title: String(p.title ?? ""),
-      description: String(p.description ?? ""),
+      description: savedCampaignDescription(p, listing),
       destination_url: String(listing.destination_url ?? "https://"),
       company_name: String(
         listing.company_name ?? employer.company_name ?? "",
@@ -663,8 +695,8 @@ export default function AdminManualCampaignsPage() {
             ? engagement_actions
             : defaultEngage
           : undefined,
-        starts_at: needsSchedule ? form.starts_at : undefined,
-        ends_at: needsSchedule ? form.ends_at : undefined,
+        starts_at: needsSchedule ? campaignInstantIso(form.starts_at) : undefined,
+        ends_at: needsSchedule ? campaignInstantIso(form.ends_at) : undefined,
       };
 
       // Uploads the creative after the campaign exists; a failed upload never loses the campaign.
@@ -1056,13 +1088,6 @@ export default function AdminManualCampaignsPage() {
             {programs.map((p) => {
               const listing = (p.listing ?? {}) as Record<string, unknown>;
               const employer = (p.employer ?? {}) as Record<string, unknown>;
-              const nicheIds = Array.isArray(p.target_niche_ids)
-                ? (p.target_niche_ids as number[])
-                : [];
-              const nicheLabel = nicheIds
-                .map((id) => niches.find((n) => n.id === Number(id))?.name)
-                .filter(Boolean)
-                .join(", ");
               const spent = Number(p.budget_spent_usd ?? 0);
               const total = Number(p.budget_total_usd ?? 0);
               const remaining = Math.max(0, total - spent);
@@ -1093,8 +1118,10 @@ export default function AdminManualCampaignsPage() {
                 String(p.pricing_model ?? "").toUpperCase(),
                 String(p.promotion_type ?? ""),
                 p.trial_without_ip ? "Trial (no IP)" : "",
-                nicheLabel || (!nicheLabel ? String(listing.category ?? "") : ""),
               ].filter(Boolean);
+              const description = String(
+                p.description ?? listing.description ?? "",
+              ).trim();
               return (
                 <li
                   key={String(p.id)}
@@ -1138,6 +1165,12 @@ export default function AdminManualCampaignsPage() {
                       </span>
                     ))}
                   </div>
+
+                  {description ? (
+                    <p className="line-clamp-3 text-[12.5px] leading-relaxed text-zinc-400">
+                      {description}
+                    </p>
+                  ) : null}
 
                   <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11.5px] text-zinc-400">
                     <span className="text-zinc-500">
@@ -1620,6 +1653,16 @@ export default function AdminManualCampaignsPage() {
                 placeholder={selected.label}
               />
             </AdminField>
+            <AdminField wide label="Description">
+              <AdminTextarea
+                value={form.description}
+                onChange={(e) =>
+                  setForm({ ...form, description: e.target.value })
+                }
+                rows={8}
+                placeholder="Full text creators see on this campaign."
+              />
+            </AdminField>
             <AdminField
               wide
               required
@@ -1760,7 +1803,7 @@ export default function AdminManualCampaignsPage() {
                   </AdminCheckChip>
                   <span className="text-[12px] text-zinc-500">
                     {form.niche_ids.length === 0
-                      ? "Open to every creator."
+                      ? "Default. Ads and PPC show on every creator."
                       : `${form.niche_ids.length} selected`}
                   </span>
                   {form.niche_ids.length > 0 ? (
@@ -1808,8 +1851,8 @@ export default function AdminManualCampaignsPage() {
                 </div>
               </div>
               <span className="mt-1.5 block text-[11.5px] leading-snug text-zinc-500">
-                Pick &quot;All categories&quot; to show the campaign to everyone, or choose
-                as many niches as you like — only creators in those categories see it.
+                All categories is the default, so ads and PPC show on every creator.
+                Pick categories only when you want to limit who sees the campaign.
               </span>
             </div>
           </AdminFormSection>
@@ -1902,15 +1945,6 @@ export default function AdminManualCampaignsPage() {
                 }
                 rows={4}
                 placeholder="Who qualifies? e.g. min experience, city, must submit resume…"
-              />
-            </AdminField>
-            <AdminField wide label="Description">
-              <AdminTextarea
-                value={form.description}
-                onChange={(e) =>
-                  setForm({ ...form, description: e.target.value })
-                }
-                rows={4}
               />
             </AdminField>
           </AdminFormSection>

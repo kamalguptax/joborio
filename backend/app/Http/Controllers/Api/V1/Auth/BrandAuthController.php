@@ -67,19 +67,42 @@ class BrandAuthController extends Controller
             'email' => ['required', 'email'],
         ]);
 
-        $user = User::where('email', strtolower($data['email']))->first();
-        if (! $user || $user->email_verified_at) {
+        $email = strtolower(trim($data['email']));
+        $user = User::query()
+            ->whereRaw('LOWER(email) = ?', [$email])
+            ->first();
+
+        if (! $user) {
+            // Anti-enumeration: do not reveal whether the email exists.
             return $this->success([
                 'message' => 'If that account needs verification, a new code was sent.',
+                'resent' => false,
+            ]);
+        }
+
+        if ($user->email_verified_at) {
+            return $this->success([
+                'message' => 'This email is already verified. You can sign in.',
+                'already_verified' => true,
+                'resent' => false,
             ]);
         }
 
         $otp = $brands->issueOtp($user);
 
+        if (! $otp['sent'] && empty($otp['debug_otp'])) {
+            return $this->error(
+                'MAIL_NOT_SENT',
+                'We could not send the verification email right now. Please try again shortly.',
+                503,
+            );
+        }
+
         return $this->success([
             'message' => 'A new verification code was sent.',
             'otp_sent' => $otp['sent'],
             'debug_otp' => $otp['debug_otp'],
+            'resent' => true,
         ]);
     }
 

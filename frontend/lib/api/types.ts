@@ -55,6 +55,7 @@ export type Creator = {
   location?: string | null;
   location_country_code?: string | null;
   goals?: string[] | null;
+  audience_size_estimate?: number | null;
   social_links?: Record<string, string> | null;
   niches?: Niche[];
   /** Payout account (used only to work out profile completion). */

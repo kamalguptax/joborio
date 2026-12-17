@@ -200,7 +200,7 @@ export function ImagePickerField({
   );
 }
 
-/** Pulls the brand logo / creative out of a campaign row from the creator API. */
+/** Pulls the brand logo / creative out of a campaign row from the creator / publisher API. */
 export function programMedia(program: Record<string, unknown>): {
   brandName: string;
   logoUrl: string | null;
@@ -211,10 +211,14 @@ export function programMedia(program: Record<string, unknown>): {
   const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
   return {
     brandName:
+      text(program.brand_name) ||
       text(employer.trading_name) ||
       text(employer.company_name) ||
       text(listing.company_name),
-    logoUrl: text(employer.logo_url) || null,
+    logoUrl:
+      text(program.brand_logo_url) ||
+      text(employer.logo_url) ||
+      null,
     creativeUrl: text(program.creative_url) || null,
   };
 }

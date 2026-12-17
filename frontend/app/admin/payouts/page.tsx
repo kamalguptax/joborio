@@ -4,13 +4,9 @@ import { useEffect, useState } from "react";
 import { toast } from "@/components/ui/Toast";
 import { TransactionHistory, type TransactionRow } from "@/components/payouts/TransactionHistory";
 import {
-  adminCompletePayoutBatch,
-  adminCreatePayoutBatch,
   adminExportPayoutReport,
-  adminListPayoutBatches,
   adminListWithdrawals,
   adminPayWithdrawal,
-  adminPayoutPreview,
   adminPayoutTransactions,
   adminPublisherPayoutPreview,
   adminPublisherPayoutReleases,
@@ -22,30 +18,11 @@ import {
 import AdminExportButtons from "@/components/admin/AdminExportButtons";
 import AdminCampaignPayoutPanel from "@/components/admin/AdminCampaignPayoutPanel";
 
-type PreviewCreator = {
-  creator_id: number;
-  handle: string;
-  trust_tier: string;
-  amount_usd: number;
-  auto_payout_eligible: boolean;
-  requires_manual_review: boolean;
-};
-
 export default function AdminPayoutsPage() {
-  const [preview, setPreview] = useState<{
-    min_payout_usd?: number;
-    total_usd?: number;
-    creators?: PreviewCreator[];
-  } | null>(null);
-  const [batch, setBatch] = useState<Record<string, unknown> | null>(null);
-  const [history, setHistory] = useState<Array<Record<string, unknown>>>([]);
-  const [mode, setMode] = useState<"manual" | "auto">("manual");
-  const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<
     | "history"
     | "users"
     | "campaigns"
-    | "batches"
     | "publishers"
     | "withdrawals"
   >("history");
@@ -69,10 +46,6 @@ export default function AdminPayoutsPage() {
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [downloadBusy, setDownloadBusy] = useState(false);
-  const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
-  const [evidenceNote, setEvidenceNote] = useState("");
-  const [externalRef, setExternalRef] = useState("");
-  const [completeBusy, setCompleteBusy] = useState(false);
   const [publisherPreview, setPublisherPreview] = useState<{
     publishers: AdminPublisherPayoutRow[];
     total_usd: number;
@@ -105,16 +78,6 @@ export default function AdminPayoutsPage() {
     }
   };
 
-  const loadHistory = () => {
-    adminListPayoutBatches()
-      .then(setHistory)
-      .catch(() => setError("Could not load batch history."));
-  };
-
-  useEffect(() => {
-    loadHistory();
-  }, []);
-
   const loadPublisherPayouts = () => {
     Promise.all([adminPublisherPayoutPreview(), adminPublisherPayoutReleases()])
       .then(([previewRes, releasesRes]) => {
@@ -146,7 +109,6 @@ export default function AdminPayoutsPage() {
 
   useEffect(() => {
     if (
-      tab === "batches" ||
       tab === "publishers" ||
       tab === "withdrawals" ||
       tab === "campaigns"
@@ -175,53 +137,6 @@ export default function AdminPayoutsPage() {
     if (tab === "publishers") loadPublisherPayouts();
     if (tab === "withdrawals") loadWithdrawals();
   }, [tab, wdStatus]);
-
-  const runPreview = async () => {
-    setError(null);
-    setPreview(
-      (await adminPayoutPreview(mode === "auto" ? "auto" : "manual")) as typeof preview,
-    );
-  };
-
-  const createBatch = async () => {
-    setError(null);
-    try {
-      const created = await adminCreatePayoutBatch(mode);
-      setBatch(created);
-      toast.success("Payout batch created.");
-      loadHistory();
-    } catch {
-      toast.error("Could not create the payout batch.");
-    }
-  };
-
-  const complete = async () => {
-    const id = batch?.id as number | undefined;
-    if (!id) return;
-    if (!evidenceFile) {
-      toast.error("Upload payment evidence before marking the batch complete.");
-      return;
-    }
-    setCompleteBusy(true);
-    try {
-      setBatch(
-        await adminCompletePayoutBatch(id, {
-          evidence: evidenceFile,
-          evidence_note: evidenceNote || undefined,
-          external_reference: externalRef || undefined,
-        }),
-      );
-      toast.success("Creator payout batch released with evidence.");
-      setEvidenceFile(null);
-      setEvidenceNote("");
-      setExternalRef("");
-      loadHistory();
-    } catch {
-      toast.error("Could not complete the payout batch.");
-    } finally {
-      setCompleteBusy(false);
-    }
-  };
 
   const releasePublisher = async () => {
     if (!selectedPublisherId) {
@@ -307,8 +222,8 @@ export default function AdminPayoutsPage() {
         <div>
           <h1 className="text-2xl font-bold">Payouts</h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-400">
-            Release payments to creators (batches) and publishers (payable commission),
-            and pay user withdrawal requests. Evidence is required for every release.
+            Release payments to publishers (payable commission) and pay user
+            withdrawal requests. Evidence is required for every release.
           </p>
         </div>
         {tab === "campaigns" ? null : tab === "withdrawals" ? (
@@ -416,7 +331,6 @@ export default function AdminPayoutsPage() {
             ["history", "All transactions"],
             ["users", "By creator"],
             ["campaigns", "By campaign"],
-            ["batches", "Creator batches"],
             ["publishers", "Publishers"],
             ["withdrawals", "Withdrawals"],
           ] as const
@@ -435,8 +349,7 @@ export default function AdminPayoutsPage() {
             {label}
           </button>
         ))}
-        {tab !== "batches" &&
-        tab !== "publishers" &&
+        {tab !== "publishers" &&
         tab !== "withdrawals" &&
         tab !== "campaigns" ? (
           <button
@@ -890,7 +803,7 @@ export default function AdminPayoutsPage() {
         </>
       ) : null}
 
-      {tab !== "batches" && tab !== "publishers" && txLastPage > 1 ? (
+      {tab !== "publishers" && txLastPage > 1 ? (
         <div className="mt-4 flex gap-2 text-sm">
           <button type="button" disabled={txPage <= 1} onClick={() => setTxPage((p) => p - 1)} className="rounded border border-white/20 px-3 py-1 disabled:opacity-40">
             Prev
@@ -900,158 +813,6 @@ export default function AdminPayoutsPage() {
             Next
           </button>
         </div>
-      ) : null}
-
-      {tab === "batches" ? (
-      <>
-      <p className="mt-6 max-w-2xl text-sm text-slate-400">
-        Creator payouts: manual batches cover Nano/Micro creators or missing
-        payout methods. Auto-eligible batches target Mid/Macro with a payout
-        account on file. Use the Publishers tab to pay publishers.
-      </p>
-
-      <div className="mt-4 flex flex-wrap gap-2">
-        <select
-          value={mode}
-          onChange={(e) => setMode(e.target.value as "manual" | "auto")}
-          className="rounded-lg border border-white/20 bg-slate-900 px-3 py-2 text-sm"
-        >
-          <option value="manual">Manual review</option>
-          <option value="auto">Auto-eligible</option>
-        </select>
-        <button
-          type="button"
-          onClick={runPreview}
-          className="rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold"
-        >
-          Preview
-        </button>
-        <button
-          type="button"
-          onClick={createBatch}
-          className="rounded-lg border border-white/20 px-4 py-2 text-sm"
-        >
-          Create batch
-        </button>
-        {batch?.id ? (
-          <button
-            type="button"
-            disabled={completeBusy}
-            onClick={complete}
-            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold disabled:opacity-60"
-          >
-            {completeBusy ? "Releasing…" : "Mark completed"}
-          </button>
-        ) : null}
-      </div>
-
-      {batch?.id ? (
-        <div className="mt-4 grid gap-3 rounded-xl border border-white/10 bg-white/5 p-4 sm:grid-cols-3">
-          <label className="text-xs font-semibold text-slate-300">
-            Payment evidence (required)
-            <input
-              type="file"
-              accept=".pdf,image/jpeg,image/png,image/webp"
-              className="mt-1 block w-full text-xs text-slate-200"
-              onChange={(e) => setEvidenceFile(e.target.files?.[0] ?? null)}
-            />
-          </label>
-          <label className="text-xs font-semibold text-slate-300">
-            Evidence note
-            <input
-              value={evidenceNote}
-              onChange={(e) => setEvidenceNote(e.target.value)}
-              placeholder="Bank UTR / transfer note"
-              className="mt-1 w-full rounded-lg border border-white/15 bg-black/20 px-3 py-2 text-sm"
-            />
-          </label>
-          <label className="text-xs font-semibold text-slate-300">
-            External reference
-            <input
-              value={externalRef}
-              onChange={(e) => setExternalRef(e.target.value)}
-              placeholder="UTR / payout id"
-              className="mt-1 w-full rounded-lg border border-white/15 bg-black/20 px-3 py-2 text-sm"
-            />
-          </label>
-        </div>
-      ) : null}
-
-      {error ? (
-        <p className="mt-4 text-sm text-red-400">{error}</p>
-      ) : null}
-
-      {preview ? (
-        <div className="mt-8 overflow-hidden rounded-xl border border-white/10">
-          <div className="border-b border-white/10 bg-white/5 px-4 py-3 text-sm">
-            <strong>{preview.creators?.length ?? 0}</strong> creators · total{" "}
-            <strong>${Number(preview.total_usd ?? 0).toFixed(2)}</strong> · min $
-            {Number(preview.min_payout_usd ?? 10).toFixed(2)}
-          </div>
-          <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm">
-            <thead className="text-xs uppercase text-slate-400">
-              <tr>
-                <th className="px-4 py-2">Handle</th>
-                <th className="px-4 py-2">Tier</th>
-                <th className="px-4 py-2">Amount</th>
-                <th className="px-4 py-2">Auto</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(preview.creators ?? []).map((c) => (
-                <tr key={c.creator_id} className="border-t border-white/5">
-                  <td className="px-4 py-2">@{c.handle}</td>
-                  <td className="px-4 py-2 uppercase">{c.trust_tier}</td>
-                  <td className="px-4 py-2 font-semibold">
-                    ${c.amount_usd.toFixed(2)}
-                  </td>
-                  <td className="px-4 py-2">
-                    {c.auto_payout_eligible ? "Yes" : "Manual"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table></div>
-        </div>
-      ) : null}
-
-      {batch ? (
-        <p className="mt-4 rounded-xl bg-black/40 p-4 text-xs">
-          Active batch #{String(batch.id)} · status {String(batch.status)} · $
-          {Number(batch.total_usd ?? 0).toFixed(2)}
-        </p>
-      ) : null}
-
-      {history.length > 0 ? (
-        <div className="mt-10">
-          <h2 className="text-lg font-semibold">Recent batches</h2>
-          <ul className="mt-3 space-y-2 text-sm text-slate-300">
-            {history.map((b) => {
-              const evidence = b.evidence as
-                | { has_evidence?: boolean; evidence_original_name?: string }
-                | undefined;
-              return (
-              <li
-                key={String(b.id)}
-                className="flex flex-wrap justify-between gap-2 rounded-lg bg-white/5 px-4 py-2"
-              >
-                <span>
-                  #{String(b.id)} · {String(b.source)} · {String(b.status)}
-                  {evidence?.has_evidence
-                    ? ` · evidence: ${evidence.evidence_original_name || "yes"}`
-                    : ""}
-                </span>
-                <span>
-                  ${Number(b.total_usd ?? 0).toFixed(2)} · {String(b.lines_count)}{" "}
-                  lines
-                </span>
-              </li>
-              );
-            })}
-          </ul>
-        </div>
-      ) : null}
-      </>
       ) : null}
     </>
   );

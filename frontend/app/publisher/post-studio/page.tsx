@@ -269,6 +269,9 @@ export default function PublisherPostStudioPage() {
         rateText: `${formatMoney(Number(row.rate_usd ?? 0))} / ${rateWord(model)}`,
         shareUrl: publisherShareUrl(publicCode, row.id, row.destination_url),
         company: row.employer || undefined,
+        brandName: row.employer || undefined,
+        brandLogoUrl: row.brand_logo_url,
+        creativeUrl: row.creative_url,
         location: row.country_code || undefined,
         category: row.category || row.promotion_type || undefined,
         summary: row.employer
@@ -305,6 +308,10 @@ export default function PublisherPostStudioPage() {
           programId,
           a.destination_url,
         ),
+        brandName: a.brand_name || a.program?.brand_name || undefined,
+        brandLogoUrl: a.brand_logo_url ?? a.program?.brand_logo_url,
+        creativeUrl: a.creative_url ?? a.program?.creative_url,
+        company: a.brand_name || a.program?.brand_name || undefined,
       });
     }
 

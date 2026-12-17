@@ -20,7 +20,6 @@ import { ApiClientError } from "@/lib/api/client";
 import { getAuthToken } from "@/lib/auth/session";
 import { clearOnboardingPending } from "@/lib/auth/onboardingFlag";
 import { detectCurrentPlace } from "@/lib/maps/detectPlace";
-import GooglePlacesLocationInput from "@/components/maps/GooglePlacesLocationInput";
 import JobPreferencesForm, {
   type JobPreferencesValues,
 } from "@/components/job-preferences/JobPreferencesForm";
@@ -29,7 +28,46 @@ import { useHandleAvailability } from "@/components/auth/useHandleAvailability";
 import type { Niche } from "@/lib/api/types";
 import { Rocket, Sparkles, Target, UserRound } from "lucide-react";
 import OnboardingShell, { type OnboardingStep } from "@/components/auth/OnboardingShell";
-import { authField, authLabel, authTextarea } from "@/components/auth/authStyles";
+import { authField, authFieldError, authLabel, authTextarea } from "@/components/auth/authStyles";
+
+type SocialKey = "linkedin" | "instagram" | "community" | "website";
+
+function parseUrl(raw: string): URL | null {
+  const value = raw.trim();
+  if (!value) return null;
+  try {
+    const url = new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`);
+    if (!/^https?:$/.test(url.protocol) || !url.hostname.includes(".")) return null;
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+/** Empty is fine (only one link is required); a filled-in value must be a real profile URL. */
+function socialLinkError(key: SocialKey, raw: string): string | null {
+  if (!raw.trim()) return null;
+  const url = parseUrl(raw);
+  if (!url) return "Enter a valid URL, e.g. https://example.com";
+  const host = url.hostname.toLowerCase().replace(/^www\./, "");
+  const path = url.pathname.replace(/\/+$/, "");
+  if (key === "linkedin") {
+    if (!/(^|\.)linkedin\.com$/.test(host) || !/^\/(in|company|school|pub)\/[^/]+/i.test(path)) {
+      return "Enter a LinkedIn profile URL, e.g. https://www.linkedin.com/in/yourname";
+    }
+  }
+  if (key === "instagram") {
+    if (!/(^|\.)instagram\.com$/.test(host) || !/^\/[A-Za-z0-9._]{1,30}$/.test(path)) {
+      return "Enter an Instagram profile URL, e.g. https://www.instagram.com/yourname";
+    }
+  }
+  return null;
+}
+
+function normalizeSocialUrl(raw: string): string | undefined {
+  const url = parseUrl(raw);
+  return url ? url.toString() : undefined;
+}
 
 const emptyPrefsValues = (): JobPreferencesValues => ({
   niche_ids: [],
@@ -60,6 +98,11 @@ function nicheIdsFromIndustries(niches: Niche[], industries: string[]): number[]
   for (const industry of industries) {
     const key = industry.trim().toLowerCase();
     if (!key) continue;
+    const exact = niches.find((n) => n.name.trim().toLowerCase() === key);
+    if (exact) {
+      ids.push(exact.id);
+      continue;
+    }
     for (const niche of niches) {
       const name = niche.name.toLowerCase();
       const group = (niche.group_name || "").toLowerCase();
@@ -162,8 +205,6 @@ export default function OnboardingPage() {
   const [fullName, setFullName] = useState("");
   const [location, setLocation] = useState("");
   const [countryCode, setCountryCode] = useState("");
-  const [locating, setLocating] = useState(false);
-  const [locationFromGoogle, setLocationFromGoogle] = useState(false);
   const [skipRoleStep, setSkipRoleStep] = useState(false);
   // False until the account check finishes, so the form never flashes before a redirect.
   const [guardDone, setGuardDone] = useState(false);
@@ -174,6 +215,9 @@ export default function OnboardingPage() {
   const [instagram, setInstagram] = useState("");
   const [community, setCommunity] = useState("");
   const [website, setWebsite] = useState("");
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const markTouched = (key: string) =>
+    setTouched((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
 
   const onHandleTaken = (message: string | undefined) => {
     if (message) setSubmitError(message);
@@ -263,12 +307,10 @@ export default function OnboardingPage() {
         if (!cancelled) setGuardDone(true);
       });
 
-    setLocating(true);
     detectCurrentPlace()
       .then((place) => {
         if (cancelled || !place) return;
         setLocation((current) => (current.trim() ? current : place.label));
-        setLocationFromGoogle(true);
         if (place.countryCode) {
           setCountryCode(place.countryCode);
           setJobPrefs((prev) => ({
@@ -279,10 +321,7 @@ export default function OnboardingPage() {
           }));
         }
       })
-      .catch(() => undefined)
-      .finally(() => {
-        if (!cancelled) setLocating(false);
-      });
+      .catch(() => undefined);
 
     return () => {
       cancelled = true;
@@ -306,9 +345,16 @@ export default function OnboardingPage() {
    * What is still missing on a step (null = the step is complete).
    * "Next" only works once every field of the step is filled in.
    */
+  const socialValues: Record<SocialKey, string> = { linkedin, instagram, community, website };
+  const socialErrors: Record<SocialKey, string | null> = {
+    linkedin: socialLinkError("linkedin", linkedin),
+    instagram: socialLinkError("instagram", instagram),
+    community: socialLinkError("community", community),
+    website: socialLinkError("website", website),
+  };
+
   const stepIssue = (step: number): string | null => {
     if (step === 1) {
-      if (!location.trim()) return "Add your location.";
       if (normalizeHandleInput(handle).length < 3) {
         return "Choose a public handle with at least 3 characters (a-z, 0-9, _).";
       }
@@ -322,6 +368,10 @@ export default function OnboardingPage() {
       if (!linkedin.trim() && !instagram.trim() && !community.trim() && !website.trim()) {
         return "Add at least one LinkedIn, Instagram, community, or website link.";
       }
+      if (socialErrors.linkedin) return "Fix the LinkedIn URL.";
+      if (socialErrors.instagram) return "Fix the Instagram URL.";
+      if (socialErrors.community) return "Fix the community link.";
+      if (socialErrors.website) return "Fix the website URL.";
       return null;
     }
     if (step === 2) {
@@ -373,10 +423,10 @@ export default function OnboardingPage() {
     const matchedNicheIds = nicheIdsFromIndustries(niches, industries);
 
     const social_links = {
-      linkedin: linkedin.trim() || undefined,
-      instagram: instagram.trim() || undefined,
-      community: community.trim() || undefined,
-      website: website.trim() || undefined,
+      linkedin: normalizeSocialUrl(linkedin),
+      instagram: normalizeSocialUrl(instagram),
+      community: normalizeSocialUrl(community),
+      website: normalizeSocialUrl(website),
     };
     setSubmitting(true);
     try {
@@ -514,37 +564,6 @@ export default function OnboardingPage() {
           </div>
 
           <div>
-            <label htmlFor="ob-location" className={authLabel}>Location</label>
-            <GooglePlacesLocationInput
-              id="ob-location"
-              value={location}
-              onChange={(next) => {
-                setLocation(next);
-                setLocationFromGoogle(false);
-              }}
-              onPlaceSelect={(place) => {
-                setLocation(place.label);
-                setLocationFromGoogle(true);
-                if (place.countryCode) setCountryCode(place.countryCode);
-              }}
-              placeholder={
-                locating ? "Finding your location…" : "Start typing a city…"
-              }
-              className={authField}
-              required
-            />
-            {locating ? (
-              <p className="mt-1.5 text-xs text-slate-500">
-                Checking Google for your city…
-              </p>
-            ) : locationFromGoogle ? (
-              <p className="mt-1.5 text-xs text-slate-500">
-                Filled from Google. You can search again or edit it.
-              </p>
-            ) : null}
-          </div>
-
-          <div>
             <label htmlFor="ob-handle" className={authLabel}>Public handle</label>
             <input
               id="ob-handle"
@@ -591,9 +610,20 @@ export default function OnboardingPage() {
               rows={4}
               value={bio}
               onChange={(e) => setBio(e.target.value)}
+              onBlur={() => markTouched("bio")}
               placeholder="Tell us about yourself, your experience and what you do…"
-              className={`${authTextarea} resize-none`}
+              aria-invalid={touched.bio && bio.trim().length < 20}
+              className={`${authTextarea} resize-none ${
+                touched.bio && bio.trim().length < 20
+                  ? "border-red-400 focus:border-red-500 focus:ring-red-500/15"
+                  : ""
+              }`}
             />
+            {touched.bio && bio.trim().length < 20 ? (
+              <p className="mt-1.5 text-xs font-medium text-red-600">
+                Add at least 20 characters ({bio.trim().length}/20).
+              </p>
+            ) : null}
           </div>
 
           <div className="border-t border-slate-200 pt-5">
@@ -604,50 +634,38 @@ export default function OnboardingPage() {
             </p>
           </div>
 
-          <div>
-            <label htmlFor="ob-linkedin" className={authLabel}>LinkedIn</label>
-            <input
-              id="ob-linkedin"
-              type="url"
-              value={linkedin}
-              onChange={(e) => setLinkedin(e.target.value)}
-              placeholder="https://www.linkedin.com/in/you"
-              className={authField}
-            />
-          </div>
-          <div>
-            <label htmlFor="ob-instagram" className={authLabel}>Instagram</label>
-            <input
-              id="ob-instagram"
-              type="url"
-              value={instagram}
-              onChange={(e) => setInstagram(e.target.value)}
-              placeholder="https://www.instagram.com/you"
-              className={authField}
-            />
-          </div>
-          <div>
-            <label htmlFor="ob-community" className={authLabel}>Community link</label>
-            <input
-              id="ob-community"
-              type="url"
-              value={community}
-              onChange={(e) => setCommunity(e.target.value)}
-              placeholder="https://t.me/yourgroup or Discord invite"
-              className={authField}
-            />
-          </div>
-          <div>
-            <label htmlFor="ob-website" className={authLabel}>Website / portfolio</label>
-            <input
-              id="ob-website"
-              type="url"
-              value={website}
-              onChange={(e) => setWebsite(e.target.value)}
-              placeholder="https://yourwebsite.com"
-              className={authField}
-            />
-          </div>
+          {(
+            [
+              { key: "linkedin", label: "LinkedIn", placeholder: "https://www.linkedin.com/in/you", set: setLinkedin },
+              { key: "instagram", label: "Instagram", placeholder: "https://www.instagram.com/you", set: setInstagram },
+              { key: "community", label: "Community link", placeholder: "https://t.me/yourgroup or Discord invite", set: setCommunity },
+              { key: "website", label: "Website / portfolio", placeholder: "https://yourwebsite.com", set: setWebsite },
+            ] as const
+          ).map(({ key, label, placeholder, set }) => {
+            const fieldError = touched[key] ? socialErrors[key] : null;
+            return (
+              <div key={key}>
+                <label htmlFor={`ob-${key}`} className={authLabel}>{label}</label>
+                <input
+                  id={`ob-${key}`}
+                  type="url"
+                  inputMode="url"
+                  value={socialValues[key]}
+                  onChange={(e) => set(e.target.value)}
+                  onBlur={() => markTouched(key)}
+                  placeholder={placeholder}
+                  aria-invalid={Boolean(fieldError)}
+                  aria-describedby={fieldError ? `ob-${key}-error` : undefined}
+                  className={fieldError ? authFieldError : authField}
+                />
+                {fieldError ? (
+                  <p id={`ob-${key}-error`} className="mt-1.5 text-xs font-medium text-red-600">
+                    {fieldError}
+                  </p>
+                ) : null}
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -720,7 +738,7 @@ export default function OnboardingPage() {
                 </p>
               </div>
             </div>
-            <div className="grid gap-3">
+            <div className="grid gap-3 sm:grid-cols-3">
               {goals.map((goal) => {
                 const selected = selectedGoals.includes(goal.title);
                 return (
@@ -729,7 +747,7 @@ export default function OnboardingPage() {
                     type="button"
                     aria-pressed={selected}
                     onClick={() => toggleGoal(goal.title)}
-                    className={`flex items-center gap-4 rounded-xl border bg-white p-4 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 ${
+                    className={`relative flex flex-col items-start gap-3 rounded-xl border bg-white p-4 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 ${
                       selected
                         ? "border-violet-500 shadow-[inset_0_0_0_1px_rgba(11,95,208,0.5)]"
                         : "border-slate-200 hover:border-violet-300"
@@ -738,13 +756,13 @@ export default function OnboardingPage() {
                     <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-violet-50 text-xl">
                       {goal.icon}
                     </span>
-                    <span className="min-w-0 flex-1">
+                    <span className="min-w-0">
                       <span className="block text-[15px] font-bold text-[#041b55]">{goal.title}</span>
                       <span className="mt-0.5 block text-[13px] text-slate-500">{goal.description}</span>
                     </span>
                     <span
                       aria-hidden="true"
-                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-[11px] ${
+                      className={`absolute right-3 top-3 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-[11px] ${
                         selected ? "border-violet-600 bg-violet-600 text-white" : "border-slate-300 text-transparent"
                       }`}
                     >

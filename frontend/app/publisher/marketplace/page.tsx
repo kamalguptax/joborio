@@ -20,6 +20,9 @@ import { shareDestinationUrl } from "@/lib/tracking/subid";
 import { CardGridSkeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
 import { BrandLogo, CampaignCreative } from "@/components/campaigns/CampaignMedia";
+import CampaignViewPopup, {
+  type CampaignViewData,
+} from "@/components/campaigns/CampaignViewPopup";
 import PageHeader from "@/components/layout/PageHeader";
 
 function assignmentShareUrl(
@@ -60,6 +63,50 @@ export default function PublisherMarketplacePage() {
   const [assignFor, setAssignFor] = useState<MarketplaceCampaign | null>(null);
   const [pickedIds, setPickedIds] = useState<number[]>([]);
   const [assigning, setAssigning] = useState(false);
+  const [viewCampaign, setViewCampaign] = useState<MarketplaceCampaign | null>(
+    null,
+  );
+  const [viewAssignment, setViewAssignment] =
+    useState<PublisherAssignment | null>(null);
+
+  const marketplaceToView = (c: MarketplaceCampaign): CampaignViewData => ({
+    id: c.id,
+    title: c.title,
+    status: c.status || "active",
+    brandName: c.employer || "Brand",
+    brandLogoUrl: c.brand_logo_url,
+    creativeUrl: c.creative_url,
+    pricingModel: c.pricing_model,
+    promotionType: c.promotion_type,
+    description: c.description || null,
+    countries: c.country_code ? [c.country_code] : ["ALL"],
+    budgetTotalUsd: Number(c.budget_total_usd ?? 0),
+    budgetSpentUsd: 0,
+    rateUsd: Number(c.rate_usd ?? 0),
+    rateUnit:
+      String(c.pricing_model ?? "").toLowerCase() === "ppr"
+        ? "registration"
+        : String(c.pricing_model ?? "").toLowerCase() === "ppe"
+          ? "engagement"
+          : "click",
+  });
+
+  const assignmentToView = (a: PublisherAssignment): CampaignViewData => ({
+    id: Number(a.program?.id ?? a.id),
+    title: a.program?.title ?? "Campaign",
+    status: a.status || "active",
+    brandName: a.brand_name || a.program?.brand_name || "Brand",
+    brandLogoUrl: a.brand_logo_url ?? a.program?.brand_logo_url,
+    creativeUrl: a.creative_url ?? a.program?.creative_url,
+    pricingModel: a.pricing_model ?? a.program?.pricing_model,
+    promotionType: a.program?.promotion_type,
+    description: a.program?.description || null,
+    countries: ["ALL"],
+    budgetSpentUsd: 0,
+    budgetTotalUsd: 0,
+    rateUsd: Number(a.accepted_rate_usd ?? 0),
+    rateUnit: "locked rate",
+  });
 
   const liveCommunities = useMemo(
     () => communities.filter((c) => c.status === "active"),
@@ -206,6 +253,66 @@ export default function PublisherMarketplacePage() {
 
   return (
     <>
+      {viewCampaign ? (
+        <CampaignViewPopup
+          campaign={marketplaceToView(viewCampaign)}
+          onClose={() => setViewCampaign(null)}
+          actions={[
+            {
+              label: "Detail",
+              onClick: () => setViewCampaign(null),
+            },
+            {
+              label:
+                liveCommunities.length === 0
+                  ? "Create a community first"
+                  : viewCampaign.already_assigned
+                    ? "Assign to more"
+                    : "Assign",
+              variant: "primary",
+              disabled: liveCommunities.length === 0 || busyId === viewCampaign.id,
+              onClick: () => {
+                const c = viewCampaign;
+                setViewCampaign(null);
+                openAssign(c);
+              },
+            },
+          ]}
+        />
+      ) : null}
+      {viewAssignment ? (
+        <CampaignViewPopup
+          campaign={assignmentToView(viewAssignment)}
+          onClose={() => setViewAssignment(null)}
+          actions={[
+            {
+              label: "Copy link",
+              variant: "primary",
+              onClick: () => {
+                void copyAssignmentLink(viewAssignment);
+              },
+            },
+            {
+              label: "Share",
+              onClick: () => {
+                void shareAssignment(viewAssignment);
+              },
+            },
+            ...(viewAssignment.status === "active"
+              ? [
+                  {
+                    label: "Pause",
+                    onClick: () => {
+                      const id = viewAssignment.id;
+                      setViewAssignment(null);
+                      void pause(id);
+                    },
+                  },
+                ]
+              : []),
+          ]}
+        />
+      ) : null}
       <PageHeader title="Assign campaigns" />
       <div className="mb-8">
         <p className="text-sm font-semibold uppercase tracking-wider text-violet-600">
@@ -229,15 +336,25 @@ export default function PublisherMarketplacePage() {
           <CardGridSkeleton count={4} className="mt-4 sm:grid-cols-2" />
         ) : campaigns.length === 0 ? (
           <p className="mt-4 text-sm text-slate-500">
-            No active campaigns match your niches / job preferences. Update
-            preferences in Settings, or check back when new jobs go live.
+            No live campaigns right now. Jobs still follow your niches in
+            Settings; PPC, PPE, and PPR always appear here when a brand launches
+            them.
           </p>
         ) : (
           <ul className="mt-4 grid gap-3 sm:grid-cols-2">
             {campaigns.map((c) => (
               <li
                 key={c.id}
-                className="flex h-full flex-col rounded-2xl border border-slate-100 bg-slate-50 p-4"
+                role="button"
+                tabIndex={0}
+                onClick={() => setViewCampaign(c)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setViewCampaign(c);
+                  }
+                }}
+                className="flex h-full cursor-pointer flex-col rounded-2xl border border-slate-100 bg-slate-50 p-4 transition hover:border-violet-200"
               >
                 <CampaignCreative
                   src={c.creative_url}
@@ -268,7 +385,10 @@ export default function PublisherMarketplacePage() {
                 <button
                   type="button"
                   disabled={busyId === c.id || liveCommunities.length === 0}
-                  onClick={() => openAssign(c)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openAssign(c);
+                  }}
                   className="mt-auto pt-4 text-left text-sm font-bold text-violet-700 disabled:opacity-60"
                 >
                   {busyId === c.id
@@ -305,8 +425,42 @@ export default function PublisherMarketplacePage() {
             {assignments.map((a) => (
               <li
                 key={a.id}
-                className="flex h-full flex-col rounded-2xl border border-slate-200 bg-slate-50 p-4 shadow-sm"
+                role="button"
+                tabIndex={0}
+                onClick={() => setViewAssignment(a)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setViewAssignment(a);
+                  }
+                }}
+                className="flex h-full cursor-pointer flex-col rounded-2xl border border-slate-200 bg-slate-50 p-4 shadow-sm transition hover:border-violet-200"
               >
+                <CampaignCreative
+                  src={a.creative_url ?? a.program?.creative_url}
+                  alt={`${a.program?.title ?? "Campaign"} creative`}
+                  className="mb-3 aspect-[16/9]"
+                />
+                {(a.brand_name ||
+                  a.brand_logo_url ||
+                  a.program?.brand_name ||
+                  a.program?.brand_logo_url) && (
+                  <div className="mb-2 flex items-center gap-2.5">
+                    <BrandLogo
+                      src={a.brand_logo_url ?? a.program?.brand_logo_url}
+                      name={
+                        a.brand_name ||
+                        a.program?.brand_name ||
+                        "Brand"
+                      }
+                      size={32}
+                      tone="light"
+                    />
+                    <span className="truncate text-xs font-semibold text-slate-500">
+                      {a.brand_name || a.program?.brand_name}
+                    </span>
+                  </div>
+                )}
                 <div className="flex items-start justify-between gap-2">
                   <p className="line-clamp-2 font-bold text-[#2a4570]">
                     {a.program?.title ?? "Campaign"}
@@ -334,7 +488,18 @@ export default function PublisherMarketplacePage() {
                   {a.rate_version != null ? ` · v${a.rate_version}` : ""}
                 </p>
 
-                <div className="mt-auto flex flex-wrap gap-2 pt-4">
+                <div
+                  className="mt-auto flex flex-wrap gap-2 pt-4"
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setViewAssignment(a)}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-[#2a4570]"
+                  >
+                    View
+                  </button>
                   <button
                     type="button"
                     onClick={() => void copyAssignmentLink(a)}

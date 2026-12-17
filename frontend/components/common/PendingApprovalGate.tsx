@@ -98,7 +98,7 @@ export default function PendingApprovalGate({ kind, rejected = false, name, emai
                 <p className="mt-5 flex gap-3 text-sm leading-6 text-slate-500">
                   <Clock3 size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
                   <span>
-                    Reviews usually take <b className="text-slate-800">1–2 business days</b>. We’ll email{" "}
+                    Reviews usually take <b className="text-slate-800">24–48 hours</b>. We’ll email{" "}
                     <b className="break-all text-slate-800">{email || "you"}</b> as soon as your account is approved.
                   </span>
                 </p>

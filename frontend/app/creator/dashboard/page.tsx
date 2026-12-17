@@ -1056,6 +1056,13 @@ export default function CreatorDashboardPage() {
             <LiveCampaignsPanel
               currency={String(data?.currency ?? "USD")}
               initialTab={campaign}
+              audienceSize={(() => {
+                const creator = data?.creator as
+                  | { audience_size_estimate?: number | null }
+                  | undefined;
+                const size = Number(creator?.audience_size_estimate ?? 0);
+                return Number.isFinite(size) && size > 0 ? size : null;
+              })()}
             />
           </div>
 

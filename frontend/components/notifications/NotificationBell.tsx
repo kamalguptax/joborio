@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Bell, Volume2, VolumeX } from "lucide-react";
 import {
   fetchNotifications,
@@ -20,6 +19,40 @@ import {
 import { toast } from "@/components/ui/Toast";
 
 const POLL_MS = 30_000;
+
+function defaultLink(scope: NotificationScope, n: AppNotification): string | null {
+  const fromMeta = typeof n.meta?.link === "string" ? n.meta.link.trim() : "";
+  if (fromMeta) return fromMeta;
+
+  const type = String(n.type || "").toLowerCase();
+  if (scope === "creator") {
+    if (type.includes("campaign") || type.includes("listing")) {
+      return "/creator/campaigns";
+    }
+    if (
+      type.includes("wallet") ||
+      type.includes("payout") ||
+      type.includes("earning") ||
+      type.includes("withdraw")
+    ) {
+      return "/creator/earnings";
+    }
+    return "/creator/notifications";
+  }
+
+  if (type.includes("campaign") || type.includes("assign")) {
+    return "/publisher/marketplace";
+  }
+  if (
+    type.includes("wallet") ||
+    type.includes("payout") ||
+    type.includes("earning") ||
+    type.includes("withdraw")
+  ) {
+    return "/publisher/earnings";
+  }
+  return "/publisher/notifications";
+}
 
 /** Highest notification id this browser has already chimed for (per dashboard). */
 const heardKey = (scope: NotificationScope) => `upclift:notif:heard:${scope}`;
@@ -42,7 +75,6 @@ function writeHeard(scope: NotificationScope, id: number) {
 }
 
 export default function NotificationBell({ scope }: { scope: NotificationScope }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<AppNotification[]>([]);
   const [unread, setUnread] = useState(0);
@@ -88,13 +120,16 @@ export default function NotificationBell({ scope }: { scope: NotificationScope }
     if (!n.read_at) {
       // Optimistic: it only leaves the "unread" state once the person opened it.
       setItems((rows) =>
-        rows.map((r) => (r.id === n.id ? { ...r, read_at: new Date().toISOString() } : r)),
+        rows.map((r) =>
+          r.id === n.id ? { ...r, read_at: new Date().toISOString() } : r,
+        ),
       );
       setUnread((c) => Math.max(0, c - 1));
-      markNotificationRead(scope, n.id).catch(() => load());
+      void markNotificationRead(scope, n.id).catch(() => load());
     }
-    const link = n.meta?.link;
-    if (link) router.push(link);
+    const link = defaultLink(scope, n);
+    // Hard navigate so query filters on destination pages always apply.
+    window.location.assign(link || `/${scope}/notifications`);
   };
 
   const toggleSound = () => {

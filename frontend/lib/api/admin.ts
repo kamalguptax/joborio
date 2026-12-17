@@ -11,12 +11,15 @@ export type AdminListingInput = Partial<Listing> & {
 };
 
 export function adminListListings(params?: {
+  /** Default on API is job. Pass "all" for every listing type. */
+  type?: string;
   status?: string;
   source?: string;
   page?: number;
   per_page?: number;
 }) {
   const q = new URLSearchParams();
+  if (params?.type) q.set("type", params.type);
   if (params?.status) q.set("status", params.status);
   if (params?.source) q.set("source", params.source);
   if (params?.page) q.set("page", String(params.page));
@@ -34,6 +37,10 @@ export function adminCreateListing(body: AdminListingInput) {
     auth: true,
     body: JSON.stringify(body),
   });
+}
+
+export function adminGetListing(id: number) {
+  return apiFetch<Listing>(`/api/v1/admin/listings/${id}`, { auth: true });
 }
 
 export function adminUpdateListing(id: number, body: AdminListingInput) {
@@ -812,6 +819,14 @@ export type AdminLedgerRow = {
   event_type?: string | null;
 };
 
+export type AdminLedgerRange =
+  | "today"
+  | "yesterday"
+  | "week"
+  | "month"
+  | "custom"
+  | "all";
+
 export type AdminLedgerOverview = {
   items: AdminLedgerRow[];
   totals: {
@@ -831,12 +846,21 @@ export type AdminLedgerOverview = {
     platform_fee_usd: number;
     net_usd: number;
   }>;
+  filters?: {
+    range?: AdminLedgerRange | string;
+    date_from?: string | null;
+    date_to?: string | null;
+    label?: string;
+  };
 };
 
 export function adminLedger(params?: {
   state?: string;
   earning_type?: string;
   search?: string;
+  range?: AdminLedgerRange | string;
+  date_from?: string;
+  date_to?: string;
   page?: number;
   per_page?: number;
 }) {
@@ -844,6 +868,9 @@ export function adminLedger(params?: {
   if (params?.state) q.set("state", params.state);
   if (params?.earning_type) q.set("earning_type", params.earning_type);
   if (params?.search) q.set("search", params.search);
+  if (params?.range) q.set("range", params.range);
+  if (params?.date_from) q.set("date_from", params.date_from);
+  if (params?.date_to) q.set("date_to", params.date_to);
   if (params?.page) q.set("page", String(params.page));
   if (params?.per_page) q.set("per_page", String(params.per_page));
   const query = q.toString();

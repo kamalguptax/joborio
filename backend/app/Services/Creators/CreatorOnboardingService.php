@@ -3,6 +3,7 @@
 namespace App\Services\Creators;
 
 use App\Models\Creator;
+use App\Models\Listing;
 use App\Models\NetworkMember;
 use App\Models\User;
 use App\Services\Listings\JobPreferenceMatchingService;
@@ -311,13 +312,22 @@ class CreatorOnboardingService
             ? PromoteJobTypes::clean($creator->promote_job_types ?? [])
             : [];
 
-        if ($nicheIds === [] && $jobTypes === []) {
-            return;
+        $preferredIds = collect();
+        if ($nicheIds !== [] || $jobTypes !== []) {
+            $preferredIds = app(JobPreferenceMatchingService::class)
+                ->preferredListings($nicheIds, $countries, (bool) $creator->prefer_remote, 50, $jobTypes)
+                ->pluck('id');
         }
 
-        $listingIds = app(JobPreferenceMatchingService::class)
-            ->preferredListings($nicheIds, $countries, (bool) $creator->prefer_remote, 50, $jobTypes)
+        // Every live campaign is on every creator. Preferences only pick jobs.
+        $campaignListingIds = Listing::active()
+            ->whereHas('program', fn ($q) => $q->where('status', 'active'))
             ->pluck('id');
+
+        $listingIds = $preferredIds->merge($campaignListingIds)->unique()->values();
+        if ($listingIds->isEmpty()) {
+            return;
+        }
 
         $existing = $creator->listings()->get()->keyBy('id');
         $sync = [];

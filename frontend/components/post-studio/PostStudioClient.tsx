@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Check, Copy, Sparkles } from "lucide-react";
 import { toast } from "@/components/ui/Toast";
+import { BrandLogo, CampaignCreative } from "@/components/campaigns/CampaignMedia";
 import {
   buildPostDraft,
   POST_PLATFORMS,
@@ -44,10 +45,10 @@ export default function PostStudioClient({
   error,
   emptyHint,
   audienceLabel,
-  /** Total jobs available to load (live feed), may be > currently loaded. */
+  /** Total jobs available to load. With preferences this is the preference total. */
   totalJobs,
   totalInFeed,
-  /** How many loaded jobs match saved preferences (sorted to top). */
+  /** Jobs that match saved preferences. Same number as Profile → Preferences. */
   preferredCount,
   hasMore,
   loadingMore,
@@ -104,6 +105,9 @@ export default function PostStudioClient({
     }
     return counts;
   }, [items]);
+
+  /** Creator Post Studio passes only preference matches, with no live-feed total. */
+  const preferenceScoped = preferredCount != null && totalInFeed == null;
 
   const picks = useMemo(
     () => items.filter((item) => selected.has(item.id)),
@@ -174,7 +178,14 @@ export default function PostStudioClient({
             ? "Select opportunities to estimate"
             : `Earn up to $${earnPotential.toFixed(2)} per share`}
         </p>
-        {totalJobs != null || totalInFeed != null || preferredCount != null ? (
+        {preferenceScoped ? (
+          <p className="mt-2 text-sm text-slate-600">
+            <span className="font-semibold text-[#2a4570]">
+              {preferredCount!.toLocaleString()}
+            </span>{" "}
+            jobs match your preferences
+          </p>
+        ) : totalJobs != null || totalInFeed != null || preferredCount != null ? (
           <p className="mt-2 text-sm text-slate-600">
             {totalInFeed != null || totalJobs != null ? (
               <>
@@ -226,8 +237,11 @@ export default function PostStudioClient({
                 >
                   {item.label}
                   <span className={`ml-1 ${active ? "text-white/80" : "text-slate-400"}`}>
-                    {count}
+                    {item.id === "job" && preferenceScoped
+                      ? preferredCount!.toLocaleString()
+                      : count}
                     {item.id === "job" &&
+                    !preferenceScoped &&
                     totalJobs != null &&
                     totalJobs > count
                       ? `/${totalJobs.toLocaleString()}`
@@ -258,7 +272,16 @@ export default function PostStudioClient({
                 <span className="font-semibold text-[#2a4570]">
                   {filtered.length.toLocaleString()}
                 </span>
-                {filter === "job" && totalJobs != null ? (
+                {filter === "job" && preferenceScoped ? (
+                  <>
+                    {" "}
+                    of{" "}
+                    <span className="font-semibold text-[#2a4570]">
+                      {preferredCount.toLocaleString()}
+                    </span>{" "}
+                    jobs matching your preferences
+                  </>
+                ) : filter === "job" && totalJobs != null ? (
                   <>
                     {" "}
                     of{" "}
@@ -279,21 +302,38 @@ export default function PostStudioClient({
                       <button
                         type="button"
                         onClick={() => toggle(item.id)}
-                        className={`flex w-full items-start gap-3 rounded-2xl border p-4 text-left transition ${
+                        className={`flex w-full flex-col gap-3 rounded-2xl border p-4 text-left transition ${
                           on
                             ? "border-purple-300 bg-purple-50/60 shadow-sm"
                             : "border-slate-200 bg-white hover:border-purple-200"
                         }`}
                       >
-                        <span
-                          className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${
-                            on
-                              ? "bg-purple-600 text-white"
-                              : "bg-slate-100 text-slate-600"
-                          }`}
-                        >
-                          {(item.title[0] || "?").toUpperCase()}
-                        </span>
+                        {item.creativeUrl ? (
+                          <CampaignCreative
+                            src={item.creativeUrl}
+                            alt={`${item.title} creative`}
+                            className="aspect-[16/9]"
+                          />
+                        ) : null}
+                        <span className="flex w-full items-start gap-3">
+                        {item.brandLogoUrl || item.brandName ? (
+                          <BrandLogo
+                            src={item.brandLogoUrl}
+                            name={item.brandName || item.company || "Brand"}
+                            size={32}
+                            tone="light"
+                          />
+                        ) : (
+                          <span
+                            className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${
+                              on
+                                ? "bg-purple-600 text-white"
+                                : "bg-slate-100 text-slate-600"
+                            }`}
+                          >
+                            {(item.title[0] || "?").toUpperCase()}
+                          </span>
+                        )}
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-2">
                             <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600">
@@ -327,6 +367,7 @@ export default function PostStudioClient({
                           }`}
                           aria-hidden
                         />
+                        </span>
                       </button>
                     </li>
                   );
@@ -342,7 +383,7 @@ export default function PostStudioClient({
                   >
                     {loadingMore
                       ? "Loading more…"
-                      : totalJobs != null
+                      : !preferenceScoped && totalJobs != null
                         ? `Load more jobs (${Math.max(0, totalJobs - jobItemsLoaded).toLocaleString()} left)`
                         : "Load more jobs"}
                   </button>

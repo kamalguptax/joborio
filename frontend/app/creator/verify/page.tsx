@@ -31,6 +31,7 @@ function VerifyForm() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
 
   useEffect(() => {
     const fromQuery = params.get("email");
@@ -68,15 +69,41 @@ function VerifyForm() {
   }
 
   async function resend() {
+    const target = email.trim();
+    if (!target || resending) return;
     setError(null);
-    setInfo(null);
+    setInfo("Sending a new code…");
+    setOtp("");
+    setResending(true);
     try {
-      const data = await resendEmailOtp({ email });
-      setInfo(
-        data.debug_otp ? `${data.message} Dev OTP: ${data.debug_otp}` : data.message,
-      );
+      const data = await resendEmailOtp({ email: target });
+      if (
+        data.already_verified ||
+        /already verified/i.test(data.message || "")
+      ) {
+        setInfo(null);
+        setError("This email is already verified. Sign in to continue.");
+        return;
+      }
+      if (data.resent === false || /if that account needs verification/i.test(data.message || "")) {
+        setInfo(null);
+        setError(
+          "No new code was sent. If you already verified this email, sign in. Otherwise wait a minute and try Resend again.",
+        );
+        return;
+      }
+      if (data.debug_otp) {
+        sessionStorage.setItem(DEBUG_OTP_KEY, data.debug_otp);
+        setInfo(`${data.message} Dev OTP: ${data.debug_otp}`);
+      } else {
+        sessionStorage.removeItem(DEBUG_OTP_KEY);
+        setInfo(data.message || "A new verification code was sent.");
+      }
     } catch (err) {
+      setInfo(null);
       setError(err instanceof ApiClientError ? err.message : "Could not resend code.");
+    } finally {
+      setResending(false);
     }
   }
 
@@ -91,8 +118,9 @@ function VerifyForm() {
           required
           type="email"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className={authField}
+          readOnly
+          autoComplete="email"
+          className={`${authField} cursor-default bg-slate-50 text-slate-700 focus:border-slate-200 focus:ring-0`}
         />
       </label>
 
@@ -120,13 +148,19 @@ function VerifyForm() {
 
       <button
         type="button"
+        disabled={resending || !email.trim()}
         onClick={() => void resend()}
-        className={`${authLink} w-full text-center text-sm`}
+        className={`${authLink} w-full text-center text-sm disabled:opacity-50`}
       >
-        Resend code
+        {resending ? "Sending…" : "Resend code"}
       </button>
 
       <p className="text-center text-sm text-slate-500">
+        Already verified?{" "}
+        <Link href="/creator/login" className={authLink}>
+          Sign in
+        </Link>
+        {" · "}
         Wrong email?{" "}
         <Link href="/creator/register" className={authLink}>
           Register again

@@ -103,7 +103,7 @@ export default function UserClickCountries({ userId }: { userId: number }) {
                 <tr key={r.country_code} className="border-t border-white/5">
                   <td className="whitespace-nowrap px-3 py-2 font-medium text-zinc-100">
                     <span className="mr-2">{flag(r.country_code)}</span>
-                    {r.country_name}
+                    {r.country_code === "UNKNOWN" ? "Global" : r.country_name}
                     {r.country_code !== "UNKNOWN" ? <span className="ml-2 text-xs text-slate-500">{r.country_code}</span> : null}
                   </td>
                   <td className="w-1/3 px-3 py-2">
